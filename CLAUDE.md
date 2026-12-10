@@ -10,3 +10,4 @@
 - Antes de entregar: `npm run check` (unitários, build e integração com PostgreSQL 17 + PostgREST 14.15 em Docker). Se o Docker não estiver ativo no ambiente: `sudo dockerd &`.
 - Atualizar `docs/implantacao.md` quando a entrega exigir algo novo na VPS ou na Vercel.
 - Publicação: enquanto o sistema está em desenvolvimento, alterações conferidas (`npm run check`) vão direto para a `main` (autorizado pelo responsável), sem pull request. Se a entrega tiver migração nova, avisar para aplicá-la na VPS.
+- Ao entregar migração nova, mandar ao responsável os três comandos da VPS (curl do raw do GitHub → `docker cp` para `postgres_apps` → `docker exec postgres_apps psql -d fintria_admin -v ON_ERROR_STOP=1 -f`), como em `docs/implantacao.md`.

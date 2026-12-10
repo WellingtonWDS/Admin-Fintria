@@ -136,19 +136,29 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 | `001_base.sql` | Estrutura base | Papéis, usuários, sessões, módulos, auditoria |
 | `002_precificacao.sql` | Precificação | Custo da hora, tabelas de preço e histórico; libera o módulo no menu. Sem variáveis novas na Vercel |
 
-Quem já tem a base no ar aplica só a 002:
+Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
+container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:
 
 ```bash
-psql -U postgres -d fintria_admin -v ON_ERROR_STOP=1 < database/migrations/002_precificacao.sql
+curl -fsSL https://raw.githubusercontent.com/WellingtonWDS/admin-fintria/main/database/migrations/002_precificacao.sql -o /tmp/002_precificacao.sql
 ```
 
-Depois dela o módulo vem com valores zerados e uma tabela-modelo: lance os custos reais pela tela
+```bash
+docker cp /tmp/002_precificacao.sql postgres_apps:/tmp/002_precificacao.sql
+```
+
+```bash
+docker exec postgres_apps psql -U postgres -d fintria_admin -v ON_ERROR_STOP=1 -f /tmp/002_precificacao.sql
+```
+
+Aplique na ordem e uma vez só. Para ver o que já foi aplicado:
+
+```bash
+docker exec postgres_apps psql -U postgres -d fintria_admin -c "SELECT * FROM adm_private.schema_migrations ORDER BY version;"
+```
+
+Se o repositório virar privado, o `curl` acima deixa de funcionar sem token: envie o arquivo com
+`scp` ou cole o conteúdo num arquivo em `/tmp` da VPS.
+
+Depois da 002 o módulo vem com valores zerados e uma tabela-modelo: lance os custos reais pela tela
 (ou pelo botão **Importar**, com um arquivo JSON exportado). Valores reais **não** ficam no repositório.
-
-
-Cada nova entrega que mexer no banco traz um arquivo `database/migrations/NNN_nome.sql`.
-Aplique na ordem, uma vez, com o mesmo comando do passo 2. Para ver o que já foi aplicado:
-
-```bash
-psql -U postgres -d fintria_admin -c "SELECT * FROM adm_private.schema_migrations ORDER BY version;"
-```
