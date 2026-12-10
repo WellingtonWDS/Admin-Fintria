@@ -3,6 +3,7 @@ import { createAuthHandler } from "./auth-api.js";
 import { createCompaniesHandler } from "./companies-api.js";
 import { createPricingHandler } from "./pricing-api.js";
 import { createProfitHandler } from "./profit-api.js";
+import { createSupportHandler } from "./support-api.js";
 import { createTasksHandler } from "./tasks-api.js";
 import { createTimeHandler } from "./time-api.js";
 import { createUsersHandler } from "./users-api.js";
@@ -19,6 +20,7 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
     "/api/tasks": createTasksHandler(deps),
     "/api/time": createTimeHandler(deps),
     "/api/profit": createProfitHandler(deps),
+    "/api/support": createSupportHandler(deps),
   };
   return async (request) => {
     const handler = routes[new URL(request.url).pathname];
@@ -26,4 +28,4 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
   };
 }
 
-export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit"];
+export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit", "/api/support"];

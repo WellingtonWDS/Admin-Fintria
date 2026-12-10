@@ -69,14 +69,14 @@ simulador (002).
 - **Simulador** (novos clientes, equipe, custo) e **KPIs**: tendência 12 meses + projeção de
   3, mais/menos rentáveis, "sem trabalho apontado", utilização por colaborador.
 
-### 🔜 Fase 5 — Apoio e relatórios (migração 007)
+### ✅ Fase 5 — Apoio e relatórios (migração 007)
 - **Senhas salvas** criptografadas (AES-256-GCM no servidor, chave na Vercel — variável nova),
   copiar sem exibir, cada visualização auditada.
 - Anotações, atas de reunião (data, participantes, assunto, texto, link do arquivo), links.
 - Relatórios de tarefas, reaberturas e checklists; exportação CSV, XLSX e PDF (impressão).
 - Modo escuro.
 
-### ⏳ Fase 6 — Agenda e Google Agenda (migração 008)
+### 🔜 Fase 6 — Agenda e Google Agenda (migração 008)
 - Agenda geral e por empresa (semana/mês), compromissos e tarefas no mesmo calendário.
 - Conexão de cada usuário com o Google Agenda: compromissos do sistema vão para o Google e
   eventos do Google aparecem na agenda. Exige projeto no Google Cloud (OAuth) e variáveis

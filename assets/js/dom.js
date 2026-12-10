@@ -56,9 +56,16 @@ const ICONES = {
   columns: "M4 4h16v16H4zM10 4v16M15 4v16",
   clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20m0-15v5l3 3",
   chart: "M3 3v18h18M8 17V10m5 7V6m5 11v-4",
+  key: "M15.5 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M12 11v10m0-4h3m-3 3h2",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12m10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+  pin: "M12 17v5M5 17h14l-2-4V5h1V3H6v2h1v8z",
+  edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+  moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8",
+  sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10M12 1v2m0 18v2M4.2 4.2l1.4 1.4m12.8 12.8 1.4 1.4M1 12h2m18 0h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
   tool: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z",
 };
-export const MODULE_ICONS = { empresas: "building", precificacao: "calculator", propostas: "file", contratos: "signature", tarefas: "check", rentabilidade: "chart" };
+export const MODULE_ICONS = { empresas: "building", precificacao: "calculator", propostas: "file", contratos: "signature", tarefas: "check", rentabilidade: "chart", apoio: "key" };
 
 export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

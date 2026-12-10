@@ -1,15 +1,17 @@
 // Estrutura da aplicação: carrega o usuário, monta o menu conforme os módulos liberados
 // e troca as páginas pelo endereço (#/inicio, #/usuarios, #/conta, #/m/<módulo>).
 import { api, irParaLogin } from "./api.js";
-import { MODULE_ICONS, confirmarSaida, h, icon, initials, registrarPendencias, toast } from "./dom.js";
+import { MODULE_ICONS, colocar, confirmarSaida, h, icon, initials, registrarPendencias, toast } from "./dom.js";
 import { renderConta } from "./ui/conta.js";
 import { renderInicio } from "./ui/inicio.js";
 import { indicadorCronometro, iniciarCronometro } from "./ui/cronometro.js";
 import { renderModulo } from "./ui/modulo.js";
+import { alternarTema, aoMudarTema, temaEscuro } from "./ui/tema.js";
 import { renderUsuarios } from "./ui/usuarios.js";
 
 const state = { user: null, expiresAt: 0 };
 const root = document.getElementById("app");
+let desligarTema;
 
 function rotaAtual() {
   const [, pagina = "inicio", param, ...resto] = location.hash.replace(/^#/, "").split("/").map(decodeURIComponent);
@@ -36,6 +38,16 @@ function layout() {
     !bloqueado && u.isAdmin ? [h("div", { class: "nav-title" }, "Administração"), link("#/usuarios", "users", "Usuários")] : null,
   );
   const sair = h("button", { class: "btn btn-sm", type: "button", onclick: sair_ }, icon("logout"), "Sair");
+  const tema = h("button", { class: "btn btn-sm theme-toggle", type: "button", onclick: alternarTema });
+  const rotularTema = () => {
+    const escuro = temaEscuro();
+    colocar(tema, icon(escuro ? "sun" : "moon"));
+    tema.title = escuro ? "Usar o modo claro" : "Usar o modo escuro";
+    tema.setAttribute("aria-label", tema.title);
+  };
+  rotularTema();
+  desligarTema?.();
+  desligarTema = aoMudarTema(rotularTema);
   const sidebar = h(
     "aside",
     { class: "sidebar" },
@@ -46,7 +58,7 @@ function layout() {
       "div",
       { class: "sidebar-foot" },
       h("a", { href: "#/conta", class: "me", style: "text-decoration:none", title: "Minha conta" }, h("span", { class: "avatar" }, initials(u.name)), h("div", {}, h("strong", {}, u.name), h("span", {}, u.email))),
-      sair,
+      h("div", { class: "row nowrap" }, sair, tema),
     ),
   );
   const app = h("div", { class: "app" });

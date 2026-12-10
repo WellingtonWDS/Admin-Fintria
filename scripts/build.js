@@ -12,6 +12,7 @@ await mkdir(join(dist, "assets/fonts"), { recursive: true });
 for (const f of ["index.html", "login.html", "favicon.svg"]) await cp(join(root, f), join(dist, f));
 await cp(join(root, "assets/css"), join(dist, "assets/css"), { recursive: true });
 await cp(join(root, "assets/img"), join(dist, "assets/img"), { recursive: true });
+await cp(join(root, "assets/boot"), join(dist, "assets/boot"), { recursive: true });
 for (const sub of ["latin", "latin-ext"])
   await cp(
     join(root, `node_modules/@fontsource-variable/inter/files/inter-${sub}-wght-normal.woff2`),

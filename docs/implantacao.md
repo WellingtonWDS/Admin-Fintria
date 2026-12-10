@@ -13,12 +13,13 @@ Navegador ──HTTPS + cookie──▶ Vercel (admin.fintria.com.br: páginas e
 
 ## 1. Gerar os segredos 🔐
 
-Três valores aleatórios, cada um diferente:
+Quatro valores aleatórios, cada um diferente:
 
 ```bash
-openssl rand -hex 32   # AUTH_SESSION_SECRET (Vercel)
-openssl rand -hex 32   # DB_JWT_SECRET (Vercel) = PGRST_JWT_SECRET (PostgREST)
-openssl rand -hex 24   # senha do papel adm_authenticator (PostgREST → PostgreSQL)
+openssl rand -hex 32     # AUTH_SESSION_SECRET (Vercel)
+openssl rand -hex 32     # DB_JWT_SECRET (Vercel) = PGRST_JWT_SECRET (PostgREST)
+openssl rand -hex 24     # senha do papel adm_authenticator (PostgREST → PostgreSQL)
+openssl rand -base64 32  # VAULT_KEY (Vercel): chave do cofre de senhas (Fase 5)
 ```
 
 ## 2. Banco de dados na VPS
@@ -114,10 +115,25 @@ acesso de um admin que esqueceu a senha.
    | `DB_API_URL` | `https://api.fintria.com.br/admin` |
    | `DB_JWT_SECRET` | o mesmo `PGRST_JWT_SECRET` do passo 3 |
    | `APP_ORIGIN` | `https://admin.fintria.com.br` |
+   | `VAULT_KEY` | quarto valor do passo 1 (cofre de senhas do módulo Apoio) |
 
 3. **Settings → Domains**: adicione `admin.fintria.com.br`. No DNS do domínio, crie o registro
    que a Vercel indicar (normalmente `CNAME admin → cname.vercel-dns.com`).
 4. Refaça o deploy depois de cadastrar as variáveis.
+
+### Chave do cofre de senhas (`VAULT_KEY`) 🔐
+
+As senhas salvas no módulo Apoio são criptografadas na Vercel (AES-256-GCM) antes de ir para o
+banco; o banco guarda só o texto cifrado. A chave fica **só** na Vercel.
+
+- Gere com `openssl rand -base64 32` (32 bytes em base64) e cadastre como `VAULT_KEY`
+  (Production). Refaça o deploy.
+- **Guarde uma cópia em local seguro** (fora do repositório e do banco). Sem a chave, as senhas
+  salvas não podem ser recuperadas — nem por backup do banco.
+- Sem `VAULT_KEY`, o resto do sistema funciona e o módulo avisa que o cofre não está configurado.
+- **Trocar a chave**: cadastre a nova em `VAULT_KEY` e a antiga em `VAULT_KEY_PREVIOUS`. As senhas
+  antigas continuam abrindo; cada senha alterada passa a usar a chave nova. Só remova
+  `VAULT_KEY_PREVIOUS` quando todas tiverem sido regravadas.
 
 As funções rodam na região `arn1`, a mesma do CJS-Escala, para ficarem perto da VPS. Se a VPS
 estiver em outro lugar, ajuste `regions` no `vercel.json`.
@@ -139,6 +155,7 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 | `004_tarefas.sql` | Fase 2 — Tarefas e checklists | Configuração (regras, feriados, tarefas padrão, checklist padrão), rotinas por empresa, registro das ocorrências e checklist de implantação; libera o módulo Tarefas. Sem variáveis novas na Vercel |
 | `005_tempo.sql` | Fase 3 — Tempo e painel | Cronômetro por empresa (sessões, pausas, encerramento automático de sessões esquecidas), lançamento manual e ajustes auditados, configuração do cronômetro e números do painel. Sem variáveis novas na Vercel |
 | `006_rentabilidade.sql` | Fase 4 — Rentabilidade | Gasto da operação por mês (do Custo da hora ou informado), receitas avulsas, tempo previsto por empresa e dados para receita × gasto, capacidade, tendência e simulador; libera o módulo Rentabilidade (para não administradores, liberar em Usuários). Sem variáveis novas na Vercel |
+| `007_apoio.sql` | Fase 5 — Apoio e relatórios | Senhas salvas (só o texto cifrado), anotações, atas de reunião e links por empresa ou gerais; histórico de acessos às senhas; reaberturas para os relatórios de Tarefas; libera o módulo Apoio (para não administradores, liberar em Usuários). **Variável nova na Vercel: `VAULT_KEY`** (ver passo 6) |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:

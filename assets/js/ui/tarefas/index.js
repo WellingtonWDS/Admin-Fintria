@@ -2,6 +2,7 @@
 // #/m/tarefas                  Minhas tarefas (dia, atrasadas, pessoa)
 // #/m/tarefas/empresas         painel de empresas (tarefas, checklist e tempo)
 // #/m/tarefas/tempo            relatórios e ajustes de tempo
+// #/m/tarefas/relatorios       prazos, reaberturas e checklists
 // #/m/tarefas/config           regras, feriados, tarefas padrão e checklist padrão
 // #/m/tarefas/empresa/<id>     ambiente da empresa (dia, calendário, checklist)
 // #/m/tarefas/rotinas/<id>     rotinas da empresa
@@ -10,6 +11,7 @@ import { renderConfig } from "./config.js";
 import { renderAmbiente } from "./empresa.js";
 import { renderResumo } from "./empresas.js";
 import { renderMinhas } from "./minhas.js";
+import { renderRelatorios } from "./relatorios.js";
 import { renderRotinas } from "./rotinas.js";
 import { renderTempo } from "./tempo.js";
 
@@ -17,6 +19,7 @@ const ABAS = [
   ["", "Minhas tarefas"],
   ["empresas", "Painel"],
   ["tempo", "Tempo"],
+  ["relatorios", "Relatórios"],
   ["config", "Configurações"],
 ];
 
@@ -39,5 +42,6 @@ export async function renderTarefas(ctx) {
   if (secao === "empresas") return renderResumo(c);
   if (secao === "config") return renderConfig(c);
   if (secao === "tempo") return renderTempo(c);
+  if (secao === "relatorios") return renderRelatorios(c);
   return renderMinhas(c);
 }

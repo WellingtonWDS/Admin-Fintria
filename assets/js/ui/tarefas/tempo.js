@@ -1,11 +1,11 @@
 // Tempo: relatório por empresa, por colaborador (com pausas) e registros, com lançamento
 // manual, ajuste e exclusão (tudo auditado). Quem não é gestor vê e ajusta só o próprio tempo.
 import { api } from "../../api.js";
-import { baixarArquivo, colocar, h, icon, openDialog, toast } from "../../dom.js";
-import { gerarCsv } from "../../shared/empresas.js";
+import { colocar, h, icon, openDialog, toast } from "../../dom.js";
 import { formatarDataCurta, hojeBrasil } from "../../shared/tarefas.js";
 import { formatarDuracao, partesBrasil, periodo, validarLancamento } from "../../shared/tempo.js";
 import { atualizarCronometro } from "../cronometro.js";
+import { botaoExportar } from "../exportar.js";
 import { vazio } from "./comum.js";
 
 const PERIODOS = [
@@ -75,7 +75,7 @@ export async function renderTempo(ctx) {
         selPessoa,
         selEmpresa,
         h("span", { class: "grow" }),
-        h("button", { class: "btn btn-sm", type: "button", onclick: exportar }, icon("download"), "Exportar"),
+        botaoExportar({ arquivo: "tempo", abas: () => (dados ? abasExportacao() : [{ nome: "Tempo", linhas: [] }]) }),
         resumo.canEdit && empresas.length ? h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: () => editar(null) }, icon("plus"), "Lançar tempo") : null,
       ),
     ),
@@ -383,8 +383,7 @@ export async function renderTempo(ctx) {
     }
   }
 
-  function exportar() {
-    if (!dados) return;
+  function abasExportacao() {
     const linhas = dados.entries.map((e) => [
       formatarDataCurta(dataDe(e.startedAt)),
       e.userName,
@@ -394,14 +393,19 @@ export async function renderTempo(ctx) {
       e.endedAt ? hora(e.endedAt) : "",
       Math.round(e.pausedSeconds / 60),
       formatarDuracao(e.seconds),
-      (e.seconds / 3600).toLocaleString("pt-BR", { maximumFractionDigits: 2 }),
+      Math.round((e.seconds / 3600) * 100) / 100,
       e.source === "manual" ? "Manual" : "Cronômetro",
       e.edited ? "Sim" : "",
       e.review ? "Sim" : "",
       e.note,
     ]);
     const cab = ["Data", "Pessoa", "Empresa", "Tarefa", "Início", "Término", "Pausas (min)", "Tempo (h:mm)", "Horas (decimal)", "Origem", "Ajustado", "Revisar", "Observação"];
-    baixarArquivo(`tempo-${dados.from}-a-${dados.to}.csv`, gerarCsv([cab, ...linhas]), "text/csv;charset=utf-8");
+    const s = dados.summary;
+    return [
+      { nome: "Registros", linhas: [cab, ...linhas] },
+      { nome: "Por empresa", linhas: [["Empresa", "Horas", "Sessões"], ...s.empresas.map((e) => [e.nome, Math.round((e.segundos / 3600) * 100) / 100, e.sessoes])] },
+      { nome: "Por colaborador", linhas: [["Pessoa", "Horas", "Sessões", "Pausas", "Minutos pausado"], ...s.pessoas.map((p) => [p.nome, Math.round((p.segundos / 3600) * 100) / 100, p.sessoes, p.pausas, Math.round(p.segundosPausa / 60)])] },
+    ];
   }
 
   await carregar();

@@ -1,12 +1,12 @@
 // Visão do mês: receita × gasto da operação, valor do minuto, capacidade da equipe
 // e resultado por empresa (com previsto × real, receitas avulsas e exportação).
 import { api } from "../../api.js";
-import { baixarArquivo, colocar, h, icon, openDialog, toast } from "../../dom.js";
-import { gerarCsv } from "../../shared/empresas.js";
+import { colocar, h, icon, openDialog, toast } from "../../dom.js";
 import { formatarMoeda, formatarNumero } from "../../shared/precificacao.js";
 import { rotuloMesLongo, validarAvulsa, validarGasto } from "../../shared/rentabilidade.js";
 import { campoNumero, campoTempo, mostrarTempo, rotulo } from "../campos.js";
 import { indicador } from "../comum.js";
+import { botaoExportar } from "../exportar.js";
 
 export const moeda = formatarMoeda;
 export const pct = (v, casas = 0) => (v === null || v === undefined ? "—" : `${formatarNumero(v, casas)}%`);
@@ -166,27 +166,39 @@ function cartaoCapacidade(r) {
 
 function tabelaEmpresas(dados, recarregar) {
   const r = dados.result;
-  const exportar = () => {
-    const linhas = [
-      ["Empresa", "Situação", "Responsável", "Mensalidade", "Avulsas", "Receita", "Imposto", "Minutos", "Gasto", "Resultado", "Margem %", "Previsto (min)", "Real/previsto %"],
-      ...r.empresas.map((e) => [
-        e.nome,
-        e.status,
-        e.responsavel || "",
-        e.mensalidade.toFixed(2),
-        (e.receita - e.mensalidade).toFixed(2),
-        e.receita.toFixed(2),
-        e.imposto.toFixed(2),
-        Math.round(e.minutos),
-        e.gasto.toFixed(2),
-        e.resultado.toFixed(2),
-        e.margemPct === null ? "" : e.margemPct.toFixed(1),
-        e.previsto ?? "",
-        e.realPct === null ? "" : e.realPct.toFixed(0),
-      ]),
-    ];
-    baixarArquivo(`rentabilidade-${dados.month.slice(0, 7)}.csv`, gerarCsv(linhas), "text/csv");
-  };
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const abas = () => [
+    {
+      nome: "Resultado por empresa",
+      linhas: [
+        ["Empresa", "Situação", "Responsável", "Mensalidade", "Avulsas", "Receita", "Imposto", "Minutos", "Gasto", "Resultado", "Margem %", "Previsto (min)", "Real/previsto %"],
+        ...r.empresas.map((e) => [
+          e.nome,
+          e.status,
+          e.responsavel || "",
+          r2(e.mensalidade),
+          r2(e.receita - e.mensalidade),
+          r2(e.receita),
+          r2(e.imposto),
+          Math.round(e.minutos),
+          r2(e.gasto),
+          r2(e.resultado),
+          e.margemPct === null ? "" : Math.round(e.margemPct * 10) / 10,
+          e.previsto ?? "",
+          e.realPct === null ? "" : Math.round(e.realPct),
+        ]),
+        ["Total", "", "", r2(r.mensalidades), r2(r.avulsas), r2(r.receita), r2(r.imposto), Math.round(r.minutos), r2(r.gastoAlocado), r2(r.resultado), r.margemPct === null ? "" : Math.round(r.margemPct * 10) / 10, "", ""],
+      ],
+    },
+    {
+      nome: "Capacidade",
+      linhas: [
+        ["Pessoa", "Carga (h)", "Carga até hoje (h)", "Trabalhado (h)", "Ocupação %"],
+        ...r.capacidade.equipe.map((p) => [p.nome, r2(p.carga), r2(p.cargaAteHoje), r2(p.horas), p.ocupacaoPct === null ? "" : Math.round(p.ocupacaoPct)]),
+      ],
+    },
+  ];
+
   return h(
     "div",
     { class: "card" },
@@ -194,7 +206,7 @@ function tabelaEmpresas(dados, recarregar) {
       "div",
       { class: "card-head" },
       h("div", {}, h("h2", {}, "Resultado por empresa"), h("p", { class: "muted small" }, "Gasto = minutos apontados × valor do minuto. Previsto = tempo do plano vendido (ou ajustado aqui).")),
-      h("button", { class: "btn btn-sm", type: "button", onclick: exportar }, icon("download"), "Exportar"),
+      botaoExportar({ arquivo: `rentabilidade-${dados.month.slice(0, 7)}`, abas }),
     ),
     h(
       "div",

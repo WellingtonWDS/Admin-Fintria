@@ -1,6 +1,7 @@
 import { api } from "../api.js";
 import { h, toast } from "../dom.js";
 import { validarSenha } from "../shared/senha.js";
+import { TEMAS, aoMudarTema, escolherTema, temaEscolhido } from "./tema.js";
 
 export function renderConta({ user, page, refreshUser }) {
   const erro = h("div", { class: "alert alert-error", role: "alert", hidden: true });
@@ -60,6 +61,28 @@ export function renderConta({ user, page, refreshUser }) {
         h("dl", { class: "kv" }, h("dt", {}, "Nome"), h("dd", {}, user.name), h("dt", {}, "E-mail"), h("dd", {}, user.email), h("dt", {}, "Perfil"), h("dd", {}, user.isAdmin ? "Administrador" : "Usuário")),
       ),
     ),
+    aparencia(),
     h("div", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Trocar senha"), h("p", { class: "muted small" }, "Ao trocar, as suas sessões abertas em outros aparelhos são encerradas."), form)),
+  );
+}
+
+// Aparência: automático (segue o sistema do aparelho), claro ou escuro. Vale para este navegador.
+function aparencia() {
+  const seg = h(
+    "div",
+    { class: "seg", role: "radiogroup", "aria-label": "Tema" },
+    TEMAS.map(([k, t]) => {
+      const r = h("input", { type: "radio", name: "tema", value: k, checked: k === temaEscolhido() });
+      r.addEventListener("change", () => escolherTema(k));
+      return h("label", {}, r, h("span", {}, t));
+    }),
+  );
+  aoMudarTema(() => {
+    for (const r of seg.querySelectorAll("input")) r.checked = r.value === temaEscolhido();
+  });
+  return h(
+    "div",
+    { class: "card" },
+    h("div", { class: "card-body" }, h("h2", {}, "Aparência"), h("p", { class: "muted small" }, "Automático segue o modo claro ou escuro do seu aparelho. A escolha vale para este navegador."), h("div", {}, seg)),
   );
 }

@@ -5,12 +5,14 @@
 //      ?view=summary[&date=]                                             painel: contagens e tempo por empresa
 //      ?view=routines&company=<id>                                       rotinas para edição
 //      ?view=config[&year=AAAA]                                          configuração e feriados
+//      ?view=report&from=&to=[&company=<id>][&user=all|none|<id>]          relatórios (prazos, reaberturas, checklists)
 // POST {action:"task", company, routine, key, op, value} | {action:"completeMany", items} |
 //      {action:"saveRoutines", company, revision, doc} | {action:"addTask", company, task} |
 //      {action:"saveConfig", revision, doc} | {action:"checklistSave", company, id?, item} |
 //      {action:"checklistToggle", company, id, done} | {action:"checklistDelete", company, id} |
 //      {action:"checklistApply", company}
 import { createDb } from "./db.js";
+import { listarReaberturas, relatorioChecklists, relatorioTarefas } from "../assets/js/shared/relatorios.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
 import { readSession } from "./session.js";
 import {
@@ -194,6 +196,37 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
             revision: c.routinesRevision || 0,
             templates: d.config.modelos || [],
             config: { carnaval: d.config.carnaval, corpusChristi: d.config.corpusChristi, quartaCinzas: d.config.quartaCinzas, feriados: d.config.feriados },
+          });
+        }
+        if (view === "report") {
+          const de = data(p.get("from"), "Data inicial");
+          const ate = data(p.get("to"), "Data final");
+          if (ate < de) throw new HttpError("A data final é anterior à inicial.", 400);
+          if (diasEntre(de, ate) > 370) throw new HttpError("Escolha um período de até um ano.", 400);
+          const [d, reab] = await Promise.all([carregar(company, de, ate), rpc("tasks_reopens", { p_from: de, p_to: ate })]);
+          const escolhido = p.get("user") && p.get("user") !== "all" ? pessoa(p.get("user")) : "all";
+          const user = escolhido === "mine" ? d.me : escolhido;
+          const pessoas = new Map([...d.team.map((t) => [t.id, t.name]), ...d.companies.flatMap((c) => c.members.map((m) => [m.userId, m.name]))]);
+          const itens = filtrarPorPessoa(
+            montarTarefas({ empresas: d.companies, rotinasPorEmpresa: d.rotinasPorEmpresa, registros: d.registros, cal: d.cal, de, ate, hoje, config: d.config }),
+            user,
+            d.me,
+          );
+          const ids = new Set(d.companies.map((c) => c.id));
+          let reaberturas = reab.filter((r) => ids.has(r.c));
+          if (user !== "all") {
+            const resp = new Map(d.companies.flatMap((c) => c.routines.map((r) => [`${c.id}|${r.id}`, r.responsavel || c.members.find((m) => m.lead)?.userId || null])));
+            reaberturas = reaberturas.filter((r) => (resp.get(`${r.c}|${r.r}`) ?? null) === (user === "none" ? null : user));
+          }
+          let checklist = d.checklist;
+          if (user !== "all") checklist = checklist.filter((i) => (i.responsavel ?? null) === (user === "none" ? null : user));
+          return json({
+            ...contexto(d),
+            from: de,
+            to: ate,
+            tasks: relatorioTarefas(itens, reaberturas, pessoas),
+            reopens: listarReaberturas(reaberturas, d.companies),
+            checklists: relatorioChecklists(checklist, d.companies, pessoas, hoje),
           });
         }
         if (view === "config") {

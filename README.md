@@ -39,6 +39,15 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
   horas do admin e empresas suspensas/encerradas; tendência de 12 meses com projeção de 3,
   mais/menos rentáveis, empresas sem trabalho apontado e utilização por colaborador; simulador
   de novos clientes, equipe e custos; exportação CSV.
+- **Apoio** (migração 007): por empresa (ou geral da Fintria), senhas salvas criptografadas no
+  servidor (AES-256-GCM, chave `VAULT_KEY` só na Vercel), copiar sem exibir, exibir por 20 segundos,
+  cada acesso registrado e histórico para administradores, senhas restritas a administradores e
+  gerador de senha forte; anotações (com fixar no topo), atas de reunião (data, participantes,
+  assunto, texto e link do arquivo) e links (inclusive os do cadastro e a pasta no Drive).
+- **Relatórios** (Tarefas › Relatórios): cumprimento de prazos por empresa e por responsável,
+  reaberturas com motivo e andamento dos checklists; exportação em Excel (.xlsx), CSV e
+  impressão/PDF — o mesmo menu de exportação vale para Tempo e Rentabilidade.
+- **Modo escuro**: automático (segue o aparelho), claro ou escuro, no menu e em Minha conta.
 - **Precificação** (migração 002):
   - **Custo da hora**: custos mensais, reserva, capacidade (horas faturáveis) e margens →
     custo da hora, hora mínima, hora de venda e faturamento de equilíbrio.
