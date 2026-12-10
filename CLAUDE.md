@@ -9,3 +9,4 @@
 - Permissões por módulo: catálogo em `adm_private.modules`; liberação em `adm_private.user_modules` (`read`/`write`). Admin acessa tudo.
 - Antes de entregar: `npm run check` (unitários, build e integração com PostgreSQL 17 + PostgREST 14.15 em Docker). Se o Docker não estiver ativo no ambiente: `sudo dockerd &`.
 - Atualizar `docs/implantacao.md` quando a entrega exigir algo novo na VPS ou na Vercel.
+- Publicação: enquanto o sistema está em desenvolvimento, alterações conferidas (`npm run check`) vão direto para a `main` (autorizado pelo responsável), sem pull request. Se a entrega tiver migração nova, avisar para aplicá-la na VPS.
