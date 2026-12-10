@@ -2,7 +2,7 @@
 // cada rotina são calculadas aqui com o mesmo motor da interface (shared/tarefas.js).
 // GET  ?view=day&date=AAAA-MM-DD[&company=<id>][&user=mine|all|none|<id>]  lista do dia + atrasadas
 //      ?view=calendar&month=AAAA-MM[&company=<id>][&user=...]           ocorrências do mês
-//      ?view=summary[&date=]                                             contagens por empresa
+//      ?view=summary[&date=]                                             painel: contagens e tempo por empresa
 //      ?view=routines&company=<id>                                       rotinas para edição
 //      ?view=config[&year=AAAA]                                          configuração e feriados
 // POST {action:"task", company, routine, key, op, value} | {action:"completeMany", items} |
@@ -157,7 +157,7 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
         }
         if (view === "summary") {
           const dia = p.get("date") ? data(p.get("date")) : hoje;
-          const d = await carregar(null, dia, dia);
+          const [d, tempo] = await Promise.all([carregar(null, dia, dia), rpc("time_company_stats")]);
           const itens = montarTarefas({ empresas: d.companies, rotinasPorEmpresa: d.rotinasPorEmpresa, registros: d.registros, cal: d.cal, de: dia, ate: dia, hoje, config: d.config, comAtrasadas: true });
           const resumo = d.companies.map((c) => {
             const meus = itens.filter((i) => i.empresaId === c.id);
@@ -175,6 +175,10 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
               checklistOpen: ck.filter((i) => !i.feitoEm).length,
               checklistLate: ck.filter((i) => !i.feitoEm && i.prazo && i.prazo < hoje).length,
               checklistTotal: ck.length,
+              timeToday: tempo[c.id]?.today || 0,
+              timeMonth: tempo[c.id]?.month || 0,
+              timeAvgMonth: Math.round((tempo[c.id]?.s90 || 0) / 3),
+              working: tempo[c.id]?.active || [],
             };
           });
           return json({ ...contexto(d), date: dia, companies: resumo });

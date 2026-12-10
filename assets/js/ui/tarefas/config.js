@@ -18,7 +18,7 @@ const slug = (t) =>
 
 export async function renderConfig(ctx) {
   const { area } = ctx;
-  let dados = await api("/api/tasks?view=config");
+  let [dados, relogio] = await Promise.all([api("/api/tasks?view=config"), api("/api/time?view=current")]);
   const pode = dados.canManage;
   let salvo = clonar(dados.doc);
   let doc = clonar(salvo);
@@ -46,6 +46,7 @@ export async function renderConfig(ctx) {
     area,
     pode ? null : h("div", { class: "alert alert-warn" }, "Somente administradores e gestores alteram estas configurações."),
     erro.el,
+    secaoCronometro(),
     corpo,
     barra,
   );
@@ -58,6 +59,47 @@ export async function renderConfig(ctx) {
     });
     return h("label", { class: "perm" }, h("div", {}, h("strong", {}, texto), dica ? h("span", { class: "hint" }, dica) : null), cb);
   };
+
+  // Cronômetro: salvo à parte (botão próprio).
+  function secaoCronometro() {
+    const s = relogio.settings;
+    const horas = h("input", { class: "input num", type: "number", min: 1, max: 24, value: s.maxHours, disabled: !pode, style: "max-width:100px" });
+    const entrar = h("input", { type: "checkbox", checked: s.startOnEnter, disabled: !pode });
+    const tarefa = h("input", { type: "checkbox", checked: s.perTask, disabled: !pode });
+    const salvarRelogio = h("button", { class: "btn btn-sm", type: "button", disabled: true }, "Salvar cronômetro");
+    for (const x of [horas, entrar, tarefa]) x.addEventListener("input", () => (salvarRelogio.disabled = false));
+    salvarRelogio.addEventListener("click", async () => {
+      try {
+        const r = await api("/api/time", { action: "settings", maxHours: Number(horas.value), startOnEnter: entrar.checked, perTask: tarefa.checked });
+        relogio = { ...relogio, settings: r.settings };
+        salvarRelogio.disabled = true;
+        toast("Configurações do cronômetro salvas.");
+      } catch (e) {
+        toast(e.message, "error");
+      }
+    });
+    return h(
+      "div",
+      { class: "card" },
+      h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Cronômetro"), h("p", { class: "muted small" }, "Como o tempo de cada empresa é marcado.")), pode ? salvarRelogio : null),
+      h(
+        "div",
+        { class: "card-body" },
+        h(
+          "div",
+          { class: "perm-list" },
+          h("label", { class: "perm" }, h("div", {}, h("strong", {}, "Iniciar ao entrar na empresa"), h("span", { class: "hint" }, "Abre o cronômetro ao entrar no ambiente da empresa, se a pessoa não tiver outro aberto.")), entrar),
+          h("label", { class: "perm" }, h("div", {}, h("strong", {}, "Tempo por tarefa"), h("span", { class: "hint" }, "Permite escolher a tarefa em que se está trabalhando; trocar de tarefa divide o tempo.")), tarefa),
+          h(
+            "label",
+            { class: "perm" },
+            h("div", {}, h("strong", {}, "Encerrar cronômetro esquecido após"), h("span", { class: "hint" }, "Sessões abertas por mais tempo, ou desde o dia anterior, são encerradas e ficam marcadas para revisão.")),
+            h("span", { class: "row nowrap" }, horas, "horas"),
+          ),
+        ),
+      ),
+    );
+  }
 
   function secaoRegras() {
     const dias = h("input", { class: "input num", type: "number", min: 1, max: 365, value: doc.diasAtraso, disabled: !pode, style: "max-width:100px" });

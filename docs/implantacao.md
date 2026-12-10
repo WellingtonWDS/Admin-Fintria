@@ -137,6 +137,7 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 | `002_precificacao.sql` | Precificação | Custo da hora, tabelas de preço e histórico; libera o módulo no menu. Sem variáveis novas na Vercel |
 | `003_empresas.sql` | Fase 1 — Empresas e equipe | Cadastro de empresas, mensalidade com vigência, vínculos com a equipe e dados de colaborador; módulo Empresas no menu. Sem variáveis novas na Vercel |
 | `004_tarefas.sql` | Fase 2 — Tarefas e checklists | Configuração (regras, feriados, tarefas padrão, checklist padrão), rotinas por empresa, registro das ocorrências e checklist de implantação; libera o módulo Tarefas. Sem variáveis novas na Vercel |
+| `005_tempo.sql` | Fase 3 — Tempo e painel | Cronômetro por empresa (sessões, pausas, encerramento automático de sessões esquecidas), lançamento manual e ajustes auditados, configuração do cronômetro e números do painel. Sem variáveis novas na Vercel |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:

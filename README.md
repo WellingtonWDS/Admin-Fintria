@@ -27,6 +27,12 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
   "Minhas tarefas" com atrasadas e "Finalizar todas"; ambiente da empresa com calendário do mês;
   checklist de implantação copiado do padrão para cada empresa nova. Configurações (regras,
   feriados, tarefas padrão, checklist padrão) só para administradores e gestores.
+- **Tempo e painel** (migração 005): cronômetro por empresa (iniciar ao entrar, pausar, trocar de
+  empresa ou tarefa, finalizar), visível no menu; horários do servidor e uma sessão aberta por
+  pessoa; cronômetro esquecido é encerrado e marcado para revisão; lançamento manual e ajustes com
+  histórico; painel de empresas (tarefas, checklist, tempo do mês, média de 90 dias, quem está
+  trabalhando) com filtros, colunas e atualização a cada 5 minutos; relatórios por empresa, por
+  colaborador e de pausas, com exportação CSV.
 - **Precificação** (migração 002):
   - **Custo da hora**: custos mensais, reserva, capacidade (horas faturáveis) e margens →
     custo da hora, hora mínima, hora de venda e faturamento de equilíbrio.

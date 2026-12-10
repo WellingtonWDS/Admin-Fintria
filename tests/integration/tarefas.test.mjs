@@ -44,7 +44,7 @@ describe("tarefas", () => {
   let op, opId, gestor, leitor, aId, bId, revA;
 
   test("migração: módulo disponível e configuração inicial", async () => {
-    assert.match(db.psql("SELECT string_agg(version, ',' ORDER BY version) FROM adm_private.schema_migrations;"), /004_tarefas$/);
+    assert.match(db.psql("SELECT string_agg(version, ',' ORDER BY version) FROM adm_private.schema_migrations;"), /(^|,)004_tarefas(,|$)/);
     const me = (await admin.request("/api/auth")).data.user;
     assert.equal(me.modules.find((m) => m.key === "tarefas").available, true);
     const r = await admin.request("/api/tasks?view=config");

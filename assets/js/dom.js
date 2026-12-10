@@ -54,6 +54,8 @@ const ICONES = {
   external: "M14 3h7v7m0-7L10 14m9 0v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16m10 2-4.35-4.35",
   columns: "M4 4h16v16H4zM10 4v16M15 4v16",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20m0-15v5l3 3",
+  chart: "M3 3v18h18M8 17V10m5 7V6m5 11v-4",
   tool: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z",
 };
 export const MODULE_ICONS = { empresas: "building", precificacao: "calculator", propostas: "file", contratos: "signature", tarefas: "check" };

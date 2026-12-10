@@ -444,3 +444,25 @@ a.back { text-decoration: none; justify-self: start; }
   .cal-item { font-size: 0; padding: 0; height: 6px; }
   .cal-holiday, .cal-more { display: none; }
 }
+
+/* Cronômetro ------------------------------------------------------------------------ */
+.timer-chip { display: flex; align-items: center; gap: 8px; margin: 0 12px; padding: 8px 10px; border-radius: var(--radius-sm); background: rgb(255 255 255 / 8%); color: #fff; text-decoration: none; font-size: 0.8125rem; }
+.timer-chip[hidden] { display: none; }
+.timer-chip:hover { background: rgb(255 255 255 / 14%); }
+.timer-chip .timer-company { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer-chip strong { font-variant-numeric: tabular-nums; }
+.timer-chip.compact { margin: 0 0 0 auto; background: var(--ok-bg); color: var(--ok); border: 1px solid #abefc6; padding: 4px 10px; }
+.timer-chip.paused { opacity: 0.75; }
+.timer-dot { width: 8px; height: 8px; border-radius: 99px; background: #32d583; flex: none; display: inline-block; box-shadow: 0 0 0 3px rgb(50 213 131 / 25%); }
+.timer-chip.paused .timer-dot, .timer-dot.paused { background: #fdb022; box-shadow: 0 0 0 3px rgb(253 176 34 / 25%); }
+.timer-dot.off { background: var(--line-2); box-shadow: none; }
+.badge .timer-dot { width: 6px; height: 6px; margin-right: 5px; box-shadow: none; }
+.timer-card { display: flex; align-items: center; gap: 14px; padding: 12px 16px; flex-wrap: wrap; }
+.timer-card > svg { width: 22px; height: 22px; color: var(--brand-700); flex: none; }
+.timer-state { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 200px; }
+.timer-time { font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+.timer-card select.input { width: auto; max-width: 260px; height: 36px; }
+tr.row-warn td { background: var(--warn-bg); }
+.num { font-variant-numeric: tabular-nums; }
+table.panel td:first-child { min-width: 180px; }
+table.panel th { white-space: nowrap; }

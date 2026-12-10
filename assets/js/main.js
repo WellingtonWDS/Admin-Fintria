@@ -4,6 +4,7 @@ import { api, irParaLogin } from "./api.js";
 import { MODULE_ICONS, confirmarSaida, h, icon, initials, registrarPendencias, toast } from "./dom.js";
 import { renderConta } from "./ui/conta.js";
 import { renderInicio } from "./ui/inicio.js";
+import { indicadorCronometro, iniciarCronometro } from "./ui/cronometro.js";
 import { renderModulo } from "./ui/modulo.js";
 import { renderUsuarios } from "./ui/usuarios.js";
 
@@ -40,6 +41,7 @@ function layout() {
     { class: "sidebar" },
     h("div", { class: "brand" }, h("img", { src: "/assets/img/logo-mark.svg", alt: "" }), h("div", {}, h("strong", {}, "Fintria"), h("small", {}, "Sistema administrativo"))),
     nav,
+    bloqueado ? null : indicadorCronometro(),
     h(
       "div",
       { class: "sidebar-foot" },
@@ -53,6 +55,7 @@ function layout() {
     { class: "topbar" },
     h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-label": "Abrir menu", onclick: () => app.classList.toggle("menu-open") }, icon("menu")),
     h("strong", {}, "Fintria"),
+    bloqueado ? null : indicadorCronometro(true),
   );
   const main = h("main", { class: "main" }, topbar, h("div", { class: "page", id: "page" }));
   app.append(sidebar, main);
@@ -99,6 +102,7 @@ async function refreshUser() {
   state.expiresAt = data.expiresAt;
   document.title = "Fintria Admin";
   layout();
+  if (!state.user.mustChangePassword) iniciarCronometro(state.user);
   await render();
 }
 

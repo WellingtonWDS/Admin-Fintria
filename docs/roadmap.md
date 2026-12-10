@@ -51,16 +51,16 @@ simulador (002).
 - **Ambiente da empresa**: tarefas do dia e atrasadas, "Finalizar todas", checklist, calendário do mês.
 - **Minhas tarefas**: visão do operador com todas as empresas dele.
 
-### 🔜 Fase 3 — Tempo e painel (migração 005)
+### ✅ Fase 3 — Tempo e painel (migração 005)
 - **Cronômetro** por empresa: iniciar ao entrar, pausar, finalizar; uma sessão aberta por
   pessoa, retomada se a aba fechar; horários gravados pelo servidor. Opção de tempo por tarefa.
 - Sessões esquecidas abertas são encerradas e sinalizadas para revisão.
 - **Ajuste de tempo**: lançamento manual, edição e exclusão com auditoria.
 - **Painel de empresas**: cards (tarefas pendentes, checklists a fazer), tabela com tempo
   médio (90 dias), tarefas hoje/atrasadas, filtros, colunas ocultáveis, atualização a cada 5 min.
-- Relatórios: tempo por empresa, por colaborador e pausas.
+- Relatórios: tempo por empresa, por colaborador e pausas (aba Tempo, com exportação CSV).
 
-### ⏳ Fase 4 — Rentabilidade (migração 006)
+### 🔜 Fase 4 — Rentabilidade (migração 006)
 - **Visão do mês**: receita (mensalidades + avulsas) × gasto da operação (puxado do Custo da
   hora ou informado) → valor do minuto → gasto e resultado por empresa.
 - Capacidade produtiva: carga da equipe, horas trabalhadas, % de ocupação.

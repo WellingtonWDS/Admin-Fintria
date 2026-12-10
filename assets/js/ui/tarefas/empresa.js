@@ -2,6 +2,7 @@
 import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, toast } from "../../dom.js";
 import { DIAS_SEMANA, formatarDataCurta, formatarDataLonga, somarDias } from "../../shared/tarefas.js";
+import { cartaoCronometro, iniciarAoEntrar } from "../cronometro.js";
 import { abrirTarefa, grupoTarefas, navegadorData, nomePessoa, novaAvulsa, vazio } from "./comum.js";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -16,7 +17,8 @@ export async function renderAmbiente(ctx, id) {
   const cabeca = h("div", { class: "section-head" });
   const abas = h("nav", { class: "tabs", "aria-label": "Seções da empresa" });
   const conteudo = h("div", { class: "stack" });
-  colocar(area, h("a", { class: "muted small back", href: "#/m/tarefas/empresas" }, "‹ Empresas"), cabeca, abas, conteudo);
+  const relogio = h("div");
+  colocar(area, h("a", { class: "muted small back", href: "#/m/tarefas/empresas" }, "‹ Painel"), cabeca, relogio, abas, conteudo);
 
   const erroCarga = (e) => toast(e.message, "error");
 
@@ -278,6 +280,9 @@ export async function renderAmbiente(ctx, id) {
   }
 
   await carregar();
+  // Cronômetro: lista as tarefas em aberto do dia para associar o tempo (se configurado).
+  colocar(relogio, cartaoCronometro({ empresa: dados.companies[0], tarefasDoDia: () => (aba === "dia" && dados.items ? dados.items.filter((i) => i.data <= dados.today) : []) }));
+  iniciarAoEntrar(id);
 }
 
 // Um item de checklist (usado também em Minhas tarefas).
