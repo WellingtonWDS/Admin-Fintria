@@ -1,0 +1,403 @@
+// Peças comuns do módulo Tarefas: linha de tarefa, diálogo da tarefa, editor de repetição
+// e diálogo de tarefa avulsa.
+import { api } from "../../api.js";
+import { anexar, colocar, formatDateTime, h, icon, openDialog, toast } from "../../dom.js";
+import {
+  AJUSTES,
+  DIAS_SEMANA,
+  PRIORIDADES_TAREFA,
+  REGRAS_DIA,
+  REPETICOES,
+  criarCalendario,
+  formatarDataCurta,
+  ocorrencias,
+  somarDias,
+} from "../../shared/tarefas.js";
+import { campoSelect, rotulo } from "../campos.js";
+
+export const CORES_PRIORIDADE = { alta: "badge-danger", media: "", baixa: "badge-off" };
+const rotuloPrioridade = (p) => PRIORIDADES_TAREFA.find(([k]) => k === p)?.[1] || p;
+export const nomePessoa = (team, id) => (id ? team.find((t) => t.id === id)?.name || "Pessoa removida" : "Sem responsável");
+
+export const acao = (item, op, value = {}) => api("/api/tasks", { action: "task", company: item.empresaId, routine: item.rotinaId, key: item.chave, op, value });
+
+// Uma tarefa na lista: marcar como feita, abrir detalhes.
+export function linhaTarefa(item, { podeEditar, team, mostrarEmpresa = true, aoMudar }) {
+  const feita = item.situacao === "feita";
+  const cb = h("input", { type: "checkbox", checked: feita, disabled: !podeEditar, "aria-label": feita ? "Reabrir tarefa" : "Concluir tarefa" });
+  cb.addEventListener("change", async () => {
+    cb.disabled = true;
+    try {
+      if (cb.checked) await acao(item, "complete");
+      else {
+        const motivo = await pedirMotivo(item);
+        if (motivo === undefined) {
+          cb.checked = true;
+          return;
+        }
+        await acao(item, "reopen", { reason: motivo });
+      }
+      await aoMudar();
+    } catch (e) {
+      cb.checked = !cb.checked;
+      toast(e.message, "error");
+    } finally {
+      cb.disabled = !podeEditar;
+    }
+  });
+  const sub = item.subitens.length ? `${item.marcados.filter((n) => n < item.subitens.length).length}/${item.subitens.length}` : null;
+  return h(
+    "li",
+    { class: `task task-${item.situacao}` },
+    h("label", { class: "task-check" }, cb),
+    h(
+      "button",
+      { class: "task-main", type: "button", onclick: () => abrirTarefa(item, { podeEditar, team, aoMudar }) },
+      h("strong", {}, item.nome),
+      h(
+        "span",
+        { class: "task-meta" },
+        mostrarEmpresa ? h("span", {}, item.empresa) : null,
+        h("span", {}, item.repeticao),
+        h("span", {}, nomePessoa(team, item.responsavel)),
+      ),
+    ),
+    h(
+      "span",
+      { class: "chips task-tags" },
+      item.situacao === "atrasada" ? h("span", { class: "badge badge-danger" }, `Atrasada · ${formatarDataCurta(item.data)}`) : null,
+      item.movida ? h("span", { class: "badge badge-warn", title: `Data prevista: ${formatarDataCurta(item.chave)}` }, "Data alterada") : null,
+      item.reaberturas ? h("span", { class: "badge badge-warn" }, `Reaberta ${item.reaberturas}×`) : null,
+      sub ? h("span", { class: "badge" }, `☑ ${sub}`) : null,
+      item.prioridade !== "media" ? h("span", { class: `badge ${CORES_PRIORIDADE[item.prioridade]}` }, rotuloPrioridade(item.prioridade)) : null,
+    ),
+  );
+}
+
+// Grupo de tarefas com título e, opcionalmente, "Finalizar todas".
+export function grupoTarefas(titulo, itens, opcoes, { finalizarTodas = false } = {}) {
+  if (!itens.length) return null;
+  const abertas = itens.filter((i) => i.situacao !== "feita");
+  const botao =
+    finalizarTodas && opcoes.podeEditar && abertas.length > 1
+      ? h(
+          "button",
+          {
+            class: "btn btn-sm",
+            type: "button",
+            onclick: async (e) => {
+              if (!confirm(`Concluir as ${abertas.length} tarefas de "${titulo}"?`)) return;
+              e.target.disabled = true;
+              try {
+                const r = await api("/api/tasks", { action: "completeMany", items: abertas.map((i) => ({ company: i.empresaId, routine: i.rotinaId, key: i.chave })) });
+                toast(`${r.completed} tarefas concluídas.`);
+                await opcoes.aoMudar();
+              } catch (ex) {
+                toast(ex.message, "error");
+                e.target.disabled = false;
+              }
+            },
+          },
+          "Finalizar todas",
+        )
+      : null;
+  return h(
+    "section",
+    { class: "task-group" },
+    h("div", { class: "task-group-head" }, h("h3", {}, titulo, h("span", { class: "count" }, String(itens.length))), botao),
+    h("ul", { class: "task-list" }, itens.map((i) => linhaTarefa(i, opcoes))),
+  );
+}
+
+function pedirMotivo(item) {
+  return openDialog((close) => {
+    const texto = h("textarea", { class: "input", rows: 3, maxlength: 500, placeholder: "Ex.: faltou conciliar uma conta" });
+    const form = h(
+      "form",
+      { class: "dialog", method: "dialog" },
+      h("div", { class: "dialog-head" }, h("h2", {}, "Reabrir tarefa"), h("p", { class: "muted small" }, item.nome)),
+      h("div", { class: "dialog-body" }, rotulo("Motivo da reabertura", texto, "Ajuda a acompanhar o retrabalho.")),
+      h(
+        "div",
+        { class: "dialog-foot" },
+        h("button", { class: "btn", type: "button", onclick: () => close(undefined) }, "Cancelar"),
+        h("button", { class: "btn btn-primary", type: "submit" }, "Reabrir"),
+      ),
+    );
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      close(texto.value.trim());
+    });
+    return form;
+  });
+}
+
+// Detalhes da tarefa: subitens, concluir/reabrir, mudar a data.
+export async function abrirTarefa(item, { podeEditar, team, aoMudar }) {
+  let mudou = false;
+  let marcados = new Set(item.marcados);
+  const erro = h("div", { class: "alert alert-error", hidden: true });
+  const falhar = (e) => {
+    erro.textContent = e.message;
+    erro.hidden = false;
+  };
+  await openDialog((close) => {
+    const subitens = item.subitens.length
+      ? h(
+          "div",
+          { class: "check-list" },
+          item.subitens.map((s, n) => {
+            const cb = h("input", { type: "checkbox", checked: marcados.has(n), disabled: !podeEditar });
+            cb.addEventListener("change", async () => {
+              cb.checked ? marcados.add(n) : marcados.delete(n);
+              try {
+                await acao(item, "checks", { checks: [...marcados] });
+                mudou = true;
+              } catch (e) {
+                falhar(e);
+              }
+            });
+            return h("label", { class: "switch" }, cb, s);
+          }),
+        )
+      : null;
+    const novaData = h("input", { class: "input", type: "date", value: item.data, min: somarDias(item.chave, -366), max: somarDias(item.chave, 366) });
+    const mover = async (to) => {
+      try {
+        await acao(item, "move", { to });
+        mudou = true;
+        close();
+      } catch (e) {
+        falhar(e);
+      }
+    };
+    const feita = item.situacao === "feita";
+    const principal = h(
+      "button",
+      {
+        class: `btn ${feita ? "" : "btn-primary"}`,
+        type: "button",
+        disabled: !podeEditar,
+        onclick: async () => {
+          try {
+            if (feita) {
+              const motivo = await pedirMotivo(item);
+              if (motivo === undefined) return;
+              await acao(item, "reopen", { reason: motivo });
+            } else await acao(item, "complete", { checks: [...marcados] });
+            mudou = true;
+            close();
+          } catch (e) {
+            falhar(e);
+          }
+        },
+      },
+      feita ? "Reabrir" : "Concluir",
+    );
+    return h(
+      "div",
+      { class: "dialog" },
+      h(
+        "div",
+        { class: "dialog-head" },
+        h("h2", {}, item.nome),
+        h("p", { class: "muted small" }, `${item.empresa} · ${item.repeticao}`),
+      ),
+      h(
+        "div",
+        { class: "dialog-body" },
+        erro,
+        h(
+          "dl",
+          { class: "kv" },
+          h("dt", {}, "Data"),
+          h("dd", {}, formatarDataCurta(item.data), item.movida ? h("span", { class: "muted small" }, ` (prevista: ${formatarDataCurta(item.chave)})`) : null),
+          h("dt", {}, "Responsável"),
+          h("dd", {}, nomePessoa(team, item.responsavel)),
+          h("dt", {}, "Prioridade"),
+          h("dd", {}, rotuloPrioridade(item.prioridade)),
+          feita ? [h("dt", {}, "Concluída"), h("dd", {}, `${formatDateTime(item.feitaEm)}${item.feitaPor ? ` por ${item.feitaPor}` : ""}`)] : null,
+          item.reaberturas ? [h("dt", {}, "Reaberturas"), h("dd", {}, String(item.reaberturas))] : null,
+        ),
+        item.observacoes ? h("div", { class: "formula pre" }, item.observacoes) : null,
+        subitens ? h("div", { class: "stack-sm" }, h("strong", {}, "Subitens"), subitens) : null,
+        podeEditar && !feita
+          ? h(
+              "div",
+              { class: "subcard" },
+              h("strong", {}, "Antecipar ou adiar"),
+              h(
+                "div",
+                { class: "row" },
+                novaData,
+                h("button", { class: "btn btn-sm", type: "button", onclick: () => novaData.value && mover(novaData.value) }, "Mudar data"),
+                item.movida ? h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: () => mover(null) }, "Voltar à data prevista") : null,
+              ),
+            )
+          : null,
+      ),
+      h("div", { class: "dialog-foot" }, h("button", { class: "btn", type: "button", onclick: () => close() }, "Fechar"), principal),
+    );
+  });
+  if (mudou) await aoMudar();
+}
+
+// --------------------------------------------------------------- repetição ---
+export function editorRepeticao(inicial, { aoMudar, desabilitado, semUnica = false }) {
+  let rec = { ...inicial };
+  const caixa = h("div", { class: "rec-editor" });
+  const mudar = (novo) => {
+    rec = novo;
+    aoMudar(rec);
+  };
+  function desenhar() {
+    const tipos = semUnica ? REPETICOES.filter(([k]) => k !== "unica") : REPETICOES;
+    const tipo = campoSelect({
+      valor: rec.tipo,
+      opcoes: tipos,
+      desabilitado,
+      "aria-label": "Repetição",
+      aoMudar: (t) => {
+        const base = { tipo: t };
+        if (t === "diaria") base.diasUteis = true;
+        if (t === "semanal" || t === "quinzenal") Object.assign(base, { diasSemana: rec.diasSemana?.length ? rec.diasSemana : [1], ajuste: "postergar" });
+        if (["mensal", "trimestral", "semestral", "anual"].includes(t)) Object.assign(base, { regraDia: rec.regraDia || "fixo", dia: rec.dia || 5, ajuste: rec.ajuste || "postergar" });
+        mudar(base);
+        desenhar();
+      },
+    });
+    const extra = [];
+    if (rec.tipo === "diaria") {
+      const cb = h("input", { type: "checkbox", checked: rec.diasUteis !== false, disabled: desabilitado });
+      cb.addEventListener("change", () => mudar({ ...rec, diasUteis: cb.checked }));
+      extra.push(h("label", { class: "switch small" }, cb, "Só em dias úteis"));
+    }
+    if (rec.tipo === "semanal" || rec.tipo === "quinzenal") {
+      extra.push(
+        h(
+          "div",
+          { class: "dias-semana", role: "group", "aria-label": "Dias da semana" },
+          DIAS_SEMANA.map((nome, d) => {
+            const cb = h("input", { type: "checkbox", checked: (rec.diasSemana || []).includes(d), disabled: desabilitado });
+            cb.addEventListener("change", () => {
+              const dias = new Set(rec.diasSemana || []);
+              cb.checked ? dias.add(d) : dias.delete(d);
+              mudar({ ...rec, diasSemana: [...dias].sort() });
+            });
+            return h("label", {}, cb, h("span", {}, nome));
+          }),
+        ),
+      );
+    }
+    if (["mensal", "trimestral", "semestral", "anual"].includes(rec.tipo)) {
+      const regra = campoSelect({
+        valor: rec.regraDia || "fixo",
+        opcoes: REGRAS_DIA,
+        desabilitado,
+        "aria-label": "Regra do dia",
+        aoMudar: (v) => {
+          const novo = { ...rec, regraDia: v };
+          if (v === "fixo" || v === "util") novo.dia = Math.min(novo.dia || 5, v === "util" ? 22 : 31);
+          mudar(novo);
+          desenhar();
+        },
+      });
+      extra.push(regra);
+      if (rec.regraDia === "fixo" || rec.regraDia === "util" || !rec.regraDia) {
+        const dia = h("input", { class: "input num dia", type: "number", min: 1, max: rec.regraDia === "util" ? 22 : 31, value: rec.dia || 1, disabled: desabilitado, "aria-label": "Dia" });
+        dia.addEventListener("input", () => mudar({ ...rec, dia: Number(dia.value) }));
+        extra.push(h("label", { class: "row nowrap small" }, rec.regraDia === "util" ? "Nº do dia útil" : "Dia", dia));
+      }
+    }
+    if (rec.ajuste && (rec.tipo === "semanal" || rec.tipo === "quinzenal" || rec.regraDia === "fixo")) {
+      extra.push(
+        campoSelect({ valor: rec.ajuste, opcoes: AJUSTES.map(([k, t]) => [k, `Se não for dia útil: ${t.toLowerCase()}`]), desabilitado, "aria-label": "Dia não útil", aoMudar: (v) => mudar({ ...rec, ajuste: v }) }),
+      );
+    }
+    colocar(caixa, tipo, extra);
+  }
+  desenhar();
+  return caixa;
+}
+
+// Próximas datas de uma rotina, para conferência na edição.
+export function proximasDatas(rotina, config, hoje, n = 4) {
+  try {
+    const cal = criarCalendario(config);
+    const de = rotina.inicio > hoje ? rotina.inicio : hoje;
+    const lista = ocorrencias(rotina, de, somarDias(de, 400), cal).slice(0, n);
+    return lista.length ? lista.map((o) => formatarDataCurta(o.data)).join(" · ") : "Nenhuma data a partir de hoje.";
+  } catch {
+    return "";
+  }
+}
+
+// ------------------------------------------------------------ tarefa avulsa ---
+export async function novaAvulsa({ empresas, team, empresaFixa, hoje }) {
+  return openDialog((close) => {
+    const erro = h("div", { class: "alert alert-error", hidden: true });
+    const empresa = empresaFixa
+      ? null
+      : h("select", { class: "input", required: true }, h("option", { value: "" }, "Escolha a empresa"), empresas.map((e) => h("option", { value: e.id }, e.name)));
+    const nome = h("input", { class: "input", required: true, maxlength: 160 });
+    const data = h("input", { class: "input", type: "date", required: true, value: hoje });
+    const prioridade = h("select", { class: "input" }, PRIORIDADES_TAREFA.map(([k, t]) => h("option", { value: k, selected: k === "media" }, t)));
+    const responsavel = h("select", { class: "input" }, h("option", { value: "" }, "Principal da empresa"), team.map((t) => h("option", { value: t.id }, t.name)));
+    const obs = h("textarea", { class: "input", rows: 3, maxlength: 4000 });
+    const salvar = h("button", { class: "btn btn-primary", type: "submit" }, "Criar tarefa");
+    const form = h(
+      "form",
+      { class: "dialog" },
+      h("div", { class: "dialog-head" }, h("h2", {}, "Nova tarefa avulsa"), h("p", { class: "muted small" }, empresaFixa ? empresaFixa.name : "Acontece uma vez, na data escolhida.")),
+      h(
+        "div",
+        { class: "dialog-body" },
+        erro,
+        empresa ? rotulo("Empresa", empresa) : null,
+        rotulo("O que fazer", nome),
+        h("div", { class: "two" }, rotulo("Data", data), rotulo("Prioridade", prioridade)),
+        rotulo("Responsável", responsavel),
+        rotulo("Observações", obs),
+      ),
+      h("div", { class: "dialog-foot" }, h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancelar"), salvar),
+    );
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      salvar.disabled = true;
+      try {
+        await api("/api/tasks", {
+          action: "addTask",
+          company: empresaFixa ? empresaFixa.id : empresa.value,
+          task: { nome: nome.value, inicio: data.value, prioridade: prioridade.value, responsavel: responsavel.value || null, observacoes: obs.value, repeticao: { tipo: "unica" } },
+        });
+        toast("Tarefa criada.");
+        close(true);
+      } catch (ex) {
+        erro.textContent = ex.message;
+        erro.hidden = false;
+        salvar.disabled = false;
+      }
+    });
+    return form;
+  });
+}
+
+// Navegação de datas (‹ data ›, Hoje).
+export function navegadorData(data, hoje, aoMudar, formatar) {
+  const input = h("input", { class: "input", type: "date", value: data, "aria-label": "Escolher data" });
+  input.addEventListener("change", () => input.value && aoMudar(input.value));
+  return h(
+    "div",
+    { class: "row nowrap date-nav" },
+    h("button", { class: "btn btn-sm", type: "button", "aria-label": "Dia anterior", onclick: () => aoMudar(somarDias(data, -1)) }, "‹"),
+    h("strong", { class: "date-title" }, formatar(data)),
+    h("button", { class: "btn btn-sm", type: "button", "aria-label": "Próximo dia", onclick: () => aoMudar(somarDias(data, 1)) }, "›"),
+    data !== hoje ? h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: () => aoMudar(hoje) }, "Hoje") : null,
+    input,
+  );
+}
+
+export const vazio = (titulo, texto, iconName = "check") =>
+  h("div", { class: "empty" }, h("div", { class: "icon" }, icon(iconName)), h("h2", {}, titulo), texto ? h("p", {}, texto) : null);
+
+export { anexar };

@@ -21,6 +21,12 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
   exclusão com restauração e histórico de alterações.
 - **Equipe** (em Usuários): papel (operador/gestor), visão das empresas (todas ou só as vinculadas),
   celular, salário (só admin vê), carga horária e se as horas contam na capacidade.
+- **Tarefas** (migração 004): rotinas por empresa (diária, semanal, quinzenal, mensal por dia fixo,
+  n-ésimo dia útil, último dia ou último dia útil, trimestral, semestral, anual) e tarefas avulsas;
+  feriados nacionais calculados + cadastrados; concluir, reabrir com motivo, antecipar/adiar;
+  "Minhas tarefas" com atrasadas e "Finalizar todas"; ambiente da empresa com calendário do mês;
+  checklist de implantação copiado do padrão para cada empresa nova. Configurações (regras,
+  feriados, tarefas padrão, checklist padrão) só para administradores e gestores.
 - **Precificação** (migração 002):
   - **Custo da hora**: custos mensais, reserva, capacidade (horas faturáveis) e margens →
     custo da hora, hora mínima, hora de venda e faturamento de equilíbrio.

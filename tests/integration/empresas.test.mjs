@@ -45,7 +45,7 @@ describe("empresas e equipe", () => {
     assert.equal(r.status, 200, r.text);
     assert.deepEqual([r.data.canEdit, r.data.canSeeFees, r.data.seesAll, r.data.companies.length], [true, true, true, 0]);
     assert.equal(r.data.pricing.length, 1);
-    assert.match(db.psql("SELECT string_agg(version, ',' ORDER BY version) FROM adm_private.schema_migrations;"), /003_empresas$/);
+    assert.match(db.psql("SELECT string_agg(version, ',' ORDER BY version) FROM adm_private.schema_migrations;"), /(^|,)003_empresas(,|$)/);
   });
 
   test("equipe: perfil pelo cadastro de usuários, salário só para admin", async () => {

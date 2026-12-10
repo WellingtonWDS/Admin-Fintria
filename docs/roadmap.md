@@ -36,7 +36,7 @@ simulador (002).
 - Lista com busca, filtros, colunas e exportação CSV; importação por planilha (CSV).
 - Busca de dados pelo CNPJ (BrasilAPI/Receita) e pelo CEP (ViaCEP), feitas pelo servidor.
 
-### 🔜 Fase 2 — Tarefas e checklists (migração 004)
+### ✅ Fase 2 — Tarefas e checklists (migração 004)
 - **Feriados**: nacionais calculados automaticamente (inclusive Carnaval, Sexta-feira Santa
   e Corpus Christi) + feriados próprios (estaduais, municipais, recesso).
 - **Tarefas padrão**: biblioteca com prioridade, subitens, observações e ordem.
@@ -48,10 +48,10 @@ simulador (002).
 - **Tarefa avulsa**; opção "diárias não ficam atrasadas".
 - **Checklist padrão** (implantação) copiado para cada empresa nova; checklist da empresa
   com responsável, prazo e status.
-- **Ambiente da empresa**: tarefas de hoje e atrasadas, checklist, calendário semana/mês.
+- **Ambiente da empresa**: tarefas do dia e atrasadas, "Finalizar todas", checklist, calendário do mês.
 - **Minhas tarefas**: visão do operador com todas as empresas dele.
 
-### ⏳ Fase 3 — Tempo e painel (migração 005)
+### 🔜 Fase 3 — Tempo e painel (migração 005)
 - **Cronômetro** por empresa: iniciar ao entrar, pausar, finalizar; uma sessão aberta por
   pessoa, retomada se a aba fechar; horários gravados pelo servidor. Opção de tempo por tarefa.
 - Sessões esquecidas abertas são encerradas e sinalizadas para revisão.

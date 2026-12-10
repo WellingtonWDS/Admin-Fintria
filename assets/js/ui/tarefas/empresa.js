@@ -1,0 +1,397 @@
+// Ambiente da empresa: tarefas do dia, calendário do mês e checklist de implantação.
+import { api } from "../../api.js";
+import { colocar, h, icon, openDialog, toast } from "../../dom.js";
+import { DIAS_SEMANA, formatarDataCurta, formatarDataLonga, somarDias } from "../../shared/tarefas.js";
+import { abrirTarefa, grupoTarefas, navegadorData, nomePessoa, novaAvulsa, vazio } from "./comum.js";
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+export async function renderAmbiente(ctx, id) {
+  const { area } = ctx;
+  let aba = "dia";
+  let data = null;
+  let mes = null;
+  let dados;
+
+  const cabeca = h("div", { class: "section-head" });
+  const abas = h("nav", { class: "tabs", "aria-label": "Seções da empresa" });
+  const conteudo = h("div", { class: "stack" });
+  colocar(area, h("a", { class: "muted small back", href: "#/m/tarefas/empresas" }, "‹ Empresas"), cabeca, abas, conteudo);
+
+  const erroCarga = (e) => toast(e.message, "error");
+
+  async function carregar() {
+    if (aba === "calendario") {
+      const q = new URLSearchParams({ view: "calendar", company: id, user: "all" });
+      if (mes) q.set("month", mes);
+      dados = await api(`/api/tasks?${q}`);
+      mes = dados.month;
+    } else {
+      const q = new URLSearchParams({ view: "day", company: id, user: "all" });
+      if (data) q.set("date", data);
+      dados = await api(`/api/tasks?${q}`);
+      data = dados.date;
+    }
+    desenhar();
+  }
+
+  function desenhar() {
+    const empresa = dados.companies[0];
+    const lider = empresa.members.find((m) => m.lead);
+    colocar(
+      cabeca,
+      h(
+        "div",
+        {},
+        h("h2", {}, empresa.name),
+        h("p", { class: "muted" }, lider ? `Responsável principal: ${lider.name}` : "Sem responsável principal definido."),
+      ),
+      h(
+        "div",
+        { class: "row" },
+        h("a", { class: "btn btn-sm", href: `#/m/empresas/${id}` }, icon("building"), "Ficha"),
+        h("a", { class: "btn btn-sm", href: `#/m/tarefas/rotinas/${id}` }, icon("columns"), "Rotinas"),
+        dados.canEdit
+          ? h(
+              "button",
+              {
+                class: "btn btn-primary btn-sm",
+                type: "button",
+                onclick: async () => {
+                  if (await novaAvulsa({ team: dados.team, empresaFixa: empresa, hoje: data || dados.today })) await carregar();
+                },
+              },
+              icon("plus"),
+              "Tarefa avulsa",
+            )
+          : null,
+      ),
+    );
+    colocar(
+      abas,
+      [
+        ["dia", "Tarefas do dia"],
+        ["calendario", "Calendário"],
+        ["checklist", "Checklist"],
+      ].map(([k, t]) =>
+        h(
+          "a",
+          {
+            href: "#",
+            "aria-current": k === aba ? "page" : null,
+            onclick: (e) => {
+              e.preventDefault();
+              if (aba === k) return;
+              const antes = aba;
+              aba = k;
+              if ((antes === "calendario") !== (k === "calendario")) carregar().catch(erroCarga);
+              else desenhar();
+            },
+          },
+          t,
+        ),
+      ),
+    );
+    if (aba === "calendario") return desenharCalendario();
+    if (aba === "checklist") return desenharChecklist();
+    desenharDia();
+  }
+
+  function desenharDia() {
+    const opcoes = { podeEditar: dados.canEdit, team: dados.team, aoMudar: carregar, mostrarEmpresa: false };
+    const atrasadas = dados.items.filter((i) => i.situacao === "atrasada");
+    const doDia = dados.items.filter((i) => i.situacao !== "feita" && i.situacao !== "atrasada");
+    const feitas = dados.items.filter((i) => i.situacao === "feita");
+    colocar(
+      conteudo,
+      h(
+        "div",
+        { class: "row between" },
+        navegadorData(data, dados.today, (d) => {
+          data = d;
+          carregar().catch(erroCarga);
+        }, (d) => (d === dados.today ? `Hoje, ${formatarDataLonga(d).toLowerCase()}` : formatarDataLonga(d))),
+        dados.holiday ? h("span", { class: "badge badge-warn" }, `Feriado: ${dados.holiday}`) : null,
+      ),
+      dados.items.length
+        ? h(
+            "div",
+            { class: "card task-card" },
+            grupoTarefas("Atrasadas", atrasadas, opcoes, { finalizarTodas: true }),
+            grupoTarefas("Do dia", doDia, opcoes, { finalizarTodas: true }),
+            grupoTarefas("Concluídas", feitas, opcoes),
+          )
+        : h(
+            "div",
+            { class: "card" },
+            vazio("Nada para este dia", "Confira as rotinas da empresa para ver o que se repete e quando."),
+            h("div", { class: "card-foot" }, h("a", { class: "btn btn-sm", href: `#/m/tarefas/rotinas/${id}` }, "Ver rotinas")),
+          ),
+    );
+  }
+
+  function desenharCalendario() {
+    const porDia = new Map();
+    for (const i of dados.items) {
+      if (!porDia.has(i.data)) porDia.set(i.data, []);
+      porDia.get(i.data).push(i);
+    }
+    const [ano, m] = mes.split("-").map(Number);
+    const mudarMes = (passo) => {
+      const d = new Date(Date.UTC(ano, m - 1 + passo, 1));
+      mes = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      carregar().catch(erroCarga);
+    };
+    const dias = [];
+    for (let d = dados.from; d <= dados.to; d = somarDias(d, 1)) dias.push(d);
+    const celula = (d) => {
+      const itens = porDia.get(d) || [];
+      const fora = !d.startsWith(mes);
+      const feriado = dados.holidays[d];
+      const abertas = itens.filter((i) => i.situacao !== "feita").length;
+      return h(
+        "div",
+        { class: `cal-day${fora ? " out" : ""}${d === dados.today ? " today" : ""}${feriado ? " holiday" : ""}` },
+        h(
+          "button",
+          {
+            class: "cal-num",
+            type: "button",
+            title: "Ver tarefas do dia",
+            onclick: () => {
+              data = d;
+              aba = "dia";
+              carregar().catch(erroCarga);
+            },
+          },
+          String(Number(d.slice(8))),
+        ),
+        feriado ? h("span", { class: "cal-holiday" }, feriado) : null,
+        itens.slice(0, 4).map((i) =>
+          h(
+            "button",
+            { class: `cal-item cal-${i.situacao}`, type: "button", title: `${i.nome} · ${nomePessoa(dados.team, i.responsavel)}`, onclick: () => abrirTarefa(i, { podeEditar: dados.canEdit, team: dados.team, aoMudar: carregar }) },
+            i.nome,
+          ),
+        ),
+        itens.length > 4 ? h("span", { class: "cal-more" }, `+${itens.length - 4} (${abertas} em aberto)`) : null,
+      );
+    };
+    colocar(
+      conteudo,
+      h(
+        "div",
+        { class: "row" },
+        h("button", { class: "btn btn-sm", type: "button", "aria-label": "Mês anterior", onclick: () => mudarMes(-1) }, "‹"),
+        h("strong", { class: "date-title" }, `${MESES[m - 1][0].toUpperCase()}${MESES[m - 1].slice(1)} de ${ano}`),
+        h("button", { class: "btn btn-sm", type: "button", "aria-label": "Próximo mês", onclick: () => mudarMes(1) }, "›"),
+        mes !== dados.today.slice(0, 7)
+          ? h(
+              "button",
+              {
+                class: "btn btn-sm btn-ghost",
+                type: "button",
+                onclick: () => {
+                  mes = dados.today.slice(0, 7);
+                  carregar().catch(erroCarga);
+                },
+              },
+              "Mês atual",
+            )
+          : null,
+        h("span", { class: "grow" }),
+        h("span", { class: "row small muted cal-legend" }, h("i", { class: "cal-feita" }), "Concluída", h("i", { class: "cal-atrasada" }), "Atrasada", h("i", { class: "cal-futura" }), "A fazer"),
+      ),
+      h(
+        "div",
+        { class: "card cal-wrap" },
+        h(
+          "div",
+          { class: "cal" },
+          [1, 2, 3, 4, 5, 6, 0].map((d) => h("div", { class: "cal-head" }, DIAS_SEMANA[d])),
+          dias.map(celula),
+        ),
+      ),
+    );
+  }
+
+  function desenharChecklist() {
+    const itens = dados.checklist;
+    const feitos = itens.filter((i) => i.feitoEm).length;
+    const pct = itens.length ? Math.round((feitos / itens.length) * 100) : 0;
+    colocar(
+      conteudo,
+      h(
+        "div",
+        { class: "card" },
+        h(
+          "div",
+          { class: "card-head" },
+          h(
+            "div",
+            { class: "stack-sm grow" },
+            h("h2", {}, "Checklist de implantação"),
+            h("div", { class: "row small muted" }, h("span", { class: "progress-mini" }, h("span", { style: `width:${pct}%` })), `${feitos} de ${itens.length} itens concluídos`),
+          ),
+          dados.canEdit
+            ? h(
+                "div",
+                { class: "row" },
+                h(
+                  "button",
+                  {
+                    class: "btn btn-sm",
+                    type: "button",
+                    title: "Inclui os itens do checklist padrão que esta empresa ainda não tem",
+                    onclick: async () => {
+                      try {
+                        const r = await api("/api/tasks", { action: "checklistApply", company: id });
+                        toast(r.added ? `${r.added} itens incluídos.` : "A empresa já tem todos os itens do padrão.");
+                        await carregar();
+                      } catch (e) {
+                        toast(e.message, "error");
+                      }
+                    },
+                  },
+                  "Aplicar padrão",
+                ),
+                h(
+                  "button",
+                  {
+                    class: "btn btn-primary btn-sm",
+                    type: "button",
+                    onclick: async () => {
+                      if (await editarItem(id, null, dados.team)) await carregar();
+                    },
+                  },
+                  icon("plus"),
+                  "Novo item",
+                ),
+              )
+            : null,
+        ),
+        itens.length
+          ? h("ul", { class: "task-list checklist" }, itens.map((i) => itemChecklist(i, { podeEditar: dados.canEdit, team: dados.team, hoje: dados.today, aoMudar: carregar, editar: true })))
+          : vazio("Checklist vazio", "Use “Aplicar padrão” para incluir os itens do checklist padrão."),
+      ),
+    );
+  }
+
+  await carregar();
+}
+
+// Um item de checklist (usado também em Minhas tarefas).
+export function itemChecklist(i, { podeEditar, team, hoje, aoMudar, empresa, editar = false }) {
+  const cb = h("input", { type: "checkbox", checked: !!i.feitoEm, disabled: !podeEditar, "aria-label": "Concluído" });
+  cb.addEventListener("change", async () => {
+    try {
+      await api("/api/tasks", { action: "checklistToggle", company: i.companyId, id: i.id, done: cb.checked });
+      await aoMudar();
+    } catch (e) {
+      cb.checked = !cb.checked;
+      toast(e.message, "error");
+    }
+  });
+  const vencido = !i.feitoEm && i.prazo && i.prazo < hoje;
+  return h(
+    "li",
+    { class: `task${i.feitoEm ? " task-feita" : vencido ? " task-atrasada" : ""}` },
+    h("label", { class: "task-check" }, cb),
+    h(
+      "div",
+      { class: "task-main static" },
+      h("strong", {}, i.nome),
+      h(
+        "span",
+        { class: "task-meta" },
+        empresa ? h("span", {}, empresa) : null,
+        i.descricao ? h("span", {}, i.descricao) : null,
+        i.responsavel ? h("span", {}, nomePessoa(team, i.responsavel)) : null,
+        i.feitoEm ? h("span", {}, `Concluído${i.feitoPor ? ` por ${i.feitoPor}` : ""}`) : null,
+        i.link ? h("a", { href: i.link, target: "_blank", rel: "noopener noreferrer" }, "Abrir link") : null,
+      ),
+    ),
+    h(
+      "span",
+      { class: "chips task-tags" },
+      i.prazo && !i.feitoEm ? h("span", { class: `badge ${vencido ? "badge-danger" : i.prazo === hoje ? "badge-warn" : ""}` }, `Prazo ${formatarDataCurta(i.prazo)}`) : null,
+      editar && podeEditar
+        ? h(
+            "button",
+            {
+              class: "btn btn-sm btn-ghost",
+              type: "button",
+              onclick: async () => {
+                if (await editarItem(i.companyId, i, team)) await aoMudar();
+              },
+            },
+            "Editar",
+          )
+        : null,
+    ),
+  );
+}
+
+function editarItem(company, item, team) {
+  return openDialog((close) => {
+    const erro = h("div", { class: "alert alert-error", hidden: true });
+    const nome = h("input", { class: "input", required: true, maxlength: 160, value: item?.nome || "" });
+    const descricao = h("textarea", { class: "input", rows: 2, maxlength: 1000 }, item?.descricao || "");
+    const responsavel = h("select", { class: "input" }, h("option", { value: "" }, "Ninguém"), team.map((t) => h("option", { value: t.id, selected: t.id === item?.responsavel }, t.name)));
+    const prazo = h("input", { class: "input", type: "date", value: item?.prazo || "" });
+    const link = h("input", { class: "input", type: "url", maxlength: 1000, placeholder: "https://", value: item?.link || "" });
+    const enviar = async (fn) => {
+      try {
+        await fn();
+        close(true);
+      } catch (e) {
+        erro.textContent = e.message;
+        erro.hidden = false;
+      }
+    };
+    const form = h(
+      "form",
+      { class: "dialog" },
+      h("div", { class: "dialog-head" }, h("h2", {}, item ? "Editar item" : "Novo item do checklist")),
+      h(
+        "div",
+        { class: "dialog-body" },
+        erro,
+        h("label", { class: "field" }, h("span", {}, "Item"), nome),
+        h("label", { class: "field" }, h("span", {}, "Descrição"), descricao),
+        h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Responsável"), responsavel), h("label", { class: "field" }, h("span", {}, "Prazo"), prazo)),
+        h("label", { class: "field" }, h("span", {}, "Link (pasta, documento…)"), link),
+      ),
+      h(
+        "div",
+        { class: "dialog-foot" },
+        item
+          ? h(
+              "button",
+              {
+                class: "btn btn-danger spacer",
+                type: "button",
+                onclick: () => confirm(`Excluir o item "${item.nome}"?`) && enviar(() => api("/api/tasks", { action: "checklistDelete", company, id: item.id })),
+              },
+              icon("trash"),
+              "Excluir",
+            )
+          : null,
+        h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancelar"),
+        h("button", { class: "btn btn-primary", type: "submit" }, "Salvar"),
+      ),
+    );
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      enviar(() =>
+        api("/api/tasks", {
+          action: "checklistSave",
+          company,
+          id: item?.id || null,
+          item: { nome: nome.value, descricao: descricao.value, responsavel: responsavel.value || null, prazo: prazo.value || null, link: link.value },
+        }),
+      );
+    });
+    return form;
+  });
+}

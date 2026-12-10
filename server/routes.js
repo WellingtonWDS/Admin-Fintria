@@ -2,6 +2,7 @@ import { createAccountHandler } from "./account-api.js";
 import { createAuthHandler } from "./auth-api.js";
 import { createCompaniesHandler } from "./companies-api.js";
 import { createPricingHandler } from "./pricing-api.js";
+import { createTasksHandler } from "./tasks-api.js";
 import { createUsersHandler } from "./users-api.js";
 
 // Novas rotas de módulos entram aqui (e ganham um arquivo em api/ para a Vercel).
@@ -13,6 +14,7 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
     "/api/users": createUsersHandler(deps),
     "/api/pricing": createPricingHandler(deps),
     "/api/companies": createCompaniesHandler(deps),
+    "/api/tasks": createTasksHandler(deps),
   };
   return async (request) => {
     const handler = routes[new URL(request.url).pathname];
@@ -20,4 +22,4 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
   };
 }
 
-export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies"];
+export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks"];

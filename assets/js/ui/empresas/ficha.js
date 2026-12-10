@@ -147,6 +147,7 @@ export async function renderFicha(ctx, id) {
   const acoes = h(
     "div",
     { class: "row" },
+    !nova && !salvo?.deletedAt && ctx.user.modules.some((m) => m.key === "tarefas" && m.available) ? h("a", { class: "btn btn-sm", href: `#/m/tarefas/empresa/${salvo.id}` }, icon("check"), "Tarefas") : null,
     nova ? null : h("button", { class: "btn btn-sm", type: "button", onclick: historico }, "Histórico"),
     salvo?.deletedAt && dados.canEdit ? h("button", { class: "btn btn-sm", type: "button", onclick: restaurar }, "Restaurar") : null,
     pode && !nova ? h("button", { class: "btn btn-sm btn-ghost text-danger", type: "button", onclick: excluir }, icon("trash"), "Excluir") : null,
