@@ -11,3 +11,4 @@
 - Atualizar `docs/implantacao.md` quando a entrega exigir algo novo na VPS ou na Vercel.
 - Publicação: enquanto o sistema está em desenvolvimento, alterações conferidas (`npm run check`) vão direto para a `main` (autorizado pelo responsável), sem pull request. Se a entrega tiver migração nova, avisar para aplicá-la na VPS.
 - Ao entregar migração nova, mandar ao responsável os três comandos da VPS (curl do raw do GitHub → `docker cp` para `postgres_apps` → `docker exec postgres_apps psql -d fintria_admin -v ON_ERROR_STOP=1 -f`), como em `docs/implantacao.md`.
+- Seguir `docs/roadmap.md` (fases e escopo) e marcar a fase como feita ao concluir.

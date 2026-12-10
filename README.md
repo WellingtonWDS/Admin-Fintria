@@ -60,7 +60,7 @@ Para rodar a interface localmente contra um banco, crie `.env.local` a partir de
 ## Implantação
 
 Passo a passo completo (banco, PostgREST, Caddy, primeiro admin, Vercel e DNS):
-[docs/implantacao.md](docs/implantacao.md).
+[docs/implantacao.md](docs/implantacao.md). O plano das próximas fases está em [docs/roadmap.md](docs/roadmap.md).
 
 ## Como entra um módulo novo
 

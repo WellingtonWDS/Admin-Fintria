@@ -1,0 +1,112 @@
+# Roadmap — Fintria Admin
+
+Referência funcional: levantamento do PlayBPO (nov/2026). Nome, textos e visual são da Fintria.
+Cada fase é publicada direto na `main`, com migração própria (3 comandos na VPS, ver
+`docs/implantacao.md`) e testes (`npm run check`).
+
+Situação: ✅ feito · 🔜 próxima · ⏳ planejada · 💤 fora do escopo por enquanto
+
+## Visão
+
+Um fluxo só, do preço à rentabilidade:
+
+**Precificação → (Proposta → Contrato) → Empresa ativa → Tarefas e tempo → Rentabilidade**
+
+A rentabilidade usa o custo da hora da Precificação e compara o **tempo previsto** no plano
+vendido com o **tempo real** apontado no cronômetro.
+
+## Fases
+
+### ✅ Fase 0 — Base e Precificação
+Login, usuários, módulos por usuário, auditoria (001). Custo da hora, tabelas de preço e
+simulador (002).
+
+### 🔜 Fase 1 — Empresas e equipe (migração 003)
+- **Equipe**: dados de colaborador no usuário — papel (gestor/operador), celular, salário
+  (só admin vê), carga horária (padrão 220 h/mês), "contabilizar horas" e escopo de visão
+  (todas as empresas ou só as vinculadas).
+- **Cadastro de empresas** (módulo `empresas`): PJ/PF/estrangeira, CNPJ/CPF validado, razão
+  social, nome fantasia, situação (Implantação, Ativa, Suspensa, Encerrada), prioridade,
+  cliente desde, fim do contrato, regime tributário, segmento, endereço, observações.
+- **Mensalidade com vigência** (histórico mês a mês, base da rentabilidade) e, opcionalmente,
+  a tabela/plano da Precificação contratado (tempo previsto).
+- Ficha em abas: dados, contatos, contador, regras de faturamento, links rápidos,
+  pasta no Google Drive, operadores vinculados.
+- **Vínculo empresa ↔ operador/gestor** e barra de progresso da implantação.
+- Lista com busca, filtros, colunas e exportação CSV; importação por planilha (CSV).
+
+### ⏳ Fase 2 — Tarefas e checklists (migração 004)
+- **Feriados**: nacionais calculados automaticamente (inclusive Carnaval, Sexta-feira Santa
+  e Corpus Christi) + feriados próprios (estaduais, municipais, recesso).
+- **Tarefas padrão**: biblioteca com prioridade, subitens, observações e ordem.
+- **Rotinas por empresa**: a partir do padrão ou própria; responsável, prioridade, início e
+  fim (vazio = sem fim). Repetição diária, semanal (dias escolhidos), quinzenal, mensal (dia
+  fixo, n-ésimo dia útil, último dia, último dia útil), trimestral, semestral e anual.
+- Ocorrências calculadas pela regra (sem rotina agendada); grava-se só o que acontece:
+  concluir, reabrir (com motivo), antecipar, postergar.
+- **Tarefa avulsa**; opção "diárias não ficam atrasadas".
+- **Checklist padrão** (implantação) copiado para cada empresa nova; checklist da empresa
+  com responsável, prazo e status.
+- **Ambiente da empresa**: tarefas de hoje e atrasadas, checklist, calendário semana/mês.
+- **Minhas tarefas**: visão do operador com todas as empresas dele.
+
+### ⏳ Fase 3 — Tempo e painel (migração 005)
+- **Cronômetro** por empresa: iniciar ao entrar, pausar, finalizar; uma sessão aberta por
+  pessoa, retomada se a aba fechar; horários gravados pelo servidor. Opção de tempo por tarefa.
+- Sessões esquecidas abertas são encerradas e sinalizadas para revisão.
+- **Ajuste de tempo**: lançamento manual, edição e exclusão com auditoria.
+- **Painel de empresas**: cards (tarefas pendentes, checklists a fazer), tabela com tempo
+  médio (90 dias), tarefas hoje/atrasadas, filtros, colunas ocultáveis, atualização a cada 5 min.
+- Relatórios: tempo por empresa, por colaborador e pausas.
+
+### ⏳ Fase 4 — Rentabilidade (migração 006)
+- **Visão do mês**: receita (mensalidades + avulsas) × gasto da operação (puxado do Custo da
+  hora ou informado) → valor do minuto → gasto e resultado por empresa.
+- Capacidade produtiva: carga da equipe, horas trabalhadas, % de ocupação.
+- Interruptores: horas do admin, empresas desativadas.
+- **Previsto × real**: tempo do plano vendido × tempo apontado, por empresa.
+- **Simulador** (novos clientes, equipe, custo) e **KPIs**: tendência 12 meses + projeção de
+  3, mais/menos rentáveis, "sem trabalho apontado", utilização por colaborador.
+
+### ⏳ Fase 5 — Apoio e relatórios (migração 007)
+- **Senhas salvas** criptografadas (AES-256-GCM no servidor, chave na Vercel — variável nova),
+  copiar sem exibir, cada visualização auditada.
+- Anotações, atas de reunião (data, participantes, assunto, texto, link do arquivo), links.
+- Relatórios de tarefas, reaberturas e checklists; exportação CSV, XLSX e PDF (impressão).
+- Modo escuro.
+
+### ⏳ Fase 6 — Agenda e Google Agenda (migração 008)
+- Agenda geral e por empresa (semana/mês), compromissos e tarefas no mesmo calendário.
+- Conexão de cada usuário com o Google Agenda: compromissos do sistema vão para o Google e
+  eventos do Google aparecem na agenda. Exige projeto no Google Cloud (OAuth) e variáveis
+  novas na Vercel; tokens guardados criptografados.
+
+### ⏳ Fase 7 — n8n: notificações e e-mail de recebimento (migração 009)
+- **Saída**: o sistema chama um webhook do n8n (assinado) em eventos (tarefa atribuída,
+  reaberta, checklist vencido); resumo diário de atrasadas disparado pelo n8n.
+- **Entrada**: o n8n lê a caixa de recebimento, identifica a empresa pelo endereço
+  (ex.: `docs+empresa@…`), salva anexos no Google Drive e registra uma **comunicação
+  pendente** no ambiente da empresa. Lista de remetentes bloqueados por empresa.
+
+### ⏳ Fase 8 — Propostas e Contratos
+- Proposta a partir da tabela de preço e do diagnóstico do Simulador; PDF; link para o cliente.
+- Contrato com modelo, dados da empresa e aceite eletrônico (identificação por e-mail com
+  código via n8n, IP, data/hora e hash do documento). Aceite vira empresa ativa com mensalidade.
+- Pode ser antecipada se ficar mais urgente que as fases 2 a 7.
+
+### 💤 Fora do escopo por enquanto
+Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
+IA, WhatsApp. Itens do PlayBPO como produto (planos, checkout, indicação, benefícios,
+tour, chat de suporte, NPS) não se aplicam.
+
+## Arquivos (documentos, anexos, atas)
+
+Sem armazenamento próprio por enquanto: cada empresa tem um link para a **pasta no Google
+Drive**, atas e itens de checklist aceitam links, e o n8n salva no Drive os anexos que chegam
+por e-mail. Contratos assinados (Fase 8) são gerados pelo sistema e guardam o hash e as
+evidências do aceite no banco.
+
+## Regras gerais de toda fase
+- Permissões por módulo (Ver/Editar) e escopo "só minhas empresas"; admin vê tudo.
+- Toda alteração com auditoria e controle de conflito (revisão).
+- Funciona no celular. Dados reais fora do repositório.
