@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Entrar — Fintria Admin</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="brand">
+      <img src="/assets/img/logo-mark.svg" alt="">
+      <div><strong>Fintria</strong><small>Sistema administrativo</small></div>
+    </div>
+    <div>
+      <h1>Entrar</h1>
+      <p class="muted">Use o e-mail e a senha cadastrados pelo administrador.</p>
+    </div>
+    <form id="login" class="form-narrow" novalidate>
+      <label class="field"><span>E-mail</span>
+        <input class="input" type="email" name="email" autocomplete="username" required autofocus>
+      </label>
+      <label class="field"><span>Senha</span>
+        <input class="input" type="password" name="password" autocomplete="current-password" required>
+      </label>
+      <div class="alert alert-error" id="erro" role="alert" hidden></div>
+      <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+    </form>
+    <p class="small muted">Esqueceu a senha? Peça a um administrador uma senha provisória.</p>
+  </main>
+  <script type="module" src="/assets/js/login.js"></script>
+</body>
+</html>

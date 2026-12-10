@@ -1,0 +1,119 @@
+// Estrutura da aplicação: carrega o usuário, monta o menu conforme os módulos liberados
+// e troca as páginas pelo endereço (#/inicio, #/usuarios, #/conta, #/m/<módulo>).
+import { api, irParaLogin } from "./api.js";
+import { MODULE_ICONS, h, icon, initials, toast } from "./dom.js";
+import { renderConta } from "./ui/conta.js";
+import { renderInicio } from "./ui/inicio.js";
+import { renderModulo } from "./ui/modulo.js";
+import { renderUsuarios } from "./ui/usuarios.js";
+
+const state = { user: null, expiresAt: 0 };
+const root = document.getElementById("app");
+
+function rotaAtual() {
+  const [, pagina = "inicio", param] = location.hash.replace(/^#/, "").split("/");
+  return { pagina, param };
+}
+
+function link(href, iconName, label, extra) {
+  return h("a", { href, dataset: { route: href } }, icon(iconName), h("span", {}, label), extra);
+}
+
+function layout() {
+  const u = state.user;
+  const bloqueado = u.mustChangePassword;
+  const nav = h(
+    "nav",
+    { class: "nav", "aria-label": "Menu principal" },
+    bloqueado ? null : link("#/inicio", "home", "Início"),
+    !bloqueado && u.modules.length ? h("div", { class: "nav-title" }, "Módulos") : null,
+    bloqueado
+      ? null
+      : u.modules.map((m) =>
+          link(`#/m/${m.key}`, MODULE_ICONS[m.key] || "box", m.name, m.available ? null : h("span", { class: "badge" }, "em breve")),
+        ),
+    !bloqueado && u.isAdmin ? [h("div", { class: "nav-title" }, "Administração"), link("#/usuarios", "users", "Usuários")] : null,
+  );
+  const sair = h("button", { class: "btn btn-sm", type: "button", onclick: sair_ }, icon("logout"), "Sair");
+  const sidebar = h(
+    "aside",
+    { class: "sidebar" },
+    h("div", { class: "brand" }, h("img", { src: "/assets/img/logo-mark.svg", alt: "" }), h("div", {}, h("strong", {}, "Fintria"), h("small", {}, "Sistema administrativo"))),
+    nav,
+    h(
+      "div",
+      { class: "sidebar-foot" },
+      h("a", { href: "#/conta", class: "me", style: "text-decoration:none", title: "Minha conta" }, h("span", { class: "avatar" }, initials(u.name)), h("div", {}, h("strong", {}, u.name), h("span", {}, u.email))),
+      sair,
+    ),
+  );
+  const app = h("div", { class: "app" });
+  const topbar = h(
+    "header",
+    { class: "topbar" },
+    h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-label": "Abrir menu", onclick: () => app.classList.toggle("menu-open") }, icon("menu")),
+    h("strong", {}, "Fintria"),
+  );
+  const main = h("main", { class: "main" }, topbar, h("div", { class: "page", id: "page" }));
+  app.append(sidebar, main);
+  root.replaceChildren(app);
+  sidebar.addEventListener("click", (e) => {
+    if (e.target.closest("a")) app.classList.remove("menu-open");
+  });
+}
+
+async function sair_() {
+  try {
+    await api("/api/auth", { action: "logout" });
+  } catch {}
+  location.replace("/login.html");
+}
+
+async function render() {
+  const page = document.getElementById("page");
+  if (!page) return;
+  let { pagina, param } = rotaAtual();
+  const u = state.user;
+  if (u.mustChangePassword) pagina = "conta";
+  const atual = `#/${pagina}${param ? "/" + param : ""}`;
+  for (const a of document.querySelectorAll(".nav a"))
+    if (a.dataset.route === atual) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  const ctx = { user: u, refreshUser, page };
+  page.replaceChildren();
+  window.scrollTo(0, 0);
+  if (pagina === "usuarios" && u.isAdmin) return renderUsuarios(ctx);
+  if (pagina === "conta") return renderConta(ctx);
+  if (pagina === "m") {
+    const modulo = u.modules.find((m) => m.key === param);
+    if (modulo) return renderModulo(ctx, modulo);
+  }
+  if (location.hash && location.hash !== "#/inicio") history.replaceState(null, "", "#/inicio");
+  return renderInicio(ctx);
+}
+
+async function refreshUser() {
+  const data = await api("/api/auth");
+  state.user = data.user;
+  state.expiresAt = data.expiresAt;
+  document.title = "Fintria Admin";
+  layout();
+  await render();
+}
+
+async function iniciar() {
+  try {
+    await refreshUser();
+  } catch (e) {
+    if (e.status !== 401)
+      root.replaceChildren(h("div", { class: "loading" }, h("div", { class: "empty" }, h("h2", {}, "Não foi possível carregar"), h("p", {}, e.message), h("button", { class: "btn", onclick: () => location.reload() }, "Tentar de novo"))));
+    return;
+  }
+  window.addEventListener("hashchange", () => render().catch((e) => toast(e.message, "error")));
+  // Ao vencer as 12 h da sessão, volta para o login.
+  setInterval(() => {
+    if (state.expiresAt && Date.now() >= state.expiresAt) irParaLogin();
+  }, 30000);
+}
+
+iniciar();

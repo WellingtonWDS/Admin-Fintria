@@ -1,0 +1,31 @@
+import { MODULE_ICONS, accessLabel, h, icon } from "../dom.js";
+
+// Página de cada módulo. Enquanto o módulo não existe, mostra o aviso de construção.
+// Quando um módulo for implementado, ele ganha o próprio arquivo e entra em MODULOS.
+const MODULOS = {};
+
+export async function renderModulo(ctx, modulo) {
+  const { page } = ctx;
+  page.append(
+    h(
+      "div",
+      { class: "page-head" },
+      h("div", {}, h("h1", {}, modulo.name), h("p", {}, modulo.description)),
+      h("span", { class: "badge" }, `Seu acesso: ${accessLabel(modulo.access)}`),
+    ),
+  );
+  if (modulo.available && MODULOS[modulo.key]) return MODULOS[modulo.key](ctx, modulo);
+  page.append(
+    h(
+      "div",
+      { class: "card" },
+      h(
+        "div",
+        { class: "empty" },
+        h("div", { class: "icon" }, icon(MODULE_ICONS[modulo.key] || "tool")),
+        h("h2", {}, "Módulo em construção"),
+        h("p", {}, "Este módulo já está liberado para você e aparecerá aqui assim que for publicado."),
+      ),
+    ),
+  );
+}

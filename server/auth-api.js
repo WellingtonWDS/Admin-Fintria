@@ -1,0 +1,43 @@
+// /api/auth — GET: quem está logado; POST {action:"login"|"logout"}.
+import { createIdentity } from "./identity.js";
+import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
+import { clearCookie, configured, issueSession, readSession, sessionCookie } from "./session.js";
+
+export function createAuthHandler({ env, fetchImpl = fetch, now = Date.now }) {
+  return async (request) => {
+    try {
+      allow(request, ["GET", "POST"]);
+      if (!configured(env)) throw new HttpError("Acesso indisponível: configure AUTH_SESSION_SECRET.", 503);
+      const identity = createIdentity(env, { fetchImpl, now });
+      const session = await readSession(request.headers.get("cookie"), env, now());
+
+      if (request.method === "GET") {
+        if (!session) return json({ error: "Sessão expirada. Entre novamente." }, 401, { "Set-Cookie": clearCookie(request) });
+        try {
+          const user = await identity.getIdentity(session);
+          return json({ user, expiresAt: session.exp, serverNow: now() });
+        } catch (error) {
+          return errorResponse(error, error.status === 401 ? { "Set-Cookie": clearCookie(request) } : {});
+        }
+      }
+
+      const body = await readWrite(request, 1024);
+      if (body.action === "logout") {
+        if (session)
+          try {
+            await identity.logout(session);
+          } catch (error) {
+            if (error.status !== 401) throw error;
+          }
+        return json({ ok: true }, 200, { "Set-Cookie": clearCookie(request) });
+      }
+      if (body.action !== "login") throw new HttpError("Ação inválida.", 400);
+      const s = await identity.login(body.email, body.password);
+      const token = await issueSession(env, s, now());
+      const expiresAt = Math.min(s.expiresAt, now() + 12 * 3600 * 1000);
+      return json({ expiresAt, serverNow: now() }, 200, { "Set-Cookie": sessionCookie(request, token, expiresAt, now()) });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
