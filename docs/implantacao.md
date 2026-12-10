@@ -135,6 +135,7 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 | --- | --- | --- |
 | `001_base.sql` | Estrutura base | Papéis, usuários, sessões, módulos, auditoria |
 | `002_precificacao.sql` | Precificação | Custo da hora, tabelas de preço e histórico; libera o módulo no menu. Sem variáveis novas na Vercel |
+| `003_empresas.sql` | Fase 1 — Empresas e equipe | Cadastro de empresas, mensalidade com vigência, vínculos com a equipe e dados de colaborador; módulo Empresas no menu. Sem variáveis novas na Vercel |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:

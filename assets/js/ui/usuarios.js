@@ -1,7 +1,9 @@
 // Administração de usuários: cadastro, perfil, situação, senha provisória e módulos liberados.
 import { api } from "../api.js";
 import { accessLabel, formatDateTime, h, icon, openDialog, toast } from "../dom.js";
+import { PAPEIS, rotuloDe } from "../shared/empresas.js";
 import { validarSenha } from "../shared/senha.js";
+import { campoNumero, rotulo } from "./campos.js";
 
 export async function renderUsuarios(ctx) {
   const { page } = ctx;
@@ -23,7 +25,7 @@ export async function renderUsuarios(ctx) {
         h(
           "table",
           {},
-          h("thead", {}, h("tr", {}, h("th", {}, "Usuário"), h("th", {}, "Perfil"), h("th", {}, "Módulos"), h("th", { class: "hide-sm" }, "Último acesso"), h("th", {}, "Situação"), h("th", {}, h("span", { class: "sr-only" }, "Ações")))),
+          h("thead", {}, h("tr", {}, h("th", {}, "Usuário"), h("th", {}, "Perfil"), h("th", {}, "Módulos"), h("th", {}, "Equipe"), h("th", { class: "hide-sm" }, "Último acesso"), h("th", {}, "Situação"), h("th", {}, h("span", { class: "sr-only" }, "Ações")))),
           corpo,
         ),
       ),
@@ -52,6 +54,13 @@ export async function renderUsuarios(ctx) {
                 ? h("div", { class: "chips" }, u.modules.map((m) => h("span", { class: "badge", title: accessLabel(m.access) }, nomeModulo(m.key), m.access === "read" ? " · leitura" : "")))
                 : h("span", { class: "muted small" }, "Nenhum"),
           ),
+          h(
+            "td",
+            { class: "small" },
+            u.team
+              ? h("div", { class: "stack-sm" }, h("span", {}, rotuloDe(PAPEIS, u.team.role)), h("span", { class: "muted" }, `${u.team.companies} empresa(s) · ${u.team.scope === "all" ? "vê todas" : "só vinculadas"}`))
+              : h("span", { class: "muted" }, "—"),
+          ),
           h("td", { class: "hide-sm muted small" }, formatDateTime(u.lastLoginAt)),
           h(
             "td",
@@ -66,7 +75,7 @@ export async function renderUsuarios(ctx) {
         ),
       ),
     );
-    if (!lista.length) corpo.append(h("tr", {}, h("td", { colspan: 6, class: "muted" }, termo ? "Nenhum usuário encontrado." : "Nenhum usuário cadastrado.")));
+    if (!lista.length) corpo.append(h("tr", {}, h("td", { colspan: 7, class: "muted" }, termo ? "Nenhum usuário encontrado." : "Nenhum usuário cadastrado.")));
   }
 
   async function carregar() {
@@ -131,6 +140,44 @@ function formulario(usuario, modulos, eu, close) {
   admin.addEventListener("change", sincronizar);
   sincronizar();
 
+  // Equipe: dados de colaborador (papel, visão das empresas, carga horária, salário).
+  const t0 = usuario?.team || null;
+  const equipe = { role: t0?.role || "", scope: t0?.scope || "linked", phone: t0?.phone || "", salary: t0?.salary ?? null, monthlyHours: t0?.monthlyHours ?? 220, countsHours: t0?.countsHours ?? true };
+  const camposEquipe = h("div", { class: "stack-sm" });
+  const papel = h("select", { class: "input", "aria-label": "Papel na equipe" }, h("option", { value: "" }, "Não faz parte da equipe operacional"), PAPEIS.map(([k, t]) => h("option", { value: k, selected: equipe.role === k }, t)));
+  const desenharEquipe = () => {
+    camposEquipe.replaceChildren();
+    if (!equipe.role) return;
+    const visao = h("select", { class: "input" }, h("option", { value: "linked", selected: equipe.scope === "linked" }, "Só as vinculadas a ela"), h("option", { value: "all", selected: equipe.scope === "all" }, "Todas as empresas"));
+    visao.addEventListener("change", () => (equipe.scope = visao.value));
+    const fone = h("input", { class: "input", value: equipe.phone, inputmode: "tel", placeholder: "(00) 00000-0000" });
+    fone.addEventListener("input", () => (equipe.phone = fone.value));
+    const conta = h("input", { type: "checkbox", checked: equipe.countsHours });
+    conta.addEventListener("change", () => (equipe.countsHours = conta.checked));
+    camposEquipe.append(
+      h(
+        "div",
+        { class: "two" },
+        rotulo("Visão das empresas", visao, admin.checked ? "Administradores sempre veem todas." : null),
+        rotulo("Celular", fone),
+        rotulo("Salário mensal (R$)", campoNumero({ valor: equipe.salary, nulo: true, placeholder: "Opcional", aoMudar: (v) => (equipe.salary = v) }), "Só administradores veem. Usado na rentabilidade."),
+        rotulo("Carga horária (h/mês)", campoNumero({ valor: equipe.monthlyHours, casas: 0, aoMudar: (v) => (equipe.monthlyHours = v) })),
+      ),
+      h("label", { class: "switch" }, conta, "Contar as horas desta pessoa na capacidade da equipe"),
+    );
+  };
+  papel.addEventListener("change", () => {
+    if (!equipe.role && papel.value === "gestor") equipe.scope = "all";
+    equipe.role = papel.value;
+    desenharEquipe();
+  });
+  desenharEquipe();
+  const equipeParaEnviar = () => {
+    const novoT = equipe.role ? { ...equipe, phone: equipe.phone.replace(/\D/g, "") } : null;
+    const antes = t0 ? { role: t0.role, scope: t0.scope, phone: t0.phone, salary: t0.salary, monthlyHours: t0.monthlyHours, countsHours: t0.countsHours } : null;
+    return JSON.stringify(novoT) === JSON.stringify(antes) ? undefined : novoT;
+  };
+
   const form = h("form", { class: "dialog", novalidate: true });
   const salvar = h("button", { class: "btn btn-primary", type: "submit" }, novo ? "Cadastrar" : "Salvar");
   const redefinir = novo || proprio ? null : h("button", { class: "btn btn-ghost spacer", type: "button", onclick: redefinirSenha }, "Definir senha provisória");
@@ -154,6 +201,7 @@ function formulario(usuario, modulos, eu, close) {
       proprio ? h("p", { class: "hint" }, "Você não pode tirar o seu próprio acesso de administrador nem se desativar.") : null,
       novo ? null : h("label", { class: "switch" }, ativo, "Ativo (pode entrar no sistema)"),
       h("div", { class: "field" }, h("span", {}, "Módulos liberados"), avisoAdmin, listaModulos),
+      h("div", { class: "field" }, h("span", {}, "Equipe"), h("span", { class: "hint" }, "Quem atende as empresas: pode ser vinculado a elas e, nas próximas fases, recebe tarefas e marca tempo."), papel, camposEquipe),
       erro,
     ),
     h("div", { class: "dialog-foot" }, redefinir, h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancelar"), salvar),
@@ -188,11 +236,14 @@ function formulario(usuario, modulos, eu, close) {
     const modulesSel = admin.checked
       ? []
       : modulos.map((m) => ({ key: m.key, access: form.querySelector(`input[name="mod-${m.key}"]:checked`)?.value || "" })).filter((m) => m.access);
+    const team = equipeParaEnviar();
+    if (team && (!Number.isFinite(team.monthlyHours) || team.monthlyHours < 1 || team.monthlyHours > 400)) return falha("Carga horária: informe entre 1 e 400 horas por mês.");
+    const extra = team === undefined ? {} : { team };
     salvar.disabled = true;
     try {
       const r = novo
-        ? await api("/api/users", { action: "create", name: nome.value, email: email.value, password: senha.value, isAdmin: admin.checked, modules: modulesSel })
-        : await api("/api/users", { action: "save", id: usuario.id, revision: usuario.revision, name: nome.value, email: email.value, isAdmin: admin.checked, active: ativo.checked, modules: modulesSel });
+        ? await api("/api/users", { action: "create", name: nome.value, email: email.value, password: senha.value, isAdmin: admin.checked, modules: modulesSel, ...extra })
+        : await api("/api/users", { action: "save", id: usuario.id, revision: usuario.revision, name: nome.value, email: email.value, isAdmin: admin.checked, active: ativo.checked, modules: modulesSel, ...extra });
       toast(novo ? "Usuário cadastrado." : "Alterações salvas.");
       close(novo ? { user: r.user, senha: senha.value } : { user: r.user });
     } catch (ex) {

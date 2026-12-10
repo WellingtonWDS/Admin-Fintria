@@ -47,9 +47,16 @@ const ICONES = {
   menu: "M3 6h18M3 12h18M3 18h18",
   plus: "M12 5v14M5 12h14",
   lock: "M5 11h14v10H5zm3 0V7a4 4 0 0 1 8 0v4",
+  building: "M3 21h18M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16m0-10h2a2 2 0 0 1 2 2v8M9 7h2M9 11h2M9 15h2",
+  trash: "M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14",
+  download: "M12 3v12m-5-5 5 5 5-5M4 21h16",
+  upload: "M12 21V9m-5 5 5-5 5 5M4 3h16",
+  external: "M14 3h7v7m0-7L10 14m9 0v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16m10 2-4.35-4.35",
+  columns: "M4 4h16v16H4zM10 4v16M15 4v16",
   tool: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z",
 };
-export const MODULE_ICONS = { precificacao: "calculator", propostas: "file", contratos: "signature", tarefas: "check" };
+export const MODULE_ICONS = { empresas: "building", precificacao: "calculator", propostas: "file", contratos: "signature", tarefas: "check" };
 
 export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -118,7 +125,11 @@ if (typeof window !== "undefined")
   });
 
 export function baixarJson(nome, dados) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" }));
+  baixarArquivo(nome, JSON.stringify(dados, null, 2), "application/json");
+}
+
+export function baixarArquivo(nome, conteudo, tipo = "text/plain") {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
   const a = h("a", { href: url, download: nome });
   document.body.append(a);
   a.click();
@@ -126,19 +137,38 @@ export function baixarJson(nome, dados) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function escolherJson() {
+export async function escolherJson() {
+  const texto = await escolherArquivo("application/json,.json");
+  if (texto === null) return null;
+  try {
+    return JSON.parse(texto);
+  } catch {
+    throw new Error("O arquivo não é um JSON válido.");
+  }
+}
+
+// Abre o seletor de arquivo e devolve o conteúdo em texto (null se cancelar).
+export function escolherArquivo(accept, limite = 1000000) {
   return new Promise((resolve, reject) => {
-    const input = h("input", { type: "file", accept: "application/json,.json" });
+    const input = h("input", { type: "file", accept });
     input.addEventListener("change", async () => {
       const f = input.files?.[0];
       if (!f) return resolve(null);
-      if (f.size > 1000000) return reject(new Error("Arquivo muito grande."));
+      if (f.size > limite) return reject(new Error("Arquivo muito grande."));
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      // Planilhas salvas pelo Excel em português costumam vir em Windows-1252.
       try {
-        resolve(JSON.parse(await f.text()));
+        resolve(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
       } catch {
-        reject(new Error("O arquivo não é um JSON válido."));
+        resolve(new TextDecoder("windows-1252").decode(bytes));
       }
     });
     input.click();
   });
 }
+
+export const formatDate = (v) => {
+  if (!v) return "—";
+  const [a, m, d] = String(v).slice(0, 10).split("-");
+  return `${d}/${m}/${a}`;
+};

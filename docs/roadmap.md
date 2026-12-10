@@ -21,7 +21,7 @@ vendido com o **tempo real** apontado no cronômetro.
 Login, usuários, módulos por usuário, auditoria (001). Custo da hora, tabelas de preço e
 simulador (002).
 
-### 🔜 Fase 1 — Empresas e equipe (migração 003)
+### ✅ Fase 1 — Empresas e equipe (migração 003)
 - **Equipe**: dados de colaborador no usuário — papel (gestor/operador), celular, salário
   (só admin vê), carga horária (padrão 220 h/mês), "contabilizar horas" e escopo de visão
   (todas as empresas ou só as vinculadas).
@@ -34,8 +34,9 @@ simulador (002).
   pasta no Google Drive, operadores vinculados.
 - **Vínculo empresa ↔ operador/gestor** e barra de progresso da implantação.
 - Lista com busca, filtros, colunas e exportação CSV; importação por planilha (CSV).
+- Busca de dados pelo CNPJ (BrasilAPI/Receita) e pelo CEP (ViaCEP), feitas pelo servidor.
 
-### ⏳ Fase 2 — Tarefas e checklists (migração 004)
+### 🔜 Fase 2 — Tarefas e checklists (migração 004)
 - **Feriados**: nacionais calculados automaticamente (inclusive Carnaval, Sexta-feira Santa
   e Corpus Christi) + feriados próprios (estaduais, municipais, recesso).
 - **Tarefas padrão**: biblioteca com prioridade, subitens, observações e ordem.

@@ -46,7 +46,7 @@ describe("precificação", () => {
     assert.equal(r.data.tables.length, 1);
     assert.deepEqual(r.data.tables[0].plans, ["Essencial", "Estratégico", "Executivo"]);
     tabelaId = r.data.tables[0].id;
-    assert.equal(db.psql("SELECT version FROM adm_private.schema_migrations ORDER BY 1;"), "001_base\n002_precificacao");
+    assert.match(db.psql("SELECT version FROM adm_private.schema_migrations ORDER BY 1;"), /^001_base\n002_precificacao/);
   });
 
   test("permissões: sem módulo, leitura, propostas e edição", async () => {

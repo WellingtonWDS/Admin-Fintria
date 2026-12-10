@@ -14,6 +14,13 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
 - **Senha provisória**: o admin cadastra a pessoa com uma senha gerada; no primeiro acesso ela cria a própria.
 - **Usuários** (somente administradores): cadastrar, editar, desativar, definir senha provisória
   e liberar cada módulo com **Ver** ou **Editar**. Administradores acessam tudo.
+- **Empresas** (migração 003): cadastro das empresas atendidas (CNPJ com letras incluso, busca de
+  dados pelo CNPJ e pelo CEP), situação, prioridade, contrato, regime, contatos, contador, endereço,
+  regras de faturamento, pasta no Google Drive e links; mensalidade com histórico de reajustes;
+  equipe vinculada com responsável principal; progresso da implantação; importação e exportação CSV;
+  exclusão com restauração e histórico de alterações.
+- **Equipe** (em Usuários): papel (operador/gestor), visão das empresas (todas ou só as vinculadas),
+  celular, salário (só admin vê), carga horária e se as horas contam na capacidade.
 - **Precificação** (migração 002):
   - **Custo da hora**: custos mensais, reserva, capacidade (horas faturáveis) e margens →
     custo da hora, hora mínima, hora de venda e faturamento de equilíbrio.

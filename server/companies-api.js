@@ -1,0 +1,140 @@
+// /api/companies — módulo Empresas.
+// GET: lista (?deleted=1 inclui excluídas); ?id=<uuid>: ficha; ?history=<uuid>: histórico;
+//      ?cnpj=<cnpj> e ?cep=<cep>: consulta pública para preencher o cadastro.
+// POST {action:"save", id?, revision?, company} | {action:"delete", id, revision} |
+//      {action:"restore", id} | {action:"import", items:[{line, company}]}.
+// Os dados são validados aqui (assets/js/shared/empresas.js); o banco confere permissão,
+// escopo (empresas vinculadas), revisão e CNPJ/CPF repetido.
+import { createDb } from "./db.js";
+import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
+import { readSession } from "./session.js";
+import { cnpjValido, normalizarCnpj, validarEmpresa } from "../assets/js/shared/empresas.js";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const COMPANIES_BODY_LIMIT = 1000000;
+
+function validar(dados) {
+  try {
+    return validarEmpresa(dados);
+  } catch (error) {
+    throw new HttpError(error.message || "Dados inválidos.", 400);
+  }
+}
+function id(v) {
+  if (typeof v !== "string" || !UUID.test(v)) throw new HttpError("Empresa inválida.", 400);
+  return v;
+}
+function revisao(v) {
+  if (!Number.isSafeInteger(v) || v < 1) throw new HttpError("Revisão inválida.", 400);
+  return v;
+}
+const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+async function buscarJson(fetchImpl, url) {
+  let r;
+  try {
+    r = await fetchImpl(url, { headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(6000) });
+  } catch {
+    throw new HttpError("Consulta indisponível no momento. Preencha manualmente.", 503);
+  }
+  if (r.status === 404 || r.status === 400) return null;
+  if (!r.ok) throw new HttpError("Consulta indisponível no momento. Preencha manualmente.", 503);
+  try {
+    return await r.json();
+  } catch {
+    throw new HttpError("Consulta indisponível no momento. Preencha manualmente.", 503);
+  }
+}
+
+// Dados públicos do CNPJ (BrasilAPI, base da Receita Federal).
+export async function consultarCnpj(fetchImpl, valor) {
+  const c = normalizarCnpj(valor);
+  if (!cnpjValido(c)) throw new HttpError("CNPJ inválido.", 400);
+  if (/[A-Z]/.test(c)) throw new HttpError("A consulta automática ainda não atende CNPJ com letras. Preencha manualmente.", 400);
+  const d = await buscarJson(fetchImpl, `https://brasilapi.com.br/api/cnpj/v1/${c}`);
+  if (!d || typeof d !== "object") throw new HttpError("CNPJ não encontrado na Receita Federal.", 404);
+  const tipo = str(d.descricao_tipo_de_logradouro, 40);
+  const rua = str(d.logradouro, 160);
+  return {
+    legalName: str(d.razao_social, 200),
+    tradeName: str(d.nome_fantasia, 200),
+    segment: str(d.cnae_fiscal_descricao, 120),
+    taxRegime: d.opcao_pelo_mei === true ? "mei" : d.opcao_pelo_simples === true ? "simples" : null,
+    situation: str(d.descricao_situacao_cadastral, 40),
+    phone: str(d.ddd_telefone_1, 20).replace(/\D/g, ""),
+    email: str(d.email, 254).toLowerCase(),
+    address: {
+      cep: String(d.cep ?? "").replace(/\D/g, "").slice(0, 8),
+      street: rua && tipo && !rua.toUpperCase().startsWith(tipo.toUpperCase()) ? `${tipo} ${rua}` : rua,
+      number: str(d.numero, 20),
+      complement: str(d.complemento, 100),
+      district: str(d.bairro, 100),
+      city: str(d.municipio, 100),
+      state: str(d.uf, 2).toUpperCase(),
+    },
+  };
+}
+
+export async function consultarCep(fetchImpl, valor) {
+  const c = String(valor ?? "").replace(/\D/g, "");
+  if (c.length !== 8) throw new HttpError("CEP inválido.", 400);
+  const d = await buscarJson(fetchImpl, `https://viacep.com.br/ws/${c}/json/`);
+  if (!d || d.erro) throw new HttpError("CEP não encontrado.", 404);
+  return { cep: c, street: str(d.logradouro, 200), district: str(d.bairro, 100), city: str(d.localidade, 100), state: str(d.uf, 2).toUpperCase() };
+}
+
+export function createCompaniesHandler({ env, fetchImpl = fetch, now = Date.now }) {
+  return async (request) => {
+    try {
+      allow(request, ["GET", "POST"]);
+      const body = request.method === "POST" ? await readWrite(request, COMPANIES_BODY_LIMIT) : null;
+      const session = await readSession(request.headers.get("cookie"), env, now());
+      if (!session) throw new HttpError("Sessão expirada. Entre novamente.", 401);
+      const rpc = createDb(env, { fetchImpl, now }).actor(session);
+
+      if (request.method === "GET") {
+        const p = new URL(request.url).searchParams;
+        if (p.has("id")) return json({ company: await rpc("company_get", { p_id: id(p.get("id")) }) });
+        if (p.has("history")) return json({ history: await rpc("company_history", { p_id: id(p.get("history")) }) });
+        if (p.has("cnpj")) {
+          await rpc("companies_check_edit");
+          return json({ data: await consultarCnpj(fetchImpl, p.get("cnpj")) });
+        }
+        if (p.has("cep")) {
+          await rpc("companies_check_edit");
+          return json({ data: await consultarCep(fetchImpl, p.get("cep")) });
+        }
+        return json(await rpc("companies_overview", { p_include_deleted: p.get("deleted") === "1" }));
+      }
+
+      if (body.action === "save") {
+        const novo = body.id === null || body.id === undefined;
+        const company = await rpc("company_save", {
+          p_id: novo ? null : id(body.id),
+          p_revision: novo ? null : revisao(body.revision),
+          p_doc: validar(body.company),
+        });
+        return json({ company }, novo ? 201 : 200);
+      }
+      if (body.action === "delete")
+        return json({ company: await rpc("company_delete", { p_id: id(body.id), p_revision: revisao(body.revision) }) });
+      if (body.action === "restore") return json({ company: await rpc("company_restore", { p_id: id(body.id) }) });
+      if (body.action === "import") {
+        if (!Array.isArray(body.items) || !body.items.length || body.items.length > 500)
+          throw new HttpError("Envie de 1 a 500 empresas por importação.", 400);
+        const items = body.items.map((it, i) => {
+          const line = Number.isSafeInteger(it?.line) ? it.line : i + 2;
+          try {
+            return { line, doc: validarEmpresa(it?.company) };
+          } catch (error) {
+            throw new HttpError(`Linha ${line}: ${error.message}`, 400);
+          }
+        });
+        return json(await rpc("companies_import", { p_items: items }));
+      }
+      throw new HttpError("Ação inválida.", 400);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}

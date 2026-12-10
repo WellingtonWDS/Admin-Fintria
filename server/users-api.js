@@ -6,6 +6,7 @@ import { BCRYPT_COST, normalizarEmail } from "./identity.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
 import { validarSenha } from "./password-policy.js";
 import { readSession } from "./session.js";
+import { validarEquipe } from "../assets/js/shared/empresas.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -31,6 +32,15 @@ async function hash(senha) {
   if (erro) throw new HttpError(erro, 400);
   return bcrypt.hash(senha, BCRYPT_COST);
 }
+// team: ausente = não mexe; null = tira da equipe; objeto = dados de colaborador.
+function equipe(body) {
+  if (!("team" in body)) return undefined;
+  try {
+    return validarEquipe(body.team);
+  } catch (error) {
+    throw new HttpError(error.message, 400);
+  }
+}
 function id(v) {
   if (typeof v !== "string" || !UUID.test(v)) throw new HttpError("Usuário inválido.", 400);
   return v;
@@ -49,6 +59,9 @@ export function createUsersHandler({ env, fetchImpl = fetch, now = Date.now }) {
         const [users, modules] = await Promise.all([rpc("list_users"), rpc("list_modules")]);
         return json({ users, modules });
       }
+      const team = body.action === "create" || body.action === "save" ? equipe(body) : undefined;
+      const comEquipe = async (user) =>
+        team === undefined ? user : rpc("save_team_profile", { p_user_id: user.id, p_profile: team });
       if (body.action === "create") {
         const user = await rpc("create_user", {
           p_email: email(body.email),
@@ -57,7 +70,7 @@ export function createUsersHandler({ env, fetchImpl = fetch, now = Date.now }) {
           p_is_admin: body.isAdmin === true,
           p_modules: modulos(body.modules ?? []),
         });
-        return json({ user }, 201);
+        return json({ user: await comEquipe(user) }, 201);
       }
       if (body.action === "save") {
         if (!Number.isSafeInteger(body.revision) || body.revision < 1) throw new HttpError("Revisão inválida.", 400);
@@ -70,7 +83,7 @@ export function createUsersHandler({ env, fetchImpl = fetch, now = Date.now }) {
           p_active: body.active === true,
           p_modules: modulos(body.modules ?? []),
         });
-        return json({ user });
+        return json({ user: await comEquipe(user) });
       }
       if (body.action === "resetPassword") {
         const user = await rpc("reset_user_password", { p_user_id: id(body.id), p_password_hash: await hash(body.password) });
