@@ -1,0 +1,23 @@
+{
+  "name": "admin-fintria",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env.local scripts/serve.js",
+    "build": "node scripts/build.js",
+    "test": "node --test \"tests/unit/**/*.test.mjs\"",
+    "test:db": "node --test --test-concurrency=1 \"tests/integration/**/*.test.mjs\"",
+    "check": "npm test && npm run build && npm run test:db"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@vercel/functions": "3.10.3",
+    "bcryptjs": "2.4.3"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "esbuild": "0.28.2"
+  }
+}

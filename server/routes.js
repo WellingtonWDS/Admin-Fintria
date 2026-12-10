@@ -1,0 +1,19 @@
+import { createAccountHandler } from "./account-api.js";
+import { createAuthHandler } from "./auth-api.js";
+import { createUsersHandler } from "./users-api.js";
+
+// Novas rotas de módulos entram aqui (e ganham um arquivo em api/ para a Vercel).
+export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
+  const deps = { env, fetchImpl, now };
+  const routes = {
+    "/api/auth": createAuthHandler(deps),
+    "/api/account": createAccountHandler(deps),
+    "/api/users": createUsersHandler(deps),
+  };
+  return async (request) => {
+    const handler = routes[new URL(request.url).pathname];
+    return handler ? handler(request) : null;
+  };
+}
+
+export const API_PATHS = ["/api/auth", "/api/account", "/api/users"];

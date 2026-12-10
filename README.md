@@ -1,3 +1,64 @@
-# Admin Fintria
+# Fintria Admin
 
-Sistema interno da Fintria: precificação de BPO Financeiro, propostas, contratos e, futuramente, gestão de tarefas.
+Sistema interno da Fintria: precificação de BPO Financeiro, propostas, contratos e, mais adiante,
+gestão de tarefas. Esta é a **estrutura base**: login, usuários, liberação de módulos por usuário,
+banco de dados e implantação. Os módulos entram um a um sobre ela.
+
+Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (banco, via PostgREST).
+
+## O que já funciona
+
+- **Login individual** por e-mail e senha (bcrypt), cookie HttpOnly de até 12 h, sessão
+  conferida no banco a cada chamada (sair, trocar senha ou ser desativado derruba a sessão na hora)
+  e limite de tentativas (10 por e-mail a cada 15 min).
+- **Senha provisória**: o admin cadastra a pessoa com uma senha gerada; no primeiro acesso ela cria a própria.
+- **Usuários** (somente administradores): cadastrar, editar, desativar, definir senha provisória
+  e liberar cada módulo com **Ver** ou **Editar**. Administradores acessam tudo.
+- **Módulos**: Precificação, Propostas, Contratos e Tarefas já existem no catálogo, como "em breve".
+  O admin já pode liberá-los; cada um aparece para o usuário assim que for publicado.
+- **Auditoria** de login, saída, cadastro, edição e troca de senha (`adm_private.audit`).
+
+## Arquitetura
+
+Mesmo desenho do CJS-Escala, com banco e chaves próprios:
+
+| Camada | Onde | Arquivos |
+|---|---|---|
+| Interface | HTML + módulos JavaScript nativos, sem framework; esbuild só empacota para produção | `index.html`, `login.html`, `assets/` |
+| API da aplicação | Funções da Vercel (`/api/*`) e middleware que protege as páginas | `api/`, `middleware.js`, `server/` |
+| Banco | PostgreSQL (`fintria_admin`) exposto só por funções do schema `adm_api` via PostgREST | `database/` |
+
+- O navegador só fala com `/api/*`. O backend assina um JWT de 60 s para o PostgREST, com o
+  papel (`adm_identity_gateway` no login, `adm_authenticated` depois) e o id da sessão.
+- As tabelas ficam em `adm_private`, sem acesso direto pela API. Cada função confere a sessão
+  (`adm_private.actor()`), o perfil (`require_admin()`) e o módulo (`require_module('chave', escrita)`).
+- Os servidores de desenvolvimento e da Vercel usam os mesmos handlers (`server/routes.js`).
+
+## Desenvolvimento
+
+Requisitos: Node.js 22+ e, para os testes de banco, Docker.
+
+```bash
+npm install
+npm test          # testes unitários
+npm run test:db   # sobe PostgreSQL 17 + PostgREST 14.15 descartáveis em Docker e testa tudo de ponta a ponta
+npm run build     # gera dist/
+npm run check     # os três acima
+```
+
+Para rodar a interface localmente contra um banco, crie `.env.local` a partir de `.env.example`
+(com `DB_ALLOW_LOCAL_HTTP=true` se o PostgREST estiver em `http://127.0.0.1`) e use `npm run dev`.
+
+## Implantação
+
+Passo a passo completo (banco, PostgREST, Caddy, primeiro admin, Vercel e DNS):
+[docs/implantacao.md](docs/implantacao.md).
+
+## Como entra um módulo novo
+
+1. Migração `database/migrations/NNN_<modulo>.sql`: tabelas em `adm_private`, funções em `adm_api`
+   que começam com `adm_private.require_module('<chave>', <escrita?>)`, e
+   `UPDATE adm_private.modules SET available = true WHERE key = '<chave>'`.
+2. Rota em `server/` registrada em `server/routes.js` e um arquivo em `api/` para a Vercel.
+3. Tela em `assets/js/ui/<modulo>.js`, registrada em `MODULOS` (`assets/js/ui/modulo.js`).
+4. Testes em `tests/integration/` cobrindo quem pode ver e quem pode editar.

@@ -1,0 +1,138 @@
+# Implantação — passo a passo
+
+Mesma arquitetura do CJS-Escala, com **banco, PostgREST, chaves e usuários próprios**. Nada do
+CJS-Escala é alterado. Os passos marcados com 🔐 usam segredos: gere-os na hora e guarde-os
+num cofre de senhas, nunca no repositório nem em chats.
+
+```
+Navegador ──HTTPS + cookie──▶ Vercel (admin.fintria.com.br: páginas e /api/*)
+                                   │ JWT de 60 s
+                                   ▼
+            Caddy (api.fintria.com.br/admin) ──▶ PostgREST "postgrest-admin" ──▶ PostgreSQL: banco fintria_admin
+```
+
+## 1. Gerar os segredos 🔐
+
+Três valores aleatórios, cada um diferente:
+
+```bash
+openssl rand -hex 32   # AUTH_SESSION_SECRET (Vercel)
+openssl rand -hex 32   # DB_JWT_SECRET (Vercel) = PGRST_JWT_SECRET (PostgREST)
+openssl rand -hex 24   # senha do papel adm_authenticator (PostgREST → PostgreSQL)
+```
+
+## 2. Banco de dados na VPS
+
+Use o mesmo servidor PostgreSQL do CJS-Escala, mas um **banco novo**. Os papéis deste sistema
+começam com `adm_` e não colidem com os `cjs_*`.
+
+Se o PostgreSQL roda em Docker, troque `psql ...` por `docker exec -i <container-do-postgres> psql ...`
+(no `\password`, use `docker exec -it`). Os arquivos são enviados com `<`, então funcionam nos dois casos.
+
+```bash
+psql -U postgres -c "CREATE DATABASE fintria_admin;"
+psql -U postgres -d fintria_admin -v ON_ERROR_STOP=1 < database/migrations/001_base.sql
+```
+
+Defina a senha do `adm_authenticator` 🔐 (o `\password` pede a senha sem mostrá-la):
+
+```bash
+psql -U postgres -d fintria_admin -c "\password adm_authenticator"
+```
+
+Faça backup deste banco junto com os demais (por exemplo, incluir `fintria_admin` no `pg_dump` diário).
+
+## 3. PostgREST dedicado
+
+Uma instância nova, na mesma rede Docker do PostgreSQL. **Não** altere o PostgREST do CJS-Escala.
+Exemplo para o `docker-compose.yml` da VPS (ajuste o nome da rede e do host do banco):
+
+```yaml
+  postgrest-admin:
+    image: postgrest/postgrest:v14.15
+    restart: unless-stopped
+    environment:
+      PGRST_DB_URI: postgres://adm_authenticator:${ADM_AUTHENTICATOR_PASSWORD}@postgres:5432/fintria_admin
+      PGRST_DB_SCHEMAS: adm_api
+      PGRST_DB_ANON_ROLE: adm_anonymous
+      PGRST_DB_PRE_REQUEST: adm_api.check_session
+      PGRST_JWT_SECRET: ${ADM_PGRST_JWT_SECRET}
+      PGRST_JWT_AUD: fintria-admin-postgrest
+      PGRST_DB_POOL: 5
+    networks: [rede-do-postgres]
+```
+
+As duas variáveis `${...}` ficam no `.env` da VPS 🔐, não no compose. Não publique a porta 3000:
+só o Caddy acessa.
+
+## 4. Caddy: `api.fintria.com.br/admin`
+
+Dentro do bloco já existente de `api.fintria.com.br`, ao lado do `/escala`:
+
+```caddy
+handle_path /admin/* {
+	reverse_proxy postgrest-admin:3000
+}
+```
+
+Recarregue o Caddy e confira: sem sessão, a resposta precisa ser **401**.
+
+```bash
+curl -i -X POST https://api.fintria.com.br/admin/rpc/check_session -H 'Content-Type: application/json' -d '{}'
+```
+
+## 5. Primeiro administrador
+
+No seu computador, com o repositório baixado (`npm install` uma vez), gere o hash da senha. A
+senha é digitada sem aparecer e nunca vai para o banco, só o hash:
+
+```bash
+node scripts/hash-password.mjs
+```
+
+Na VPS, crie o admin (aspas simples em volta do hash, porque ele tem `$`):
+
+```bash
+psql -U postgres -d fintria_admin -v ON_ERROR_STOP=1 \
+  -v email='wellingtonduarte@fintria.com.br' -v name='Wellington Duarte' \
+  -v hash='COLE_O_HASH_AQUI' < database/bootstrap-admin.sql
+```
+
+No primeiro acesso o sistema pede para trocar a senha. O mesmo comando serve para recuperar o
+acesso de um admin que esqueceu a senha.
+
+## 6. Vercel
+
+1. **Add New → Project**, importe `WellingtonWDS/Admin-Fintria`. Em *Framework Preset*, deixe
+   **Other**: o `vercel.json` já define o build (`npm run build`) e a pasta `dist`.
+2. Em **Settings → Environment Variables** (Production) 🔐:
+
+   | Variável | Valor |
+   |---|---|
+   | `AUTH_SESSION_SECRET` | primeiro valor do passo 1 |
+   | `DB_API_URL` | `https://api.fintria.com.br/admin` |
+   | `DB_JWT_SECRET` | o mesmo `PGRST_JWT_SECRET` do passo 3 |
+   | `APP_ORIGIN` | `https://admin.fintria.com.br` |
+
+3. **Settings → Domains**: adicione `admin.fintria.com.br`. No DNS do domínio, crie o registro
+   que a Vercel indicar (normalmente `CNAME admin → cname.vercel-dns.com`).
+4. Refaça o deploy depois de cadastrar as variáveis.
+
+As funções rodam na região `arn1`, a mesma do CJS-Escala, para ficarem perto da VPS. Se a VPS
+estiver em outro lugar, ajuste `regions` no `vercel.json`.
+
+## 7. Conferência final
+
+- `https://admin.fintria.com.br` abre a tela de login.
+- Entrar com o admin pede a troca da senha; depois aparecem Início, os quatro módulos ("em breve") e Usuários.
+- Cadastre um usuário de teste com só um módulo, entre com ele em outra janela anônima e confira
+  que ele vê só esse módulo e não vê Usuários. Depois desative-o: a sessão dele cai na hora.
+
+## Migrações futuras
+
+Cada nova entrega que mexer no banco traz um arquivo `database/migrations/NNN_nome.sql`.
+Aplique na ordem, uma vez, com o mesmo comando do passo 2. Para ver o que já foi aplicado:
+
+```bash
+psql -U postgres -d fintria_admin -c "SELECT * FROM adm_private.schema_migrations ORDER BY version;"
+```
