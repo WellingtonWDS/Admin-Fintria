@@ -1,7 +1,7 @@
 // Estrutura da aplicação: carrega o usuário, monta o menu conforme os módulos liberados
 // e troca as páginas pelo endereço (#/inicio, #/usuarios, #/conta, #/m/<módulo>).
 import { api, irParaLogin } from "./api.js";
-import { MODULE_ICONS, h, icon, initials, toast } from "./dom.js";
+import { MODULE_ICONS, confirmarSaida, h, icon, initials, registrarPendencias, toast } from "./dom.js";
 import { renderConta } from "./ui/conta.js";
 import { renderInicio } from "./ui/inicio.js";
 import { renderModulo } from "./ui/modulo.js";
@@ -11,8 +11,8 @@ const state = { user: null, expiresAt: 0 };
 const root = document.getElementById("app");
 
 function rotaAtual() {
-  const [, pagina = "inicio", param] = location.hash.replace(/^#/, "").split("/");
-  return { pagina, param };
+  const [, pagina = "inicio", param, ...resto] = location.hash.replace(/^#/, "").split("/").map(decodeURIComponent);
+  return { pagina, param, resto };
 }
 
 function link(href, iconName, label, extra) {
@@ -72,14 +72,15 @@ async function sair_() {
 async function render() {
   const page = document.getElementById("page");
   if (!page) return;
-  let { pagina, param } = rotaAtual();
+  let { pagina, param, resto } = rotaAtual();
   const u = state.user;
   if (u.mustChangePassword) pagina = "conta";
   const atual = `#/${pagina}${param ? "/" + param : ""}`;
   for (const a of document.querySelectorAll(".nav a"))
     if (a.dataset.route === atual) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
-  const ctx = { user: u, refreshUser, page };
+  const ctx = { user: u, refreshUser, page, rota: resto };
+  registrarPendencias(null);
   page.replaceChildren();
   window.scrollTo(0, 0);
   if (pagina === "usuarios" && u.isAdmin) return renderUsuarios(ctx);
@@ -109,7 +110,16 @@ async function iniciar() {
       root.replaceChildren(h("div", { class: "loading" }, h("div", { class: "empty" }, h("h2", {}, "Não foi possível carregar"), h("p", {}, e.message), h("button", { class: "btn", onclick: () => location.reload() }, "Tentar de novo"))));
     return;
   }
-  window.addEventListener("hashchange", () => render().catch((e) => toast(e.message, "error")));
+  let hashAnterior = location.hash;
+  window.addEventListener("hashchange", () => {
+    // Alterações não salvas: confirma antes de trocar de página.
+    if (!confirmarSaida()) {
+      history.replaceState(null, "", hashAnterior);
+      return;
+    }
+    hashAnterior = location.hash;
+    render().catch((e) => toast(e.message, "error"));
+  });
   // Ao vencer as 12 h da sessão, volta para o login.
   setInterval(() => {
     if (state.expiresAt && Date.now() >= state.expiresAt) irParaLogin();

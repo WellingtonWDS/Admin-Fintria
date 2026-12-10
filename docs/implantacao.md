@@ -32,6 +32,7 @@ Se o PostgreSQL roda em Docker, troque `psql ...` por `docker exec -i <container
 ```bash
 psql -U postgres -c "CREATE DATABASE fintria_admin;"
 psql -U postgres -d fintria_admin -v ON_ERROR_STOP=1 < database/migrations/001_base.sql
+psql -U postgres -d fintria_admin -v ON_ERROR_STOP=1 < database/migrations/002_precificacao.sql
 ```
 
 Defina a senha do `adm_authenticator` 🔐 (o `\password` pede a senha sem mostrá-la):
@@ -94,7 +95,7 @@ Na VPS, crie o admin (aspas simples em volta do hash, porque ele tem `$`):
 
 ```bash
 psql -U postgres -d fintria_admin -v ON_ERROR_STOP=1 \
-  -v email='wellingtonduarte@fintria.com.br' -v name='Wellington Duarte' \
+  -v email='seu-email@fintria.com.br' -v name='Seu Nome' \
   -v hash='COLE_O_HASH_AQUI' < database/bootstrap-admin.sql
 ```
 
@@ -124,11 +125,26 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 ## 7. Conferência final
 
 - `https://admin.fintria.com.br` abre a tela de login.
-- Entrar com o admin pede a troca da senha; depois aparecem Início, os quatro módulos ("em breve") e Usuários.
+- Entrar com o admin pede a troca da senha; depois aparecem Início, Precificação, os demais módulos ("em breve") e Usuários.
 - Cadastre um usuário de teste com só um módulo, entre com ele em outra janela anônima e confira
   que ele vê só esse módulo e não vê Usuários. Depois desative-o: a sessão dele cai na hora.
 
-## Migrações futuras
+## Migrações
+
+| Arquivo | Entrega | O que faz |
+| --- | --- | --- |
+| `001_base.sql` | Estrutura base | Papéis, usuários, sessões, módulos, auditoria |
+| `002_precificacao.sql` | Precificação | Custo da hora, tabelas de preço e histórico; libera o módulo no menu. Sem variáveis novas na Vercel |
+
+Quem já tem a base no ar aplica só a 002:
+
+```bash
+psql -U postgres -d fintria_admin -v ON_ERROR_STOP=1 < database/migrations/002_precificacao.sql
+```
+
+Depois dela o módulo vem com valores zerados e uma tabela-modelo: lance os custos reais pela tela
+(ou pelo botão **Importar**, com um arquivo JSON exportado). Valores reais **não** ficam no repositório.
+
 
 Cada nova entrega que mexer no banco traz um arquivo `database/migrations/NNN_nome.sql`.
 Aplique na ordem, uma vez, com o mesmo comando do passo 2. Para ver o que já foi aplicado:

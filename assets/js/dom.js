@@ -14,6 +14,19 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+// Equivalentes a el.append / el.replaceChildren que ignoram null, undefined e false
+// (o DOM nativo escreveria "null" na tela).
+export function anexar(el, ...children) {
+  append(el, children);
+  return el;
+}
+
+export function colocar(el, ...children) {
+  el.replaceChildren();
+  append(el, children);
+  return el;
+}
+
 function append(el, children) {
   for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
@@ -87,3 +100,45 @@ export const formatDateTime = (v) =>
   v ? new Date(v).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—";
 
 export const accessLabel = (a) => (a === "write" ? "Edição" : "Leitura");
+
+// Alterações não salvas: a tela registra uma função que diz se há algo pendente.
+let pendente = null;
+export function registrarPendencias(fn) {
+  pendente = fn;
+}
+export function confirmarSaida() {
+  if (!pendente?.()) return true;
+  if (!confirm("Há alterações não salvas. Sair mesmo assim?")) return false;
+  pendente = null;
+  return true;
+}
+if (typeof window !== "undefined")
+  window.addEventListener("beforeunload", (e) => {
+    if (pendente?.()) e.preventDefault();
+  });
+
+export function baixarJson(nome, dados) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" }));
+  const a = h("a", { href: url, download: nome });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function escolherJson() {
+  return new Promise((resolve, reject) => {
+    const input = h("input", { type: "file", accept: "application/json,.json" });
+    input.addEventListener("change", async () => {
+      const f = input.files?.[0];
+      if (!f) return resolve(null);
+      if (f.size > 1000000) return reject(new Error("Arquivo muito grande."));
+      try {
+        resolve(JSON.parse(await f.text()));
+      } catch {
+        reject(new Error("O arquivo não é um JSON válido."));
+      }
+    });
+    input.click();
+  });
+}

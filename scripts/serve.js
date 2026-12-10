@@ -34,7 +34,7 @@ export function createDevServer({ root = projectRoot, env = process.env, now = D
               let size = 0;
               req.on("data", (c) => {
                 size += c.length;
-                if (size > 65536) fail(Object.assign(new Error("too large"), { status: 413 }));
+                if (size > 1048576) fail(Object.assign(new Error("too large"), { status: 413 }));
                 else chunks.push(c);
               });
               req.on("end", () => ok(Buffer.concat(chunks)));

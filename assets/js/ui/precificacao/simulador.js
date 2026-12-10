@@ -1,0 +1,204 @@
+// Aba "Simulador": responde ao diagnóstico de um cliente hipotético e mostra o preço de cada
+// plano, com a composição e o alerta quando a hora efetiva fica abaixo da hora mínima.
+// Não grava nada: as propostas para clientes ficarão no módulo Propostas.
+import { api } from "../../api.js";
+import { anexar, colocar, h } from "../../dom.js";
+import { calcularPlanos, formatarHoras, formatarNumero, validarCustos, validarTabela } from "../../shared/precificacao.js";
+import { campoNumero, campoSelect, rotulo } from "../campos.js";
+import { moeda } from "./comum.js";
+
+export async function renderSimulador(ctx) {
+  const { area, dados } = ctx;
+  const ativas = dados.tables.filter((t) => t.active);
+  if (!ativas.length) {
+    anexar(area, h("div", { class: "card" }, h("div", { class: "empty" }, h("h2", {}, "Nenhuma tabela ativa"), h("p", {}, "Crie ou ative uma tabela de preço para simular."))));
+    return;
+  }
+  let custos;
+  try {
+    custos = validarCustos(dados.costs.doc);
+  } catch (e) {
+    anexar(area, h("div", { class: "alert alert-warn" }, `Confira o Custo da hora: ${e.message}`));
+    return;
+  }
+  const pedida = ctx.rota?.[1];
+  let tabelaId = ativas.some((t) => t.id === pedida) ? pedida : ativas[0].id;
+  const formulario = h("div", { class: "stack" });
+  const resultado = h("div", { class: "stack" });
+  const seletor = campoSelect({
+    valor: tabelaId,
+    opcoes: ativas.map((t) => [t.id, t.name]),
+    aoMudar: (v) => {
+      tabelaId = v;
+      history.replaceState(null, "", `#/m/precificacao/simulador/${v}`);
+      carregar();
+    },
+  });
+
+  anexar(area, 
+    h(
+      "div",
+      { class: "split split-sim" },
+      h(
+        "section",
+        { class: "card" },
+        h("div", { class: "card-body" }, h("h2", {}, "Diagnóstico do cliente"), h("p", { class: "muted small" }, "Simulação: nada é salvo."), rotulo("Tabela de preço", seletor), formulario),
+      ),
+      resultado,
+    ),
+  );
+
+  async function carregar() {
+    colocar(formulario, h("p", { class: "muted" }, "Carregando…"));
+    let tabela;
+    try {
+      tabela = validarTabela((await api(`/api/pricing?table=${tabelaId}`)).table.doc);
+    } catch (e) {
+      colocar(formulario, h("div", { class: "alert alert-error" }, e.message));
+      return;
+    }
+    const respostas = { regimeId: tabela.regimes[0]?.id, faturamento: null, criterios: {}, extras: [] };
+    const atualizar = () => mostrarResultado(resultado, calcularPlanos(custos, tabela, respostas));
+
+    const campos = [
+      rotulo(
+        "Regime tributário",
+        campoSelect({ valor: respostas.regimeId, opcoes: tabela.regimes.map((r) => [r.id, r.nome]), aoMudar: (v) => ((respostas.regimeId = v), atualizar()) }),
+      ),
+      rotulo("Faturamento médio mensal (R$)", campoNumero({ valor: null, nulo: true, placeholder: "0,00", aoMudar: (v) => ((respostas.faturamento = v), atualizar()) })),
+      ...tabela.criterios.map((c) => {
+        let campo;
+        if (c.tipo === "numero")
+          campo = campoNumero({ valor: null, nulo: true, casas: 0, placeholder: c.unidade || "quantidade", aoMudar: (v) => ((respostas.criterios[c.id] = v), atualizar()) });
+        else
+          campo = campoSelect({
+            valor: "",
+            opcoes: [["", "Selecione…"], ...c.opcoes.map((o) => [o.id, o.rotulo])],
+            aoMudar: (v) => ((respostas.criterios[c.id] = v || null), atualizar()),
+          });
+        return rotulo(c.pergunta, campo, c.ajuda || null);
+      }),
+    ];
+    if (tabela.extras.length) {
+      const busca = h("input", { class: "input", type: "search", placeholder: "Buscar extra", "aria-label": "Buscar extra" });
+      const lista = h(
+        "div",
+        { class: "check-list" },
+        tabela.extras.map((e) =>
+          h(
+            "label",
+            { class: "switch small", dataset: { nome: e.nome.toLowerCase() } },
+            h("input", {
+              type: "checkbox",
+              onchange: (ev) => {
+                respostas.extras = ev.target.checked ? [...respostas.extras, e.id] : respostas.extras.filter((x) => x !== e.id);
+                atualizar();
+              },
+            }),
+            `${e.nome} `,
+            h("span", { class: "muted" }, e.tipo === "avulso" ? "(avulso)" : "(mensal)"),
+          ),
+        ),
+      );
+      busca.addEventListener("input", () => {
+        const t = busca.value.trim().toLowerCase();
+        for (const l of lista.children) l.hidden = t && !l.dataset.nome.includes(t);
+      });
+      campos.push(h("div", { class: "field" }, h("span", {}, "Serviços extras"), tabela.extras.length > 8 ? busca : null, lista));
+    }
+    colocar(formulario, ...campos);
+    atualizar();
+  }
+  await carregar();
+}
+
+const SITUACAO = {
+  ok: ["badge-ok", "Acima da hora mínima"],
+  abaixo: ["badge-danger", "Abaixo da hora mínima"],
+  "sem-horas": ["badge-off", "Sem tempo cadastrado"],
+};
+
+function mostrarResultado(area, r) {
+  colocar(area, 
+    r.pendentes.length
+      ? h("details", { class: "alert alert-warn" }, h("summary", {}, `${r.pendentes.length} ${r.pendentes.length === 1 ? "pergunta sem resposta" : "perguntas sem resposta"} (não somam no preço)`), h("ul", {}, r.pendentes.map((p) => h("li", {}, p))))
+      : null,
+    h(
+      "div",
+      { class: "plan-grid" },
+      r.planos.map((p) => {
+        const [classe, texto] = SITUACAO[p.situacao];
+        return h(
+          "article",
+          { class: `card plan-card${p.plano.recomendado ? " recommended" : ""}` },
+          h(
+            "div",
+            { class: "card-body" },
+            h("div", { class: "row between" }, h("h3", {}, p.plano.nome), p.plano.recomendado ? h("span", { class: "badge badge-brand" }, "Recomendado") : null),
+            h("div", { class: "price" }, moeda(p.preco), h("small", {}, "/mês")),
+            h(
+              "dl",
+              { class: "kv kv-compact" },
+              h("dt", {}, "Tempo por mês"),
+              h("dd", {}, formatarHoras(p.minutos)),
+              h("dt", {}, "Hora efetiva"),
+              h("dd", {}, p.horaEfetiva === null ? "—" : moeda(p.horaEfetiva)),
+              h("dt", {}, "Custo estimado"),
+              h("dd", {}, moeda(p.custo)),
+              h("dt", {}, "Margem"),
+              h("dd", {}, `${formatarNumero(p.margemPct, 1)}%`),
+            ),
+            h("span", { class: `badge ${classe}` }, texto),
+            h(
+              "details",
+              {},
+              h("summary", {}, "Composição do preço"),
+              h(
+                "table",
+                { class: "mini-table" },
+                h("thead", {}, h("tr", {}, h("th", {}, "Item"), h("th", { class: "num-col" }, "Tempo"), h("th", { class: "num-col" }, "Preço"))),
+                h(
+                  "tbody",
+                  {},
+                  p.linhas.map((l) =>
+                    h("tr", {}, h("td", {}, l.descricao, l.valor ? h("span", { class: "hint" }, `inclui ${moeda(l.valor)} fixo`) : null), h("td", { class: "num-col" }, formatarHoras(l.minutos)), h("td", { class: "num-col" }, moeda(l.preco))),
+                  ),
+                ),
+                h(
+                  "tfoot",
+                  {},
+                  p.preco !== p.precoCalculado
+                    ? h("tr", {}, h("td", { colspan: 2 }, "Arredondamento"), h("td", { class: "num-col" }, moeda(p.preco - p.precoCalculado)))
+                    : null,
+                  h("tr", { class: "total" }, h("td", { colspan: 2 }, "Total mensal"), h("td", { class: "num-col" }, moeda(p.preco))),
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
+    ),
+    r.avulsos.length
+      ? h(
+          "section",
+          { class: "card" },
+          h(
+            "div",
+            { class: "card-body" },
+            h("h3", {}, "Serviços avulsos (cobrança única)"),
+            h(
+              "table",
+              { class: "mini-table" },
+              h("tbody", {}, r.avulsos.map((a) => h("tr", {}, h("td", {}, a.descricao), h("td", { class: "num-col" }, formatarHoras(a.minutos)), h("td", { class: "num-col" }, moeda(a.preco))))),
+              h("tfoot", {}, h("tr", { class: "total" }, h("td", { colspan: 2 }, "Total avulso"), h("td", { class: "num-col" }, moeda(r.totalAvulsos)))),
+            ),
+          ),
+        )
+      : null,
+    h(
+      "p",
+      { class: "muted small" },
+      `Hora de venda ${moeda(r.hora.horaVenda)} · hora mínima ${moeda(r.hora.horaMinima)} · custo da hora ${moeda(r.hora.custoHora)}. Hora efetiva = (preço − valores fixos) ÷ tempo.`,
+    ),
+  );
+}

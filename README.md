@@ -14,8 +14,16 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
 - **Senha provisória**: o admin cadastra a pessoa com uma senha gerada; no primeiro acesso ela cria a própria.
 - **Usuários** (somente administradores): cadastrar, editar, desativar, definir senha provisória
   e liberar cada módulo com **Ver** ou **Editar**. Administradores acessam tudo.
-- **Módulos**: Precificação, Propostas, Contratos e Tarefas já existem no catálogo, como "em breve".
-  O admin já pode liberá-los; cada um aparece para o usuário assim que for publicado.
+- **Precificação** (migração 002):
+  - **Custo da hora**: custos mensais, reserva, capacidade (horas faturáveis) e margens →
+    custo da hora, hora mínima, hora de venda e faturamento de equilíbrio.
+  - **Tabelas de preço** por nicho: serviços × planos com tempo mensal, faixas de faturamento por
+    regime tributário, critérios de complexidade (quantidade, sim/não, múltipla escolha) e extras.
+    Cada item soma tempo (vira preço pela hora de venda) e/ou um valor fixo. Exportar/importar em JSON.
+  - **Simulador**: responde o diagnóstico do cliente e vê o preço de cada plano, a margem e se ficou
+    abaixo da hora mínima. Toda gravação tem controle de versão (conflito avisa) e histórico.
+  - Quem tem só **Propostas** pode consultar (não editar) as tabelas.
+- **Próximos módulos**: Propostas, Contratos e Tarefas aparecem como "em breve".
 - **Auditoria** de login, saída, cadastro, edição e troca de senha (`adm_private.audit`).
 
 ## Arquitetura

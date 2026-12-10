@@ -1,0 +1,152 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  arredondar,
+  calcularHora,
+  calcularPlanos,
+  descreverFaixa,
+  formatarHoras,
+  opcoesSimNao,
+  validarCustos,
+  validarTabela,
+} from "../../assets/js/shared/precificacao.js";
+import { lerNumero, lerTempo, mostrarTempo } from "../../assets/js/ui/campos.js";
+
+const perto = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
+
+const custos = validarCustos({
+  itens: [
+    { id: "a", descricao: "Aluguel", categoria: "estrutura", valor: 600 },
+    { id: "b", descricao: "Pró-labore", categoria: "pessoal", valor: 400 },
+  ],
+  reservaPct: 10, horasDia: 8, diasSemana: 5, feriadosAno: 10, feriasDiasUteis: 20,
+  pessoas: 1, faturavelPct: 80, margemSegurancaPct: 20, margemLucroPct: 70, impostoPct: 6,
+});
+
+test("custo da hora", () => {
+  const r = calcularHora(custos);
+  assert.equal(r.subtotal, 1000);
+  assert.equal(r.reserva, 100);
+  assert.equal(r.custoMensal, 1100);
+  assert.equal(r.diasUteisAno, 230);
+  perto(r.horasMes, 153.333);
+  perto(r.horasFaturaveis, 122.667);
+  perto(r.custoHora, 8.967);
+  perto(r.horaMinima, (8.9674 * 1.2) / 0.94);
+  perto(r.horaVenda, (8.9674 * 1.7) / 0.94);
+  perto(r.faturamentoEquilibrio, 1100 / 0.94);
+  assert.deepEqual(r.porCategoria, { estrutura: 600, pessoal: 400 });
+});
+
+const tabela = validarTabela({
+  arredondarPara: 10,
+  servicos: [{ id: "pagar", nome: "Contas a pagar" }, { id: "dre", nome: "DRE" }],
+  planos: [
+    { id: "ess", nome: "Essencial", servicos: [{ servicoId: "pagar", minutos: 120 }] },
+    { id: "exe", nome: "Executivo", recomendado: true, valorFixo: 50, servicos: [{ servicoId: "pagar", minutos: 120 }, { servicoId: "dre", minutos: 60 }] },
+  ],
+  regimes: [{ id: "imunes", nome: "Imunes", faixas: [{ ate: 100000, minutos: 60, valor: 0 }, { ate: null, minutos: 120, valor: 100 }] }],
+  criterios: [
+    { id: "lanc", pergunta: "Lançamentos por mês", tipo: "numero", planos: [], faixas: [{ ate: 100, porUnidade: true, minutos: 2, valor: 0 }, { ate: null, porUnidade: true, minutos: 1, valor: 0.5 }] },
+    { id: "conv", pergunta: "Convênios públicos?", tipo: "simnao", planos: ["exe"], opcoes: [{ id: "sim", rotulo: "Sim", minutos: 0, valor: 250 }, { id: "nao", rotulo: "Não", minutos: 0, valor: 0 }] },
+    { id: "freq", pergunta: "Frequência de pagamentos", tipo: "escolha", planos: [], opcoes: [{ id: "m", rotulo: "Mensal", minutos: 0, valor: 0 }, { id: "s", rotulo: "Semanal", minutos: 90, valor: 0 }] },
+  ],
+  extras: [
+    { id: "erp", nome: "Sistema ERP", tipo: "mensal", minutos: 0, valor: 309.9 },
+    { id: "trein", nome: "Treinamento", tipo: "avulso", minutos: 120, valor: 0 },
+  ],
+});
+
+test("preço por plano com regime, critérios, extras e arredondamento", () => {
+  const hv = calcularHora(custos).horaVenda;
+  const r = calcularPlanos(custos, tabela, {
+    regimeId: "imunes",
+    faturamento: 150000,
+    criterios: { lanc: 50, conv: "sim", freq: "s" },
+    extras: ["erp", "trein"],
+  });
+  assert.deepEqual(r.pendentes, []);
+  const [ess, exe] = r.planos;
+  // Essencial: 120 base + 120 regime + 100 (50×2) + 90 = 430 min; fixos: 100 regime + 309,90 ERP.
+  assert.equal(ess.minutos, 430);
+  perto(ess.valorFixo, 409.9);
+  perto(ess.precoCalculado, (430 / 60) * hv + 409.9);
+  assert.equal(ess.preco, arredondar(ess.precoCalculado, 10));
+  assert.equal(ess.preco % 10, 0);
+  assert.ok(ess.preco >= ess.precoCalculado);
+  assert.ok(!ess.linhas.some((l) => l.descricao.startsWith("Convênios")));
+  // Executivo: +60 min de DRE, +50 fixo do plano e +250 do critério só dele.
+  assert.equal(exe.minutos, 490);
+  perto(exe.valorFixo, 409.9 + 50 + 250);
+  assert.equal(exe.situacao, "ok");
+  assert.equal(r.avulsos.length, 1);
+  perto(r.totalAvulsos, 2 * hv);
+});
+
+test("faixas: limite inclusivo e por unidade", () => {
+  const r = calcularPlanos(custos, tabela, { regimeId: "imunes", faturamento: 100000, criterios: { lanc: 101 } });
+  const ess = r.planos[0];
+  assert.equal(ess.linhas.find((l) => l.tipo === "regime").minutos, 60);
+  const lanc = ess.linhas.find((l) => l.descricao.startsWith("Lançamentos"));
+  assert.equal(lanc.minutos, 101);
+  perto(lanc.valor, 50.5);
+  assert.deepEqual(r.pendentes, ["Convênios públicos?", "Frequência de pagamentos"]);
+});
+
+test("sem respostas, o preço é só o do plano", () => {
+  const r = calcularPlanos(custos, tabela, {});
+  assert.ok(r.pendentes.includes("Regime tributário"));
+  assert.equal(r.planos[0].minutos, 120);
+});
+
+test("descrição das faixas", () => {
+  const f = [{ ate: 100 }, { ate: 350 }, { ate: null }];
+  assert.equal(descreverFaixa(f, f[0]), "até 100");
+  assert.equal(descreverFaixa(f, f[1]), "de 101 a 350");
+  assert.equal(descreverFaixa(f, f[2]), "351 ou mais");
+  assert.match(descreverFaixa(f, f[1], "moeda"), /^de R\$\s?100,01 a R\$\s?350,00$/);
+});
+
+test("validação recusa dados inconsistentes", () => {
+  const base = structuredClone(tabela);
+  const erroCom = (alterar, msg) => {
+    const d = structuredClone(base);
+    alterar(d);
+    assert.throws(() => validarTabela(d), msg);
+  };
+  erroCom((d) => d.planos[0].servicos.push({ servicoId: "inexistente", minutos: 1 }), /serviço inexistente/);
+  erroCom((d) => (d.criterios[0].faixas = [{ ate: null, minutos: 1, valor: 0 }, { ate: null, minutos: 1, valor: 0 }]), /última faixa/);
+  erroCom((d) => (d.criterios[1].opcoes = [{ id: "talvez", rotulo: "Talvez", minutos: 0, valor: 0 }, ...opcoesSimNao()].slice(0, 2)), /sim ou não/);
+  erroCom((d) => (d.criterios[1].planos = ["xx"]), /plano inexistente/);
+  erroCom((d) => d.servicos.push({ id: "pagar", nome: "Repetido" }), /repetidos/);
+  erroCom((d) => (d.planos = []), /ao menos um plano/);
+  erroCom((d) => (d.extras[0].valor = -1), /entre/);
+  erroCom((d) => (d.planos[0].servicos[0].minutos = 1.5), /inteiro/);
+  assert.throws(() => validarCustos({ ...custos, feriadosAno: 60, feriasDiasUteis: 60, diasSemana: 1 }), /mais dias/);
+  assert.throws(() => validarCustos({ ...custos, faturavelPct: 0 }), /Horas faturáveis/);
+});
+
+test("validação ordena as faixas e aceita números em texto", () => {
+  const d = structuredClone(tabela);
+  d.regimes[0].faixas.reverse();
+  d.extras[0].valor = "309,90";
+  const v = validarTabela(d);
+  assert.deepEqual(v.regimes[0].faixas.map((f) => f.ate), [100000, null]);
+  assert.equal(v.extras[0].valor, 309.9);
+});
+
+test("campos no formato brasileiro", () => {
+  assert.equal(lerNumero("2.700,50"), 2700.5);
+  assert.equal(lerNumero("2700.5"), 2700.5);
+  assert.equal(lerNumero("R$ 1.000"), 1000);
+  assert.equal(lerNumero(""), null);
+  assert.ok(Number.isNaN(lerNumero("abc")));
+  assert.equal(lerTempo("1:30"), 90);
+  assert.equal(lerTempo("1,5"), 90);
+  assert.equal(lerTempo("0:02"), 2);
+  assert.equal(lerTempo("45min"), 45);
+  assert.ok(Number.isNaN(lerTempo("1:75")));
+  assert.equal(mostrarTempo(125), "2:05");
+  assert.equal(formatarHoras(125), "2h05");
+  assert.equal(formatarHoras(120), "2h");
+});
