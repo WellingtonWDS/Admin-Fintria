@@ -60,7 +60,7 @@ simulador (002).
   médio (90 dias), tarefas hoje/atrasadas, filtros, colunas ocultáveis, atualização a cada 5 min.
 - Relatórios: tempo por empresa, por colaborador e pausas (aba Tempo, com exportação CSV).
 
-### 🔜 Fase 4 — Rentabilidade (migração 006)
+### ✅ Fase 4 — Rentabilidade (migração 006)
 - **Visão do mês**: receita (mensalidades + avulsas) × gasto da operação (puxado do Custo da
   hora ou informado) → valor do minuto → gasto e resultado por empresa.
 - Capacidade produtiva: carga da equipe, horas trabalhadas, % de ocupação.
@@ -69,7 +69,7 @@ simulador (002).
 - **Simulador** (novos clientes, equipe, custo) e **KPIs**: tendência 12 meses + projeção de
   3, mais/menos rentáveis, "sem trabalho apontado", utilização por colaborador.
 
-### ⏳ Fase 5 — Apoio e relatórios (migração 007)
+### 🔜 Fase 5 — Apoio e relatórios (migração 007)
 - **Senhas salvas** criptografadas (AES-256-GCM no servidor, chave na Vercel — variável nova),
   copiar sem exibir, cada visualização auditada.
 - Anotações, atas de reunião (data, participantes, assunto, texto, link do arquivo), links.

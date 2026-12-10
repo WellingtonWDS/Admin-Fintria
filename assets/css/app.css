@@ -466,3 +466,51 @@ tr.row-warn td { background: var(--warn-bg); }
 .num { font-variant-numeric: tabular-nums; }
 table.panel td:first-child { min-width: 180px; }
 table.panel th { white-space: nowrap; }
+
+/* Rentabilidade */
+.rent-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+.rent-bar .switch { font-size: 0.875rem; font-weight: 500; }
+.rent-bar .switch input { width: 16px; height: 16px; }
+.rent-cards { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+.rent-kpis { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+.rent-cards > *, .rent-kpis > *, .split-sim > * { min-width: 0; }
+.rent-kpis .card-body { grid-template-columns: minmax(0, 1fr); }
+.rent-bar .date-title { white-space: nowrap; }
+.rent-table td:first-child { min-width: 200px; }
+.rent-table td .chips { margin-top: 4px; }
+.rent-table tfoot td { font-weight: 650; border-top: 2px solid var(--line-2); }
+.big-num { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--brand-700); }
+.block { display: block; }
+.text-ok { color: var(--ok); }
+.small-title { font-size: 0.8125rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); margin: 6px 0 0; }
+.sim-kpis { padding: 0 20px 12px; }
+ol.rank { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; counter-reset: rank; }
+ol.rank li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; counter-increment: rank; }
+ol.rank li:last-child { border-bottom: 0; }
+ol.rank li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ol.rank li span::before { content: counter(rank) ". "; color: var(--ink-3); }
+ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8125rem; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i, .chart-tip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.legend i.proj { background: repeating-linear-gradient(45deg, var(--ink-3) 0 2px, transparent 2px 4px); border: 1px dashed var(--ink-3); }
+.rent-chart { min-width: 0; }
+.rent-chart .card-body { grid-template-columns: minmax(0, 1fr); }
+.chart-scroll { overflow-x: auto; min-width: 0; }
+.chart-wrap { position: relative; min-width: 620px; }
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { stroke: var(--line-2); stroke-width: 1; }
+.chart .tick { font-size: 11px; fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.chart .tick-proj { font-style: italic; }
+.chart .proj-area { fill: var(--surface-2); }
+.chart .hit { fill: transparent; cursor: default; outline: none; }
+.chart .hover-band { fill: transparent; }
+.chart .bar-group.ativo .hover-band { fill: var(--line); opacity: 0.6; }
+.chart-tip { position: absolute; top: 8px; min-width: 210px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-sm); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); font-size: 0.8125rem; pointer-events: none; display: grid; gap: 4px; z-index: 2; }
+.chart-tip strong { margin-bottom: 2px; }
+.tip-row { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; }
+.tip-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .rent-table td:first-child { min-width: 160px; }
+}

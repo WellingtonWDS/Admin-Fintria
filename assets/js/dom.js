@@ -58,7 +58,7 @@ const ICONES = {
   chart: "M3 3v18h18M8 17V10m5 7V6m5 11v-4",
   tool: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z",
 };
-export const MODULE_ICONS = { empresas: "building", precificacao: "calculator", propostas: "file", contratos: "signature", tarefas: "check" };
+export const MODULE_ICONS = { empresas: "building", precificacao: "calculator", propostas: "file", contratos: "signature", tarefas: "check", rentabilidade: "chart" };
 
 export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

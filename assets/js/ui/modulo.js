@@ -1,11 +1,12 @@
 import { MODULE_ICONS, accessLabel, h, icon } from "../dom.js";
 import { renderEmpresas } from "./empresas/index.js";
 import { renderPrecificacao } from "./precificacao/index.js";
+import { renderRentabilidade } from "./rentabilidade/index.js";
 import { renderTarefas } from "./tarefas/index.js";
 
 // Página de cada módulo. Enquanto o módulo não existe, mostra o aviso de construção.
 // Quando um módulo for implementado, ele ganha o próprio arquivo e entra em MODULOS.
-const MODULOS = { empresas: renderEmpresas, precificacao: renderPrecificacao, tarefas: renderTarefas };
+const MODULOS = { empresas: renderEmpresas, precificacao: renderPrecificacao, rentabilidade: renderRentabilidade, tarefas: renderTarefas };
 
 export async function renderModulo(ctx, modulo) {
   const { page } = ctx;

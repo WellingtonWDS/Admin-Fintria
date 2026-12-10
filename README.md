@@ -33,6 +33,12 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
   histórico; painel de empresas (tarefas, checklist, tempo do mês, média de 90 dias, quem está
   trabalhando) com filtros, colunas e atualização a cada 5 minutos; relatórios por empresa, por
   colaborador e de pausas, com exportação CSV.
+- **Rentabilidade** (migração 006): receita do mês (mensalidades + avulsas) × gasto da operação
+  (do Custo da hora ou informado no mês) → valor do minuto → gasto, resultado e margem por empresa;
+  previsto (tempo do plano vendido) × real; capacidade e ocupação da equipe; interruptores para
+  horas do admin e empresas suspensas/encerradas; tendência de 12 meses com projeção de 3,
+  mais/menos rentáveis, empresas sem trabalho apontado e utilização por colaborador; simulador
+  de novos clientes, equipe e custos; exportação CSV.
 - **Precificação** (migração 002):
   - **Custo da hora**: custos mensais, reserva, capacidade (horas faturáveis) e margens →
     custo da hora, hora mínima, hora de venda e faturamento de equilíbrio.
