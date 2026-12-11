@@ -97,6 +97,9 @@ O corpo de cada aviso:
 | `tarefa.atribuida` | alguém passa uma tarefa (rotina ou avulsa) para a pessoa | `company`, `task`, `priority`, `oneOff`, `date`, `by` |
 | `tarefa.reaberta` | uma tarefa concluída é reaberta (vai para o responsável da tarefa ou da empresa) | `company`, `task`, `date`, `reason`, `by` |
 | `comunicacao.recebida` | chegou e-mail no endereço da empresa (vai para o responsável principal; sem empresa, para os administradores) | `company`, `from`, `fromName`, `subject`, `receivedAt`, `attachments` (quantidade) |
+| `proposta.aceita` | o cliente escolheu um plano no link da proposta (vai para quem criou a proposta) | `proposalId`, `number`, `client`, `plan`, `price`, `name` (quem aceitou) |
+| `proposta.recusada` | o cliente recusou a proposta | `proposalId`, `number`, `client`, `name`, `reason` |
+| `contrato.assinado` | o cliente assinou o contrato (vai para quem criou o contrato) | `contractId`, `number`, `companyId`, `company`, `monthly`, `startDate`, `name`, `newCompany` (empresa criada agora) |
 
 Itens de checklist vencidos entram no resumo diário (não geram aviso na hora).
 
@@ -104,6 +107,25 @@ O sistema tenta de novo quando o n8n não responde 2xx (até 8 vezes, com interv
 Avisos com mais de 3 dias são descartados. Quem desligou "Avisos na hora" em Minha conta não
 recebe. Ninguém recebe aviso do que ele mesmo fez. Use o `id` para não mandar o mesmo e-mail
 duas vezes, se quiser.
+
+### Mensagens para o cliente (Propostas e Contratos)
+
+Chegam no **mesmo webhook**, com a mesma assinatura, mas vão para o **cliente** e não passam
+pela fila: o sistema espera a resposta do n8n e, se não vier 2xx, mostra o erro na hora (sem
+novas tentativas). Por isso o fluxo deve responder **depois** de mandar o e-mail (ou
+"Immediately", aceitando o risco de o e-mail falhar sem ninguém saber). Coloque mais três saídas
+no **Switch**:
+
+| `type` | Quando | `data` | `link` |
+|---|---|---|---|
+| `cliente.codigo` | o cliente pede o código para assinar o contrato | `code` (6 números), `number`, `client`, `contractor` (razão social da Fintria), `validMinutes` (10) | — |
+| `cliente.proposta` | a equipe clica "Enviar por e-mail" na proposta | `number`, `client`, `validUntil`, `from` (quem fez a proposta) | link da proposta |
+| `cliente.contrato` | a equipe clica "Enviar por e-mail" no contrato | `number`, `client`, `contractor`, `from` | link para assinar |
+
+Sugestão para o e-mail do código: assunto "Seu código para assinar o contrato nº {{number}}",
+texto com o código em destaque, a validade de 10 minutos e o aviso "se não foi você, ignore
+este e-mail". **Não grave o código** em planilhas ou logs do n8n (desligue "Save successful
+executions" nesse fluxo ou apague o campo), porque ele é a prova de identidade do aceite.
 
 ## 5. Fluxo "Resumo diário"
 

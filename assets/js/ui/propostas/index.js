@@ -1,0 +1,436 @@
+// Módulo Propostas.
+// #/m/propostas               lista
+// #/m/propostas/nova          nova proposta
+// #/m/propostas/<id>          proposta (situação, link do cliente, documento)
+// #/m/propostas/<id>/editar   editar o rascunho
+import { api } from "../../api.js";
+import { anexar, colocar, h, icon, registrarPendencias, toast } from "../../dom.js";
+import { formatarHoras, formatarMoeda, formatarNumero, validarCustos, validarTabela } from "../../shared/precificacao.js";
+import { SITUACOES_PROPOSTA, montarOferta, propostaVazia } from "../../shared/propostas.js";
+import { hojeBrasil } from "../../shared/tarefas.js";
+import { campoNumero, campoSelect, rotulo } from "../campos.js";
+import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
+import { dataBr, dataHoraBr, documentoProposta } from "../documentos.js";
+import { camposDiagnostico } from "../precificacao/simulador.js";
+import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
+
+export async function renderPropostas(ctx) {
+  const [id, sub] = ctx.rota || [];
+  const area = h("div", { class: "stack" });
+  anexar(ctx.page, area);
+  const c = { ...ctx, area };
+  if (id === "nova") return editor(c, null);
+  if (id && sub === "editar") return editor(c, id);
+  if (id) return detalhe(c, id);
+  return lista(c);
+}
+
+// --------------------------------------------------------------------------- lista ---
+async function lista({ area }) {
+  let status = "todas";
+  let busca = "";
+  const corpo = h("div", { class: "stack" });
+  const seg = h(
+    "div",
+    { class: "seg", role: "radiogroup", "aria-label": "Situação" },
+    [["todas", "Todas"], ...SITUACOES_PROPOSTA].map(([k, t]) => {
+      const r = h("input", { type: "radio", name: "prop-status", value: k, checked: k === status });
+      r.addEventListener("change", () => {
+        status = k;
+        carregar();
+      });
+      return h("label", {}, r, h("span", {}, t));
+    }),
+  );
+  const campoBusca = h("input", { class: "input", type: "search", placeholder: "Buscar cliente ou número", "aria-label": "Buscar" });
+  let dados;
+  campoBusca.addEventListener("input", () => {
+    busca = campoBusca.value.trim().toLowerCase();
+    desenhar();
+  });
+  const topo = h("div", { class: "toolbar" }, seg, h("div", { class: "grow" }, campoBusca));
+  colocar(area, topo, corpo);
+
+  async function carregar() {
+    try {
+      dados = await api(`/api/proposals?status=${status}`);
+      desenhar();
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  }
+  function desenhar() {
+    if (dados.canEdit && !topo.querySelector(".btn-primary"))
+      topo.append(h("a", { class: "btn btn-primary", href: "#/m/propostas/nova" }, icon("plus"), "Nova proposta"));
+    const itens = dados.items.filter((p) => !busca || `${p.number} ${p.client.legalName} ${p.client.tradeName}`.toLowerCase().includes(busca));
+    if (!itens.length) {
+      colocar(corpo, h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "icon" }, icon("file")), h("h2", {}, "Nenhuma proposta"), h("p", {}, dados.canEdit ? "Crie uma proposta a partir de uma tabela de preço e do diagnóstico do cliente." : "Ainda não há propostas aqui."))));
+      return;
+    }
+    colocar(
+      corpo,
+      h(
+        "div",
+        { class: "card table-wrap" },
+        h(
+          "table",
+          { class: "table" },
+          h("thead", {}, h("tr", {}, h("th", {}, "Nº"), h("th", {}, "Cliente"), h("th", {}, "Situação"), h("th", {}, "Planos"), h("th", {}, "Validade"), h("th", {}, "Criada"))),
+          h(
+            "tbody",
+            {},
+            itens.map((p) =>
+              h(
+                "tr",
+                { class: "click", onclick: () => (location.hash = `#/m/propostas/${p.id}`) },
+                h("td", {}, h("a", { href: `#/m/propostas/${p.id}` }, String(p.number))),
+                h("td", {}, h("strong", {}, p.client.tradeName || p.client.legalName), p.company ? h("span", { class: "hint" }, `Empresa: ${p.company}`) : null),
+                h("td", {}, badgeSituacao(SITUACOES_PROPOSTA, p.status, p.expired ? "vencida" : p.status === "enviada" && p.viewedAt ? "vista" : null)),
+                h("td", { class: "small" }, p.plans.map((x) => `${x.name} ${formatarMoeda(x.price)}`).join(" · ") || "—", p.decision?.planName ? h("span", { class: "hint" }, `Escolhido: ${p.decision.planName}`) : null),
+                h("td", {}, dataBr(p.validUntil)),
+                h("td", { class: "small" }, dataBr(p.createdAt), h("span", { class: "hint" }, p.createdBy || "")),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  await carregar();
+}
+
+// -------------------------------------------------------------------------- editor ---
+async function editor({ area }, id) {
+  const [geral, atual, empresas] = await Promise.all([api("/api/pricing"), id ? api(`/api/proposals?id=${id}`) : null, empresasVisiveis()]);
+  const salvo = atual?.proposal;
+  if (salvo && salvo.status !== "rascunho") {
+    location.hash = `#/m/propostas/${id}`;
+    return;
+  }
+  let custos;
+  try {
+    custos = validarCustos(geral.costs.doc);
+  } catch (e) {
+    colocar(area, h("div", { class: "alert alert-warn" }, `Confira o Custo da hora na Precificação: ${e.message}`));
+    return;
+  }
+  const ativas = geral.tables.filter((t) => t.active || t.id === salvo?.tableId);
+  if (!ativas.length) {
+    colocar(area, h("div", { class: "card" }, h("div", { class: "empty" }, h("h2", {}, "Nenhuma tabela de preço ativa"), h("p", {}, "Crie ou ative uma tabela na Precificação."))));
+    return;
+  }
+  const inicial = salvo
+    ? { client: salvo.client, companyId: salvo.companyId, tableId: salvo.tableId, validUntil: salvo.validUntil, ...salvo.doc }
+    : { ...propostaVazia(hojeBrasil()), tableId: ativas[0].id };
+  let p = clonar(inicial);
+  let tabela = null;
+  const erro = erroBox();
+  const blocoCliente = h("div", { class: "stack-sm" });
+  const blocoDiag = h("div", { class: "stack-sm" });
+  const blocoPlanos = h("div", { class: "stack" });
+  const barra = barraSalvar({ podeEditar: true, aoSalvar: salvar, aoDescartar: () => ((p = clonar(inicial)), montar()), info: salvo ? infoAtualizacao(salvo.updatedBy, salvo.updatedAt) : "Proposta nova" });
+  const mudou = () => {
+    barra.marcar(true);
+    calcular();
+  };
+  registrarPendencias(() => barra.sujo());
+
+  async function carregarTabela() {
+    colocar(blocoDiag, h("p", { class: "muted" }, "Carregando…"));
+    try {
+      tabela = validarTabela((await api(`/api/pricing?table=${p.tableId}`)).table.doc);
+    } catch (e) {
+      tabela = null;
+      colocar(blocoDiag, h("div", { class: "alert alert-error" }, e.message));
+      return;
+    }
+    // Planos que não existem nesta tabela saem da oferta.
+    p.offers = p.offers.filter((o) => tabela.planos.some((x) => x.id === o.planId));
+    if (!p.offers.length) p.offers = tabela.planos.map((x) => ({ planId: x.id, price: null }));
+    colocar(blocoDiag, ...camposDiagnostico(tabela, p.answers, mudou));
+    calcular();
+  }
+
+  function montar() {
+    const empresaSel = empresas?.length
+      ? rotulo(
+          "Empresa já cadastrada (opcional)",
+          campoSelect({
+            valor: p.companyId ?? "",
+            opcoes: [["", "Cliente novo"], ...empresas.map((e) => [e.id, e.tradeName || e.legalName])],
+            aoMudar: (v) => {
+              p.companyId = v || null;
+              const e = empresas.find((x) => x.id === v);
+              if (e) Object.assign(p.client, { kind: e.kind, document: e.document || "", legalName: e.legalName, tradeName: e.tradeName, taxRegime: e.taxRegime, segment: e.segment });
+              barra.marcar(true);
+              montar();
+            },
+          }),
+          "Liga a proposta a uma empresa que já é cliente (novo serviço, reajuste…).",
+        )
+      : null;
+    colocar(blocoCliente, empresaSel, ...camposCliente(p.client, () => barra.marcar(true)));
+    carregarTabela();
+  }
+
+  function calcular() {
+    if (!tabela) return;
+    const oferta = montarOferta(custos, tabela, { ...p, offers: tabela.planos.map((x) => ({ planId: x.id, price: p.offers.find((o) => o.planId === x.id)?.price ?? null })) });
+    const pend = oferta.internal.pendentes;
+    colocar(
+      blocoPlanos,
+      pend.length ? h("details", { class: "alert alert-warn" }, h("summary", {}, `${pend.length} ${pend.length === 1 ? "pergunta sem resposta" : "perguntas sem resposta"} (não somam no preço)`), h("ul", {}, pend.map((x) => h("li", {}, x)))) : null,
+      tabela.planos.map((plano, i) => {
+        const pub = oferta.public.planos[i];
+        const int = oferta.internal.planos[i];
+        const oferecido = p.offers.find((o) => o.planId === plano.id);
+        const marca = h("input", {
+          type: "checkbox",
+          checked: !!oferecido,
+          onchange: (e) => {
+            if (e.target.checked) p.offers = tabela.planos.filter((x) => x.id === plano.id || p.offers.some((o) => o.planId === x.id)).map((x) => p.offers.find((o) => o.planId === x.id) || { planId: x.id, price: null });
+            else p.offers = p.offers.filter((o) => o.planId !== plano.id);
+            mudou();
+          },
+        });
+        const ajuste = campoNumero({
+          valor: oferecido?.price ?? null,
+          nulo: true,
+          placeholder: formatarNumero(int.precoCalculado, 2),
+          desabilitado: !oferecido,
+          aoMudar: (v) => {
+            const o = p.offers.find((x) => x.planId === plano.id);
+            if (o) o.price = v;
+            barra.marcar(true);
+            situacao.replaceWith((situacao = badge(montarOferta(custos, tabela, { ...p, offers: [{ planId: plano.id, price: v }] }).internal.planos[0])));
+          },
+        });
+        let situacao = badge(int);
+        return h(
+          "div",
+          { class: `card offer-edit${oferecido ? "" : " off"}` },
+          h(
+            "div",
+            { class: "card-body" },
+            h("div", { class: "row between" }, h("label", { class: "switch" }, marca, h("strong", {}, plano.nome)), plano.recomendado ? h("span", { class: "badge badge-brand" }, "Recomendado") : null),
+            h(
+              "div",
+              { class: "two" },
+              h("div", { class: "stack-sm" }, h("span", { class: "muted small" }, "Preço calculado"), h("div", { class: "price" }, formatarMoeda(int.precoCalculado), h("small", {}, "/mês")), h("span", { class: "hint" }, `${formatarHoras(int.minutos)} por mês · margem ${formatarNumero(int.margemPct, 1)}%`)),
+              rotulo("Preço oferecido (R$)", ajuste, "Vazio = preço calculado."),
+            ),
+            situacao,
+            pub.servicos.length ? h("p", { class: "hint" }, pub.servicos.map((s) => s.nome).join(" · ")) : null,
+          ),
+        );
+      }),
+      oferta.public.avulsos.length ? h("p", { class: "muted small" }, `Avulsos (cobrança única): ${oferta.public.avulsos.map((a) => `${a.descricao} ${formatarMoeda(a.preco)}`).join(" · ")}`) : null,
+      h("p", { class: "muted small" }, `Hora mínima ${formatarMoeda(oferta.internal.horaMinima)} · hora de venda ${formatarMoeda(oferta.internal.horaVenda)}.`),
+    );
+  }
+  const badge = (int) =>
+    int.situacao === "abaixo"
+      ? h("span", { class: "badge badge-danger" }, "Abaixo da hora mínima")
+      : int.situacao === "sem-horas"
+        ? h("span", { class: "badge badge-off" }, "Sem tempo cadastrado")
+        : h("span", { class: "badge badge-ok" }, "Acima da hora mínima");
+
+  async function salvar() {
+    erro.limpar();
+    try {
+      const r = await api("/api/proposals", { action: "save", id: salvo?.id ?? null, revision: salvo?.revision ?? null, proposal: p });
+      barra.marcar(false);
+      registrarPendencias(null);
+      toast("Proposta salva.");
+      location.hash = `#/m/propostas/${r.proposal.id}`;
+    } catch (e) {
+      erro.mostrar(e.message);
+    }
+  }
+
+  const tabelaSel = campoSelect({
+    valor: p.tableId,
+    opcoes: ativas.map((t) => [t.id, t.name]),
+    aoMudar: (v) => {
+      p.tableId = v;
+      p.answers = { regimeId: null, faturamento: null, criterios: {}, extras: [] };
+      p.offers = [];
+      barra.marcar(true);
+      carregarTabela();
+    },
+  });
+  const validade = h("input", { class: "input", type: "date", value: p.validUntil, onchange: (e) => ((p.validUntil = e.target.value), barra.marcar(true)) });
+  const intro = h("textarea", { class: "input", rows: 4, maxlength: 4000, placeholder: "Apresentação para o cliente (opcional)", oninput: (e) => ((p.intro = e.target.value), barra.marcar(true)) }, p.intro);
+  const cond = h("textarea", { class: "input", rows: 3, maxlength: 4000, placeholder: "Ex.: início em até 15 dias após o aceite; pagamento por boleto.", oninput: (e) => ((p.conditions = e.target.value), barra.marcar(true)) }, p.conditions);
+
+  colocar(
+    area,
+    h("a", { class: "muted small back", href: salvo ? `#/m/propostas/${salvo.id}` : "#/m/propostas" }, "‹ Voltar"),
+    h("div", { class: "section-head" }, h("h2", {}, salvo ? `Proposta nº ${salvo.number} (rascunho)` : "Nova proposta")),
+    erro.el,
+    h(
+      "div",
+      { class: "split split-sim" },
+      h(
+        "div",
+        { class: "stack" },
+        h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Cliente"), blocoCliente)),
+        h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Diagnóstico"), rotulo("Tabela de preço", tabelaSel), blocoDiag)),
+        h(
+          "section",
+          { class: "card" },
+          h("div", { class: "card-body" }, h("h2", {}, "Textos e validade"), rotulo("Válida até", validade), rotulo("Apresentação", intro), rotulo("Condições", cond)),
+        ),
+      ),
+      h("div", { class: "stack" }, h("h2", { class: "small-title" }, "Planos oferecidos"), blocoPlanos),
+    ),
+    barra.barra,
+  );
+  montar();
+}
+
+// ------------------------------------------------------------------------- detalhe ---
+async function detalhe({ area }, id) {
+  let r;
+  const carregar = async () => {
+    r = await api(`/api/proposals?id=${id}`);
+    desenhar();
+  };
+  const acao = async (corpo, msg) => {
+    try {
+      const x = await api("/api/proposals", corpo);
+      if (msg) toast(msg);
+      if (x.proposal && x.proposal.id !== id) location.hash = `#/m/propostas/${x.proposal.id}`;
+      else await carregar();
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
+
+  function desenhar() {
+    const p = r.proposal;
+    const link = p.token ? linkCliente("proposta", p.token) : null;
+    const botoes = [];
+    if (p.canEdit) {
+      if (p.status === "rascunho") {
+        botoes.push(h("a", { class: "btn btn-sm", href: `#/m/propostas/${p.id}/editar` }, icon("edit"), "Editar"));
+        botoes.push(
+          h(
+            "button",
+            { class: "btn btn-primary btn-sm", type: "button", onclick: () => confirm("Enviar a proposta? Os preços ficam fixos e é criado o link para o cliente.") && acao({ action: "send", id: p.id, revision: p.revision }, "Proposta enviada. Copie o link para o cliente.") },
+            "Enviar",
+          ),
+        );
+      }
+      if (p.status === "enviada") {
+        botoes.push(h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: () => copiar(link) }, icon("copy"), "Copiar link"));
+        if (r.emailReady && p.client.email)
+          botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => acao({ action: "email", id: p.id }, `Link enviado para ${p.client.email}.`) }, "Enviar por e-mail"));
+        botoes.push(h("a", { class: "btn btn-sm", href: link, target: "_blank", rel: "noopener" }, icon("external"), "Ver como o cliente"));
+        botoes.push(h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: () => confirm("Voltar para rascunho? O link atual deixa de funcionar.") && acao({ action: "status", id: p.id, revision: p.revision, status: "rascunho" }) }, "Voltar para rascunho"));
+      }
+      if (p.status === "aceita" && r.proposal.canContract)
+        botoes.push(
+          h(
+            "button",
+            {
+              class: "btn btn-primary btn-sm",
+              type: "button",
+              onclick: async () => {
+                try {
+                  const x = await api("/api/contracts", { action: "fromProposal", proposal: p.id });
+                  location.hash = `#/m/contratos/${x.contract.id}/editar`;
+                } catch (e) {
+                  toast(e.message, "error");
+                }
+              },
+            },
+            icon("signature"),
+            "Criar contrato",
+          ),
+        );
+      botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => acao({ action: "duplicate", id: p.id }, "Cópia criada em rascunho.") }, "Duplicar"));
+      if (!["aceita", "cancelada"].includes(p.status))
+        botoes.push(h("button", { class: "btn btn-sm btn-ghost btn-danger", type: "button", onclick: () => confirm("Cancelar esta proposta? O link deixa de funcionar.") && acao({ action: "status", id: p.id, revision: p.revision, status: "cancelada" }, "Proposta cancelada.") }, "Cancelar"));
+    }
+    botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => window.print() }, "Imprimir / PDF"));
+
+    const d = p.decision;
+    const internos = p.snapshot.internal?.planos || [];
+    colocar(
+      area,
+      h("a", { class: "muted small back no-print", href: "#/m/propostas" }, "‹ Propostas"),
+      h(
+        "div",
+        { class: "section-head no-print" },
+        h("div", {}, h("h2", {}, `Proposta nº ${p.number} — ${p.client.tradeName || p.client.legalName}`), h("p", { class: "row" }, badgeSituacao(SITUACOES_PROPOSTA, p.status, p.expired ? "vencida" : null), h("span", { class: "muted small" }, `Tabela: ${p.tableName || "—"}`))),
+        h("div", { class: "row" }, botoes),
+      ),
+      link ? h("div", { class: "card no-print" }, h("div", { class: "card-body row" }, h("span", { class: "muted small" }, "Link do cliente:"), h("code", { class: "inbox-address grow" }, link))) : null,
+      h(
+        "div",
+        { class: "card no-print" },
+        h(
+          "div",
+          { class: "card-body" },
+          h(
+            "dl",
+            { class: "kv" },
+            h("dt", {}, "Criada"),
+            h("dd", {}, `${dataHoraBr(p.createdAt)} por ${p.createdBy || "—"}`),
+            p.sentAt ? [h("dt", {}, "Enviada"), h("dd", {}, dataHoraBr(p.sentAt))] : null,
+            p.status === "enviada" || p.viewedAt ? [h("dt", {}, "Visualizações"), h("dd", {}, p.viewCount ? `${p.viewCount} (primeira em ${dataHoraBr(p.viewedAt)})` : "O cliente ainda não abriu o link.")] : null,
+            d
+              ? [
+                  h("dt", {}, p.status === "aceita" ? "Aceita" : "Recusada"),
+                  h(
+                    "dd",
+                    {},
+                    `${dataHoraBr(p.decidedAt)} por ${d.name}${d.email ? ` (${d.email})` : ""}`,
+                    d.planName ? h("strong", {}, ` · plano ${d.planName}, ${formatarMoeda(d.price)}/mês`) : null,
+                    d.reason ? h("span", { class: "hint" }, `Motivo: ${d.reason}`) : null,
+                    h("span", { class: "hint" }, `IP ${d.ip}`),
+                  ),
+                ]
+              : null,
+            p.company ? [h("dt", {}, "Empresa"), h("dd", {}, h("a", { href: `#/m/empresas/${p.companyId}` }, p.company))] : null,
+            p.contracts.length ? [h("dt", {}, "Contratos"), h("dd", { class: "row" }, p.contracts.map((c) => h("a", { href: `#/m/contratos/${c.id}` }, `nº ${c.number} (${c.status})`)))] : null,
+          ),
+          internos.length
+            ? h(
+                "details",
+                {},
+                h("summary", {}, "Margens (só a equipe vê)"),
+                h(
+                  "table",
+                  { class: "mini-table" },
+                  h("thead", {}, h("tr", {}, h("th", {}, "Plano"), h("th", { class: "num-col" }, "Oferecido"), h("th", { class: "num-col" }, "Calculado"), h("th", { class: "num-col" }, "Tempo"), h("th", { class: "num-col" }, "Margem"), h("th", {}, ""))),
+                  h(
+                    "tbody",
+                    {},
+                    internos.map((x, i) =>
+                      h(
+                        "tr",
+                        {},
+                        h("td", {}, p.snapshot.public.planos[i]?.nome),
+                        h("td", { class: "num-col" }, formatarMoeda(p.snapshot.public.planos[i]?.preco)),
+                        h("td", { class: "num-col" }, formatarMoeda(x.precoCalculado)),
+                        h("td", { class: "num-col" }, formatarHoras(x.minutos)),
+                        h("td", { class: "num-col" }, `${formatarNumero(x.margemPct, 1)}%`),
+                        h("td", {}, x.situacao === "abaixo" ? h("span", { class: "badge badge-danger" }, "Abaixo da hora mínima") : null),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        ),
+      ),
+      documentoProposta(
+        { number: p.number, client: p.client, validUntil: p.validUntil, intro: p.doc.intro, conditions: p.doc.conditions, offer: p.snapshot.public, from: { name: p.createdBy } },
+        { destaque: p.status === "aceita" ? d?.planId : null },
+      ),
+    );
+  }
+  await carregar();
+}

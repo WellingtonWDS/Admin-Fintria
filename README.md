@@ -58,6 +58,11 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
   remetentes bloqueados por empresa ou para todas. Avisos por e-mail de tarefa atribuída,
   reaberta e comunicação recebida, e resumo diário das atrasadas; cada pessoa escolhe em Minha
   conta. Configuração em `docs/n8n.md`.
+- **Propostas e Contratos** (migração 010): proposta a partir da tabela de preço e do
+  diagnóstico, com margens só para a equipe e link para o cliente escolher o plano; contrato a
+  partir de modelos editáveis, assinado pelo cliente no link com código enviado por e-mail (n8n),
+  com registro de nome, CPF, IP, data/hora e hash do texto. A assinatura cria ou ativa a empresa
+  com a mensalidade. Proposta e contrato saem em PDF pela impressão do navegador.
 - **Modo escuro**: automático (segue o aparelho), claro ou escuro, no menu e em Minha conta.
 - **Precificação** (migração 002):
   - **Custo da hora**: custos mensais, reserva, capacidade (horas faturáveis) e margens →

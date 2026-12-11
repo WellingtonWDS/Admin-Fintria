@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
 await rm(dist, { recursive: true, force: true });
 await mkdir(join(dist, "assets/fonts"), { recursive: true });
-for (const f of ["index.html", "login.html", "favicon.svg"]) await cp(join(root, f), join(dist, f));
+for (const f of ["index.html", "login.html", "cliente.html", "favicon.svg"]) await cp(join(root, f), join(dist, f));
 await cp(join(root, "assets/css"), join(dist, "assets/css"), { recursive: true });
 await cp(join(root, "assets/img"), join(dist, "assets/img"), { recursive: true });
 await cp(join(root, "assets/boot"), join(dist, "assets/boot"), { recursive: true });
@@ -21,7 +21,7 @@ for (const sub of ["latin", "latin-ext"])
 await cp(join(root, "node_modules/@fontsource-variable/inter/LICENSE"), join(dist, "assets/fonts/LICENSE-inter.txt"));
 
 const result = await build({
-  entryPoints: [join(root, "assets/js/main.js"), join(root, "assets/js/login.js")],
+  entryPoints: [join(root, "assets/js/main.js"), join(root, "assets/js/login.js"), join(root, "assets/js/cliente.js")],
   outdir: join(dist, "assets/js/app"),
   bundle: true,
   splitting: true,
@@ -41,6 +41,7 @@ const saida = (entrada) => {
 for (const [pagina, entrada, original] of [
   ["index.html", "assets/js/main.js", "/assets/js/main.js"],
   ["login.html", "assets/js/login.js", "/assets/js/login.js"],
+  ["cliente.html", "assets/js/cliente.js", "/assets/js/cliente.js"],
 ]) {
   let html = await readFile(join(dist, pagina), "utf8");
   const tag = `<script type="module" src="${original}"></script>`;

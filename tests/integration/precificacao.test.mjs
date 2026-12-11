@@ -37,7 +37,7 @@ describe("precificação", () => {
   test("migração deixa o módulo disponível com custos e tabela modelo", async () => {
     const me = (await admin.request("/api/auth")).data.user;
     assert.equal(me.modules.find((m) => m.key === "precificacao").available, true);
-    assert.equal(me.modules.find((m) => m.key === "propostas").available, false);
+    assert.equal(me.modules.find((m) => m.key === "propostas").available, true);
     const r = await admin.request("/api/pricing");
     assert.equal(r.status, 200, r.text);
     assert.equal(r.data.canEdit, true);

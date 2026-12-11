@@ -59,57 +59,84 @@ export async function renderSimulador(ctx) {
     }
     const respostas = { regimeId: tabela.regimes[0]?.id, faturamento: null, criterios: {}, extras: [] };
     const atualizar = () => mostrarResultado(resultado, calcularPlanos(custos, tabela, respostas));
-
-    const campos = [
-      rotulo(
-        "Regime tributário",
-        campoSelect({ valor: respostas.regimeId, opcoes: tabela.regimes.map((r) => [r.id, r.nome]), aoMudar: (v) => ((respostas.regimeId = v), atualizar()) }),
-      ),
-      rotulo("Faturamento médio mensal (R$)", campoNumero({ valor: null, nulo: true, placeholder: "0,00", aoMudar: (v) => ((respostas.faturamento = v), atualizar()) })),
-      ...tabela.criterios.map((c) => {
-        let campo;
-        if (c.tipo === "numero")
-          campo = campoNumero({ valor: null, nulo: true, casas: 0, placeholder: c.unidade || "quantidade", aoMudar: (v) => ((respostas.criterios[c.id] = v), atualizar()) });
-        else
-          campo = campoSelect({
-            valor: "",
-            opcoes: [["", "Selecione…"], ...c.opcoes.map((o) => [o.id, o.rotulo])],
-            aoMudar: (v) => ((respostas.criterios[c.id] = v || null), atualizar()),
-          });
-        return rotulo(c.pergunta, campo, c.ajuda || null);
-      }),
-    ];
-    if (tabela.extras.length) {
-      const busca = h("input", { class: "input", type: "search", placeholder: "Buscar extra", "aria-label": "Buscar extra" });
-      const lista = h(
-        "div",
-        { class: "check-list" },
-        tabela.extras.map((e) =>
-          h(
-            "label",
-            { class: "switch small", dataset: { nome: e.nome.toLowerCase() } },
-            h("input", {
-              type: "checkbox",
-              onchange: (ev) => {
-                respostas.extras = ev.target.checked ? [...respostas.extras, e.id] : respostas.extras.filter((x) => x !== e.id);
-                atualizar();
-              },
-            }),
-            `${e.nome} `,
-            h("span", { class: "muted" }, e.tipo === "avulso" ? "(avulso)" : "(mensal)"),
-          ),
-        ),
-      );
-      busca.addEventListener("input", () => {
-        const t = busca.value.trim().toLowerCase();
-        for (const l of lista.children) l.hidden = t && !l.dataset.nome.includes(t);
-      });
-      campos.push(h("div", { class: "field" }, h("span", {}, "Serviços extras"), tabela.extras.length > 8 ? busca : null, lista));
-    }
+    const campos = camposDiagnostico(tabela, respostas, atualizar);
     colocar(formulario, ...campos);
     atualizar();
   }
   await carregar();
+}
+
+// Perguntas do diagnóstico (usadas também no editor de propostas). Altera `respostas` e chama
+// `atualizar` a cada mudança.
+export function camposDiagnostico(tabela, respostas, atualizar) {
+  respostas.criterios ||= {};
+  respostas.extras ||= [];
+  const campos = [
+    rotulo(
+      "Regime tributário",
+      campoSelect({
+        valor: respostas.regimeId ?? "",
+        opcoes: [["", "Selecione…"], ...tabela.regimes.map((r) => [r.id, r.nome])],
+        aoMudar: (v) => ((respostas.regimeId = v || null), atualizar()),
+      }),
+    ),
+    rotulo("Faturamento médio mensal (R$)", campoNumero({ valor: respostas.faturamento, nulo: true, placeholder: "0,00", aoMudar: (v) => ((respostas.faturamento = v), atualizar()) })),
+    ...tabela.criterios.map((c) => {
+      let campo;
+      if (c.tipo === "numero")
+        campo = campoNumero({
+          valor: respostas.criterios[c.id] ?? null,
+          nulo: true,
+          casas: 0,
+          placeholder: c.unidade || "quantidade",
+          aoMudar: (v) => {
+            if (v === null) delete respostas.criterios[c.id];
+            else respostas.criterios[c.id] = v;
+            atualizar();
+          },
+        });
+      else
+        campo = campoSelect({
+          valor: respostas.criterios[c.id] ?? "",
+          opcoes: [["", "Selecione…"], ...c.opcoes.map((o) => [o.id, o.rotulo])],
+          aoMudar: (v) => {
+            if (v) respostas.criterios[c.id] = v;
+            else delete respostas.criterios[c.id];
+            atualizar();
+          },
+        });
+      return rotulo(c.pergunta, campo, c.ajuda || null);
+    }),
+  ];
+  if (tabela.extras.length) {
+    const busca = h("input", { class: "input", type: "search", placeholder: "Buscar extra", "aria-label": "Buscar extra" });
+    const lista = h(
+      "div",
+      { class: "check-list" },
+      tabela.extras.map((e) =>
+        h(
+          "label",
+          { class: "switch small", dataset: { nome: e.nome.toLowerCase() } },
+          h("input", {
+            type: "checkbox",
+            checked: respostas.extras.includes(e.id),
+            onchange: (ev) => {
+              respostas.extras = ev.target.checked ? [...respostas.extras, e.id] : respostas.extras.filter((x) => x !== e.id);
+              atualizar();
+            },
+          }),
+          `${e.nome} `,
+          h("span", { class: "muted" }, e.tipo === "avulso" ? "(avulso)" : "(mensal)"),
+        ),
+      ),
+    );
+    busca.addEventListener("input", () => {
+      const t = busca.value.trim().toLowerCase();
+      for (const l of lista.children) l.hidden = t && !l.dataset.nome.includes(t);
+    });
+    campos.push(h("div", { class: "field" }, h("span", {}, "Serviços extras"), tabela.extras.length > 8 ? busca : null, lista));
+  }
+  return campos;
 }
 
 const SITUACAO = {

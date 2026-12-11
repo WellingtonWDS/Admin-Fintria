@@ -3,11 +3,14 @@ import { createAgendaHandler } from "./agenda-api.js";
 import { createAuthHandler } from "./auth-api.js";
 import { createCommsHandler } from "./comms-api.js";
 import { createCompaniesHandler } from "./companies-api.js";
+import { createContractsHandler } from "./contracts-api.js";
 import { createGoogleHandler } from "./google-api.js";
 import { enviarAvisos } from "./n8n.js";
 import { createN8nHandler } from "./n8n-api.js";
 import { createPricingHandler } from "./pricing-api.js";
 import { createProfitHandler } from "./profit-api.js";
+import { createProposalsHandler } from "./proposals-api.js";
+import { createPublicHandler } from "./public-api.js";
 import { createSupportHandler } from "./support-api.js";
 import { createTasksHandler } from "./tasks-api.js";
 import { createTimeHandler } from "./time-api.js";
@@ -37,6 +40,9 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
     "/api/support": createSupportHandler(deps),
     "/api/agenda": createAgendaHandler(deps),
     "/api/google": createGoogleHandler(deps),
+    "/api/proposals": createProposalsHandler(deps),
+    "/api/contracts": createContractsHandler(deps),
+    "/api/public": createPublicHandler(deps),
   };
   return async (request) => {
     const handler = routes[new URL(request.url).pathname];
@@ -44,4 +50,4 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
   };
 }
 
-export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit", "/api/support", "/api/agenda", "/api/google", "/api/comms", "/api/n8n"];
+export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit", "/api/support", "/api/agenda", "/api/google", "/api/comms", "/api/n8n", "/api/proposals", "/api/contracts", "/api/public"];

@@ -735,3 +735,68 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
 .switch:has(.stack-sm) { align-items: flex-start; }
 .switch .stack-sm { gap: 2px; font-weight: 500; }
 .switch .stack-sm .small { font-weight: 400; }
+
+/* Propostas e Contratos ------------------------------------------------------------- */
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875rem; line-height: 1.5; }
+.offer-edit.off { opacity: 0.65; }
+.offer-edit .card-body { gap: 10px; }
+.split-models { grid-template-columns: 280px minmax(0, 1fr); }
+.split-models > * { min-width: 0; }
+.list { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
+.list-btn { display: grid; gap: 2px; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); cursor: pointer; font: inherit; }
+.list-btn:hover { background: var(--surface-2); }
+.list-btn.active { background: var(--brand-50); color: var(--brand-700); }
+
+.doc { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 32px 36px; display: grid; gap: 16px; max-width: 920px; width: 100%; justify-self: center; overflow-wrap: anywhere; }
+.doc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding-bottom: 16px; border-bottom: 2px solid var(--brand-700); }
+.doc-brand img { width: 36px; height: 36px; }
+.doc-brand div { display: grid; }
+.doc-brand small { color: var(--ink-3); }
+.doc-title { text-align: right; }
+.doc-title h1 { margin: 0; font-size: 1.25rem; }
+.doc-title p { margin: 2px 0 0; color: var(--ink-3); font-size: 0.875rem; }
+.doc-kv { grid-template-columns: 180px 1fr; }
+.doc-h2 { margin: 8px 0 0; font-size: 1.05rem; color: var(--brand-700); }
+.doc-text { margin: 0; white-space: pre-wrap; line-height: 1.6; }
+.doc-list { margin: 0; padding-left: 22px; display: grid; gap: 4px; line-height: 1.5; }
+.doc-block { display: grid; gap: 10px; }
+.doc-contract { gap: 12px; }
+.doc-contract .doc-text { text-align: justify; }
+.doc-hash { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 0.8rem; color: var(--ink-3); }
+.doc-hash code { word-break: break-all; }
+.doc-evidence { padding: 16px; border: 1px solid var(--ok-line); background: var(--ok-bg); border-radius: var(--radius-sm); }
+.doc-evidence .kv { grid-template-columns: 160px 1fr; }
+.offer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.offer-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
+.offer-card h3 { margin: 0; font-size: 1.05rem; }
+.offer-card.recommended { border-color: var(--brand-600); box-shadow: 0 0 0 1px var(--brand-600); }
+.offer-card.chosen { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok); }
+.offer-card > .btn { margin-top: auto; }
+.offer-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9rem; }
+.offer-list small { display: block; color: var(--ink-3); }
+
+/* Página do cliente (link público) */
+.client-page { background: var(--bg); }
+.client-main { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 16px; }
+.client-bar { padding: 4px 0; }
+.client-foot { justify-content: center; color: var(--ink-3); font-size: 0.8rem; }
+.sign-card { max-width: 920px; width: 100%; justify-self: center; }
+.code-input { font-size: 1.5rem; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; max-width: 220px; }
+
+@media (max-width: 1100px) {
+  .split-models { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .doc { padding: 20px 16px; }
+  .doc-title { text-align: left; }
+  .doc-kv, .doc-evidence .kv { grid-template-columns: 1fr; gap: 2px 0; }
+  .doc-kv dd, .doc-evidence .kv dd { margin-bottom: 6px; }
+}
+@media print {
+  .page:has(.doc) .page-head, .client-bar, .client-foot { display: none !important; }
+  .doc { border: 0 !important; box-shadow: none !important; padding: 0 !important; max-width: none; }
+  .client-main { padding: 0; max-width: none; }
+  .offer-card { break-inside: avoid; }
+  .doc-h2 { break-after: avoid; }
+  .doc-evidence { break-inside: avoid; }
+}

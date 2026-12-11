@@ -93,11 +93,17 @@ simulador (002).
   bloqueio também para todas as empresas; preferências de aviso em Minha conta. Passo a passo
   do n8n em `docs/n8n.md`.
 
-### 🔜 Fase 8 — Propostas e Contratos
+### ✅ Fase 8 — Propostas e Contratos (migração 010)
 - Proposta a partir da tabela de preço e do diagnóstico do Simulador; PDF; link para o cliente.
 - Contrato com modelo, dados da empresa e aceite eletrônico (identificação por e-mail com
   código via n8n, IP, data/hora e hash do documento). Aceite vira empresa ativa com mensalidade.
-- Pode ser antecipada se ficar mais urgente que as fases 2 a 7.
+- Feito: módulos Propostas e Contratos; margens visíveis só para a equipe; preços congelados no
+  envio; página do cliente (`cliente.html`) para escolher o plano, recusar e assinar; código de
+  6 números por e-mail (10 minutos, 5 tentativas, 5 envios por hora); modelos editáveis com
+  campos; impressão/PDF pelo navegador. O modelo que acompanha o sistema deve ser revisado por
+  advogado antes do uso.
+
+Todas as fases planejadas estão concluídas. Próximos passos saem do uso no dia a dia.
 
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),

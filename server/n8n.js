@@ -46,14 +46,48 @@ export function chaveDoEndereco(destinatarios) {
   return null;
 }
 
+// Endereço do webhook: https; http só para 127.0.0.1 nos testes locais.
+function webhookN8n(env) {
+  const url = typeof env.N8N_WEBHOOK_URL === "string" ? env.N8N_WEBHOOK_URL.trim() : "";
+  const local = env.DB_ALLOW_LOCAL_HTTP === "true" && /^http:\/\/127\.0\.0\.1[:/]/.test(url);
+  return n8nConfigurado(env) && (/^https:\/\//.test(url) || local) ? url : null;
+}
+export const webhookConfigurado = (env) => !!webhookN8n(env);
+
+// Mensagem direta ao cliente (código de confirmação, link da proposta ou do contrato): não passa
+// pela fila. Devolve true se o n8n respondeu 2xx.
+export async function mensagemN8n({ env, fetchImpl = fetch, now = Date.now }, { type, recipient, data, link }) {
+  const url = webhookN8n(env);
+  if (!url) return false;
+  const corpo = JSON.stringify({ id: `${type}:${now()}`, type, createdAt: new Date(now()).toISOString(), recipient, data, link });
+  try {
+    const r = await fetchImpl(url, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      headers: { "Content-Type": "application/json", "X-Fintria-Signature": assinar(env.N8N_SECRET, corpo, Math.floor(now() / 1000)), "X-Fintria-Event": type },
+      body: corpo,
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+// Link de cada aviso da fila.
+function linkDoAviso(origem, a) {
+  if (a.type.startsWith("proposta.")) return `${origem}/#/m/propostas/${a.data.proposalId}`;
+  if (a.type.startsWith("contrato.")) return `${origem}/#/m/contratos/${a.data.contractId}`;
+  return a.data?.companyId
+    ? `${origem}/#/m/tarefas/empresa/${a.data.companyId}${a.type === "comunicacao.recebida" ? "/comunicacoes" : ""}`
+    : `${origem}/#/m/tarefas/comunicacoes`;
+}
+
 // Envia ao n8n os avisos da fila (até `limite`). Nunca lança erro: o que falhar volta para a
 // fila e é tentado de novo no próximo envio.
 export async function enviarAvisos({ env, fetchImpl = fetch, now = Date.now }, limite = 20) {
-  const url = typeof env.N8N_WEBHOOK_URL === "string" ? env.N8N_WEBHOOK_URL.trim() : "";
-  // https; http só para 127.0.0.1 nos testes locais.
-  const local = env.DB_ALLOW_LOCAL_HTTP === "true" && /^http:\/\/127\.0\.0\.1[:/]/.test(url);
-  if (!n8nConfigurado(env) || (!/^https:\/\//.test(url) && !local))
-    return { enviados: 0, falhas: 0, configurado: false };
+  const url = webhookN8n(env);
+  if (!url) return { enviados: 0, falhas: 0, configurado: false };
   const int = createDb(env, { fetchImpl, now }).integration;
   let avisos;
   try {
@@ -66,10 +100,7 @@ export async function enviarAvisos({ env, fetchImpl = fetch, now = Date.now }, l
   const falhas = [];
   await Promise.all(
     avisos.map(async (a) => {
-      const corpo = JSON.stringify({
-        ...a,
-        link: a.data?.companyId ? `${origem}/#/m/tarefas/empresa/${a.data.companyId}${a.type === "comunicacao.recebida" ? "/comunicacoes" : ""}` : `${origem}/#/m/tarefas/comunicacoes`,
-      });
+      const corpo = JSON.stringify({ ...a, link: linkDoAviso(origem, a) });
       try {
         const r = await fetchImpl(url, {
           method: "POST",

@@ -32,7 +32,7 @@ test("guard: páginas protegidas vão para o login; recursos públicos passam", 
   const r = await guard(new Request("https://admin.fintria.com.br/?x=1"), env);
   assert.equal(r.status, 303);
   assert.equal(r.headers.get("location"), "/login.html?next=%2F%3Fx%3D1");
-  for (const p of ["/login.html", "/assets/css/app.css", "/api/auth", "/favicon.svg"])
+  for (const p of ["/login.html", "/cliente.html", "/assets/css/app.css", "/api/auth", "/favicon.svg"])
     assert.equal(await guard(new Request("https://admin.fintria.com.br" + p), env), null, p);
   const token = await issueSession(env, { ...ids, expiresAt: Date.now() + 60000 });
   assert.equal(await guard(new Request("https://admin.fintria.com.br/", { headers: { cookie: cookieDe(token) } }), env), null);

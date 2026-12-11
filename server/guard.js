@@ -3,7 +3,9 @@
 // O cookie é conferido pela assinatura; a sessão no banco é conferida pela /api/auth.
 import { configured, readSession } from "./session.js";
 
-const PUBLICAS = new Set(["/login.html", "/favicon.ico", "/favicon.svg"]);
+// cliente.html: proposta e contrato para o cliente; os dados só saem pela /api/public, com o
+// código secreto do link.
+const PUBLICAS = new Set(["/login.html", "/cliente.html", "/favicon.ico", "/favicon.svg"]);
 
 export function publicPath(path) {
   // Código e estilos não contêm dados (o repositório é público); os dados só saem pela API.
