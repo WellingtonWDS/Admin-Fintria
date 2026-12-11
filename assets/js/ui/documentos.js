@@ -10,7 +10,13 @@ export const dataHoraBr = (v) =>
   v ? new Date(v).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
 
 const marca = (titulo, sub) =>
-  h("header", { class: "doc-head" }, h("div", { class: "brand doc-brand" }, h("img", { src: "/assets/img/logo-mark.svg", alt: "" }), h("div", {}, h("strong", {}, "Fintria"), h("small", {}, "BPO Financeiro"))), h("div", { class: "doc-title" }, h("h1", {}, titulo), sub ? h("p", {}, sub) : null));
+  h("header", { class: "doc-head" }, h(
+      "div",
+      { class: "doc-brand" },
+      h("img", { class: "logo-claro", src: "/assets/img/fintria-logo.svg", alt: "Fintria" }),
+      h("img", { class: "logo-escuro", src: "/assets/img/fintria-logo-branco.svg", alt: "Fintria" }),
+      h("small", {}, "BPO Financeiro · Além dos números"),
+    ), h("div", { class: "doc-title" }, h("h1", {}, titulo), sub ? h("p", {}, sub) : null));
 
 const paragrafos = (t) => (t ? String(t).split(/\n{2,}/).map((p) => h("p", { class: "doc-text" }, p)) : null);
 

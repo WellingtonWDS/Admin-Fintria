@@ -10,6 +10,14 @@ import { alternarTema, aoMudarTema, temaEscuro } from "./ui/tema.js";
 import { renderUsuarios } from "./ui/usuarios.js";
 
 const state = { user: null, expiresAt: 0 };
+const CHAVE_MENU = "fintria.menu-recolhido";
+const lerMenuRecolhido = () => {
+  try {
+    return localStorage.getItem(CHAVE_MENU) === "1";
+  } catch {
+    return false;
+  }
+};
 const root = document.getElementById("app");
 let desligarTema;
 
@@ -19,7 +27,7 @@ function rotaAtual() {
 }
 
 function link(href, iconName, label, extra) {
-  return h("a", { href, dataset: { route: href } }, icon(iconName), h("span", {}, label), extra);
+  return h("a", { href, title: label, dataset: { route: href } }, icon(iconName), h("span", {}, label), extra);
 }
 
 function layout() {
@@ -37,7 +45,7 @@ function layout() {
         ),
     !bloqueado && u.isAdmin ? [h("div", { class: "nav-title" }, "Administração"), link("#/usuarios", "users", "Usuários")] : null,
   );
-  const sair = h("button", { class: "btn btn-sm", type: "button", onclick: sair_ }, icon("logout"), "Sair");
+  const sair = h("button", { class: "btn btn-sm", type: "button", title: "Sair", onclick: sair_ }, icon("logout"), h("span", {}, "Sair"));
   const tema = h("button", { class: "btn btn-sm theme-toggle", type: "button", onclick: alternarTema });
   const rotularTema = () => {
     const escuro = temaEscuro();
@@ -48,10 +56,34 @@ function layout() {
   rotularTema();
   desligarTema?.();
   desligarTema = aoMudarTema(rotularTema);
+  const app = h("div", { class: "app" });
+  const recolher = h("button", { class: "sidebar-toggle", type: "button", onclick: () => menuRecolhido(!app.classList.contains("sidebar-mini")) }, icon("recolher"));
+  const menuRecolhido = (sim, guardar = true) => {
+    app.classList.toggle("sidebar-mini", sim);
+    recolher.title = sim ? "Expandir o menu" : "Recolher o menu";
+    recolher.setAttribute("aria-label", recolher.title);
+    recolher.setAttribute("aria-expanded", String(!sim));
+    if (guardar)
+      try {
+        localStorage.setItem(CHAVE_MENU, sim ? "1" : "0");
+      } catch {}
+  };
+  menuRecolhido(lerMenuRecolhido(), false);
   const sidebar = h(
     "aside",
     { class: "sidebar" },
-    h("div", { class: "brand" }, h("img", { src: "/assets/img/logo-mark.svg", alt: "" }), h("div", {}, h("strong", {}, "Fintria"), h("small", {}, "Sistema administrativo"))),
+    h(
+      "div",
+      { class: "sidebar-head" },
+      h(
+        "a",
+        { class: "sidebar-logo", href: "#/inicio", title: "Início" },
+        h("img", { src: "/assets/img/fintria-logo-branco.svg", alt: "Fintria" }),
+        h("small", {}, "Sistema administrativo"),
+      ),
+      h("img", { class: "sidebar-mark", src: "/assets/img/logo-mark.svg", alt: "Fintria" }),
+      recolher,
+    ),
     nav,
     bloqueado ? null : indicadorCronometro(),
     h(
@@ -61,12 +93,11 @@ function layout() {
       h("div", { class: "row nowrap" }, sair, tema),
     ),
   );
-  const app = h("div", { class: "app" });
   const topbar = h(
     "header",
     { class: "topbar" },
     h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-label": "Abrir menu", onclick: () => app.classList.toggle("menu-open") }, icon("menu")),
-    h("strong", {}, "Fintria"),
+    h("a", { href: "#/inicio", "aria-label": "Início" }, h("img", { class: "topbar-logo logo-claro", src: "/assets/img/fintria-logo.svg", alt: "Fintria" }), h("img", { class: "topbar-logo logo-escuro", src: "/assets/img/fintria-logo-branco.svg", alt: "Fintria" })),
     bloqueado ? null : indicadorCronometro(true),
   );
   const main = h("main", { class: "main" }, topbar, h("div", { class: "page", id: "page" }));
