@@ -47,6 +47,11 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
 - **Relatórios** (Tarefas › Relatórios): cumprimento de prazos por empresa e por responsável,
   reaberturas com motivo e andamento dos checklists; exportação em Excel (.xlsx), CSV e
   impressão/PDF — o mesmo menu de exportação vale para Tempo e Rentabilidade.
+- **Agenda** (migração 008): agenda geral e por empresa, em semana (com horários) ou mês;
+  compromissos (dia inteiro ou com horário, vários dias, participantes, particular), tarefas e
+  feriados no mesmo calendário; filtros por pessoa e empresa. Cada pessoa conecta o próprio
+  Google Agenda: os compromissos em que participa vão para lá (e são atualizados ou apagados
+  junto), e os eventos do Google aparecem na agenda dela. Acesso ao Google guardado cifrado.
 - **Modo escuro**: automático (segue o aparelho), claro ou escuro, no menu e em Minha conta.
 - **Precificação** (migração 002):
   - **Custo da hora**: custos mensais, reserva, capacidade (horas faturáveis) e margens →

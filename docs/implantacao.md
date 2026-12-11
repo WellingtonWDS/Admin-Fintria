@@ -115,7 +115,9 @@ acesso de um admin que esqueceu a senha.
    | `DB_API_URL` | `https://api.fintria.com.br/admin` |
    | `DB_JWT_SECRET` | o mesmo `PGRST_JWT_SECRET` do passo 3 |
    | `APP_ORIGIN` | `https://admin.fintria.com.br` |
-   | `VAULT_KEY` | quarto valor do passo 1 (cofre de senhas do módulo Apoio) |
+   | `VAULT_KEY` | quarto valor do passo 1 (cofre de senhas do módulo Apoio e conexões com o Google) |
+   | `GOOGLE_CLIENT_ID` | ID do cliente OAuth do Google Cloud (ver "Google Agenda" abaixo) |
+   | `GOOGLE_CLIENT_SECRET` | chave secreta do mesmo cliente OAuth |
 
 3. **Settings → Domains**: adicione `admin.fintria.com.br`. No DNS do domínio, crie o registro
    que a Vercel indicar (normalmente `CNAME admin → cname.vercel-dns.com`).
@@ -134,6 +136,47 @@ banco; o banco guarda só o texto cifrado. A chave fica **só** na Vercel.
 - **Trocar a chave**: cadastre a nova em `VAULT_KEY` e a antiga em `VAULT_KEY_PREVIOUS`. As senhas
   antigas continuam abrindo; cada senha alterada passa a usar a chave nova. Só remova
   `VAULT_KEY_PREVIOUS` quando todas tiverem sido regravadas.
+
+### Google Agenda (`GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`) 🔐
+
+Cada pessoa conecta o próprio Google Agenda pela tela Agenda. Para isso, o sistema precisa de um
+projeto no Google Cloud (feito uma vez, por quem administra a conta Google da Fintria):
+
+1. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto
+   (ex.: "Fintria Admin").
+2. **APIs e serviços → Biblioteca**: procure **Google Calendar API** e clique em **Ativar**.
+3. **Google Auth Platform** (antes chamada "Tela de consentimento OAuth") → **Primeiros passos**:
+   - Nome do app: `Fintria Admin`; e-mail de suporte: o seu.
+   - **Público**: escolha **Interno** se todos usam contas do Google Workspace da Fintria
+     (`@fintria.com.br`). Não precisa de verificação do Google e a conexão não expira.
+   - Se alguém usa conta pessoal (`@gmail.com`), escolha **Externo** e depois clique em
+     **Publicar app** (status "Em produção"). Enquanto estiver "Em teste", o Google desconecta
+     todos a cada 7 dias. Sem a verificação do Google, cada pessoa vê o aviso "o Google não
+     verificou este app" ao conectar: clique em **Avançado → Acessar Fintria Admin**. Isso é
+     esperado para uso interno.
+4. **Acesso a dados → Adicionar ou remover escopos**: marque `.../auth/calendar.events`
+   (ver e editar eventos em todas as agendas), `openid` e `.../auth/userinfo.email`. Salve.
+5. **Clientes → Criar cliente**: tipo **Aplicativo da Web**, nome `Fintria Admin`. Em
+   **URIs de redirecionamento autorizados**, adicione exatamente
+   `https://admin.fintria.com.br/api/google`. Para testar localmente, adicione também
+   `http://127.0.0.1:4173/api/google`.
+6. Copie o **ID do cliente** e a **Chave secreta do cliente** para a Vercel (`GOOGLE_CLIENT_ID` e
+   `GOOGLE_CLIENT_SECRET`, Production) e refaça o deploy. A chave secreta não deve ir para
+   nenhum outro lugar.
+7. Cada pessoa abre **Agenda → Conectar Google Agenda** e autoriza.
+
+Como funciona:
+- O acesso que o Google devolve (token de renovação) é criptografado na Vercel com a mesma
+  `VAULT_KEY` do cofre de senhas, e só então guardado no banco. Por isso a `VAULT_KEY` também é
+  necessária para a conexão com o Google.
+- Compromissos criados no sistema vão para o Google Agenda de cada pessoa que participa e está
+  conectada; alterações e exclusões feitas no sistema são repassadas. Mudanças feitas direto no
+  Google não voltam para o sistema.
+- Os eventos do Google de cada pessoa aparecem na agenda dela, só para ela, e só para leitura.
+- "Desconectar" revoga o acesso no Google. Também dá para revogar em
+  [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
+- Sem as variáveis do Google, a Agenda funciona normalmente, mas sem a conexão. O administrador
+  vê um aviso.
 
 As funções rodam na região `arn1`, a mesma do CJS-Escala, para ficarem perto da VPS. Se a VPS
 estiver em outro lugar, ajuste `regions` no `vercel.json`.
@@ -156,6 +199,7 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 | `005_tempo.sql` | Fase 3 — Tempo e painel | Cronômetro por empresa (sessões, pausas, encerramento automático de sessões esquecidas), lançamento manual e ajustes auditados, configuração do cronômetro e números do painel. Sem variáveis novas na Vercel |
 | `006_rentabilidade.sql` | Fase 4 — Rentabilidade | Gasto da operação por mês (do Custo da hora ou informado), receitas avulsas, tempo previsto por empresa e dados para receita × gasto, capacidade, tendência e simulador; libera o módulo Rentabilidade (para não administradores, liberar em Usuários). Sem variáveis novas na Vercel |
 | `007_apoio.sql` | Fase 5 — Apoio e relatórios | Senhas salvas (só o texto cifrado), anotações, atas de reunião e links por empresa ou gerais; histórico de acessos às senhas; reaberturas para os relatórios de Tarefas; libera o módulo Apoio (para não administradores, liberar em Usuários). **Variável nova na Vercel: `VAULT_KEY`** (ver passo 6) |
+| `008_agenda.sql` | Fase 6 — Agenda e Google Agenda | Compromissos gerais ou por empresa (com participantes e opção de particular), conexão de cada pessoa com o Google Agenda (acesso guardado cifrado) e controle do envio ao Google; libera o módulo Agenda (para não administradores, liberar em Usuários). **Variáveis novas na Vercel: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`** (ver passo 6, "Google Agenda") |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:

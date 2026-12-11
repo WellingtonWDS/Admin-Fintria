@@ -53,6 +53,7 @@ export async function renderAmbiente(ctx, id) {
         { class: "row" },
         h("a", { class: "btn btn-sm", href: `#/m/empresas/${id}` }, icon("building"), "Ficha"),
         h("a", { class: "btn btn-sm", href: `#/m/tarefas/rotinas/${id}` }, icon("columns"), "Rotinas"),
+        ctx.user?.modules?.some((m) => m.key === "agenda" && m.available) ? h("a", { class: "btn btn-sm", href: `#/m/agenda/empresa/${id}` }, icon("calendar"), "Agenda") : null,
         ctx.user?.modules?.some((m) => m.key === "apoio" && m.available) ? h("a", { class: "btn btn-sm", href: `#/m/apoio/${id}` }, icon("key"), "Apoio") : null,
         dados.canEdit
           ? h(

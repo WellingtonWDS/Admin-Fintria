@@ -76,13 +76,13 @@ simulador (002).
 - Relatórios de tarefas, reaberturas e checklists; exportação CSV, XLSX e PDF (impressão).
 - Modo escuro.
 
-### 🔜 Fase 6 — Agenda e Google Agenda (migração 008)
+### ✅ Fase 6 — Agenda e Google Agenda (migração 008)
 - Agenda geral e por empresa (semana/mês), compromissos e tarefas no mesmo calendário.
 - Conexão de cada usuário com o Google Agenda: compromissos do sistema vão para o Google e
   eventos do Google aparecem na agenda. Exige projeto no Google Cloud (OAuth) e variáveis
   novas na Vercel; tokens guardados criptografados.
 
-### ⏳ Fase 7 — n8n: notificações e e-mail de recebimento (migração 009)
+### 🔜 Fase 7 — n8n: notificações e e-mail de recebimento (migração 009)
 - **Saída**: o sistema chama um webhook do n8n (assinado) em eventos (tarefa atribuída,
   reaberta, checklist vencido); resumo diário de atrasadas disparado pelo n8n.
 - **Entrada**: o n8n lê a caixa de recebimento, identifica a empresa pelo endereço
