@@ -118,6 +118,9 @@ acesso de um admin que esqueceu a senha.
    | `VAULT_KEY` | quarto valor do passo 1 (cofre de senhas do módulo Apoio e conexões com o Google) |
    | `GOOGLE_CLIENT_ID` | ID do cliente OAuth do Google Cloud (ver "Google Agenda" abaixo) |
    | `GOOGLE_CLIENT_SECRET` | chave secreta do mesmo cliente OAuth |
+   | `N8N_SECRET` | chave compartilhada com o n8n: `openssl rand -hex 32` (ver "n8n" abaixo) |
+   | `N8N_WEBHOOK_URL` | webhook do fluxo "Avisos" no n8n (https) |
+   | `INBOX_ADDRESS` | caixa de recebimento, ex.: `docs@fintria.com.br` |
 
 3. **Settings → Domains**: adicione `admin.fintria.com.br`. No DNS do domínio, crie o registro
    que a Vercel indicar (normalmente `CNAME admin → cname.vercel-dns.com`).
@@ -178,6 +181,21 @@ Como funciona:
 - Sem as variáveis do Google, a Agenda funciona normalmente, mas sem a conexão. O administrador
   vê um aviso.
 
+### n8n: avisos, resumo diário e caixa de recebimento (`N8N_SECRET`, `N8N_WEBHOOK_URL`, `INBOX_ADDRESS`) 🔐
+
+O sistema manda avisos por e-mail (tarefa atribuída, reaberta, comunicação recebida) e recebe
+os e-mails dos clientes através do n8n. O passo a passo dos três fluxos (Avisos, Resumo diário e
+Caixa de recebimento) e de como assinar as chamadas está em [`docs/n8n.md`](n8n.md).
+
+Resumo:
+1. Gere a chave com `openssl rand -hex 32` e cadastre como `N8N_SECRET` na Vercel e no n8n.
+2. Crie no n8n o fluxo "Avisos" (Webhook) e cadastre o endereço dele como `N8N_WEBHOOK_URL`.
+3. Cadastre `INBOX_ADDRESS` (ex.: `docs@fintria.com.br`) e refaça o deploy.
+4. Crie os fluxos "Resumo diário" e "Caixa de recebimento" e teste com `{"action":"ping"}`.
+
+Sem essas variáveis, o resto do sistema funciona: os avisos esperam na fila por até 3 dias e a
+tela de Comunicações mostra que a caixa ainda não está configurada.
+
 As funções rodam na região `arn1`, a mesma do CJS-Escala, para ficarem perto da VPS. Se a VPS
 estiver em outro lugar, ajuste `regions` no `vercel.json`.
 
@@ -200,6 +218,7 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 | `006_rentabilidade.sql` | Fase 4 — Rentabilidade | Gasto da operação por mês (do Custo da hora ou informado), receitas avulsas, tempo previsto por empresa e dados para receita × gasto, capacidade, tendência e simulador; libera o módulo Rentabilidade (para não administradores, liberar em Usuários). Sem variáveis novas na Vercel |
 | `007_apoio.sql` | Fase 5 — Apoio e relatórios | Senhas salvas (só o texto cifrado), anotações, atas de reunião e links por empresa ou gerais; histórico de acessos às senhas; reaberturas para os relatórios de Tarefas; libera o módulo Apoio (para não administradores, liberar em Usuários). **Variável nova na Vercel: `VAULT_KEY`** (ver passo 6) |
 | `008_agenda.sql` | Fase 6 — Agenda e Google Agenda | Compromissos gerais ou por empresa (com participantes e opção de particular), conexão de cada pessoa com o Google Agenda (acesso guardado cifrado) e controle do envio ao Google; libera o módulo Agenda (para não administradores, liberar em Usuários). **Variáveis novas na Vercel: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`** (ver passo 6, "Google Agenda") |
+| `009_n8n.sql` | Fase 7 — n8n: avisos e caixa de recebimento | Endereço de recebimento por empresa (`docs+chave@…`), comunicações recebidas por e-mail com anexos no Drive, remetentes bloqueados (por empresa ou para todas), fila de avisos (tarefa atribuída, reaberta, comunicação recebida), preferências de aviso de cada pessoa e dados do resumo diário. **Variáveis novas na Vercel: `N8N_SECRET`, `N8N_WEBHOOK_URL` e `INBOX_ADDRESS`** (ver passo 6, "n8n" e `docs/n8n.md`) |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:

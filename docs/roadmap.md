@@ -82,14 +82,18 @@ simulador (002).
   eventos do Google aparecem na agenda. Exige projeto no Google Cloud (OAuth) e variáveis
   novas na Vercel; tokens guardados criptografados.
 
-### 🔜 Fase 7 — n8n: notificações e e-mail de recebimento (migração 009)
+### ✅ Fase 7 — n8n: notificações e e-mail de recebimento (migração 009)
 - **Saída**: o sistema chama um webhook do n8n (assinado) em eventos (tarefa atribuída,
   reaberta, checklist vencido); resumo diário de atrasadas disparado pelo n8n.
 - **Entrada**: o n8n lê a caixa de recebimento, identifica a empresa pelo endereço
   (ex.: `docs+empresa@…`), salva anexos no Google Drive e registra uma **comunicação
   pendente** no ambiente da empresa. Lista de remetentes bloqueados por empresa.
+- Feito: avisos na hora (tarefa atribuída, reaberta, comunicação recebida) com fila e novas
+  tentativas; checklist vencido entra no resumo diário; aba Comunicações (geral e por empresa),
+  bloqueio também para todas as empresas; preferências de aviso em Minha conta. Passo a passo
+  do n8n em `docs/n8n.md`.
 
-### ⏳ Fase 8 — Propostas e Contratos
+### 🔜 Fase 8 — Propostas e Contratos
 - Proposta a partir da tabela de preço e do diagnóstico do Simulador; PDF; link para o cliente.
 - Contrato com modelo, dados da empresa e aceite eletrônico (identificação por e-mail com
   código via n8n, IP, data/hora e hash do documento). Aceite vira empresa ativa com mensalidade.

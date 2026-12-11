@@ -52,6 +52,12 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
   feriados no mesmo calendário; filtros por pessoa e empresa. Cada pessoa conecta o próprio
   Google Agenda: os compromissos em que participa vão para lá (e são atualizados ou apagados
   junto), e os eventos do Google aparecem na agenda dela. Acesso ao Google guardado cifrado.
+- **Comunicações e avisos** (migração 009, com o n8n): cada empresa tem um endereço de
+  recebimento (`docs+empresa@…`); os e-mails dos clientes viram comunicações pendentes no
+  ambiente da empresa, com os anexos salvos no Google Drive, e podem ser marcadas como tratadas;
+  remetentes bloqueados por empresa ou para todas. Avisos por e-mail de tarefa atribuída,
+  reaberta e comunicação recebida, e resumo diário das atrasadas; cada pessoa escolhe em Minha
+  conta. Configuração em `docs/n8n.md`.
 - **Modo escuro**: automático (segue o aparelho), claro ou escuro, no menu e em Minha conta.
 - **Precificação** (migração 002):
   - **Custo da hora**: custos mensais, reserva, capacidade (horas faturáveis) e margens →

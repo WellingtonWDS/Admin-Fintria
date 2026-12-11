@@ -1,0 +1,66 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { lerRemetente, validarEmailRecebido, ErroComunicacao } from "../../assets/js/shared/comunicacoes.js";
+import { assinar, conferirAssinatura, chaveDoEndereco, enderecoRecebimento, n8nConfigurado } from "../../server/n8n.js";
+
+const SEGREDO = "a".repeat(64);
+
+test("lerRemetente: e-mail ou domínio", () => {
+  assert.equal(lerRemetente(" Spam@Exemplo.com "), "spam@exemplo.com");
+  assert.equal(lerRemetente("@exemplo.com.br"), "@exemplo.com.br");
+  for (const ruim of ["", "exemplo.com", "a@b", "a b@c.com", null])
+    assert.throws(() => lerRemetente(ruim), ErroComunicacao, String(ruim));
+});
+
+test("validarEmailRecebido: remetente com nome, cortes e anexos", () => {
+  const v = validarEmailRecebido({
+    from: "Maria <Maria@Cliente.com>",
+    to: ["docs+padaria@fintria.com.br", "outro@x.com"],
+    subject: "x".repeat(600),
+    text: "corpo",
+    messageId: "<abc@mail>",
+    receivedAt: "2026-03-02T12:00:00Z",
+    attachments: [{ name: "nota.pdf", url: "https://drive.google.com/file/d/1", size: "1234.4", mimeType: "application/pdf" }],
+  });
+  assert.equal(v.from, "maria@cliente.com");
+  assert.equal(v.to, "docs+padaria@fintria.com.br, outro@x.com");
+  assert.equal(v.subject.length, 500);
+  assert.ok(v.subject.endsWith("…"));
+  assert.equal(v.receivedAt, "2026-03-02T12:00:00.000Z");
+  assert.deepEqual(v.attachments, [{ name: "nota.pdf", url: "https://drive.google.com/file/d/1", size: 1234, mimeType: "application/pdf" }]);
+
+  const base = { from: "a@b.com", messageId: "1" };
+  assert.deepEqual(validarEmailRecebido(base).attachments, []);
+  assert.throws(() => validarEmailRecebido({ ...base, from: "sem-arroba" }), /Remetente/);
+  assert.throws(() => validarEmailRecebido({ ...base, messageId: "" }), /messageId/);
+  assert.throws(() => validarEmailRecebido({ ...base, receivedAt: "ontem" }), /Data/);
+  assert.throws(() => validarEmailRecebido({ ...base, attachments: [{ url: "http://x.com/a" }] }), /Anexo 1/);
+  assert.throws(() => validarEmailRecebido({ ...base, attachments: Array(51).fill({ url: "https://x.com" }) }), /até 50/);
+});
+
+test("assinatura: confere corpo, segredo e validade de 5 minutos", () => {
+  const agora = 1_800_000_000_000;
+  const t = agora / 1000;
+  const corpo = '{"action":"ping"}';
+  const cab = assinar(SEGREDO, corpo, t);
+  assert.match(cab, /^t=\d+,v1=[0-9a-f]{64}$/);
+  assert.equal(conferirAssinatura(SEGREDO, cab, corpo, agora), true);
+  assert.equal(conferirAssinatura(SEGREDO, cab, corpo, agora + 299_000), true);
+  assert.equal(conferirAssinatura(SEGREDO, cab, corpo, agora + 301_000), false);
+  assert.equal(conferirAssinatura(SEGREDO, cab, corpo + " ", agora), false);
+  assert.equal(conferirAssinatura("b".repeat(64), cab, corpo, agora), false);
+  assert.equal(conferirAssinatura(SEGREDO, undefined, corpo, agora), false);
+  assert.equal(conferirAssinatura(SEGREDO, `t=${t},v1=xyz`, corpo, agora), false);
+});
+
+test("endereço de recebimento e chave da empresa", () => {
+  const env = { INBOX_ADDRESS: "Docs@Fintria.com.br" };
+  assert.equal(enderecoRecebimento(env, "padaria"), "docs+padaria@fintria.com.br");
+  assert.equal(enderecoRecebimento({}, "padaria"), null);
+  assert.equal(enderecoRecebimento(env, ""), null);
+  assert.equal(chaveDoEndereco("Fintria <docs+Padaria-Pao@fintria.com.br>, x@y.com"), "padaria-pao");
+  assert.equal(chaveDoEndereco(["x@y.com", "docs+clinica@fintria.com.br"]), "clinica");
+  assert.equal(chaveDoEndereco("docs@fintria.com.br"), null);
+  assert.equal(n8nConfigurado({ N8N_SECRET: "curto" }), false);
+  assert.equal(n8nConfigurado({ N8N_SECRET: SEGREDO }), true);
+});

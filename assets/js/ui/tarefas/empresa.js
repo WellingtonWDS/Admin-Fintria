@@ -1,15 +1,24 @@
-// Ambiente da empresa: tarefas do dia, calendário do mês e checklist de implantação.
+// Ambiente da empresa: tarefas do dia, calendário do mês, checklist de implantação e
+// comunicações recebidas por e-mail.
 import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, toast } from "../../dom.js";
 import { DIAS_SEMANA, formatarDataCurta, formatarDataLonga, somarDias } from "../../shared/tarefas.js";
 import { cartaoCronometro, iniciarAoEntrar } from "../cronometro.js";
+import { painelComunicacoes } from "./comunicacoes.js";
 import { abrirTarefa, grupoTarefas, navegadorData, nomePessoa, novaAvulsa, vazio } from "./comum.js";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
-export async function renderAmbiente(ctx, id) {
+const ABAS = [
+  ["dia", "Tarefas do dia"],
+  ["calendario", "Calendário"],
+  ["checklist", "Checklist"],
+  ["comunicacoes", "Comunicações"],
+];
+
+export async function renderAmbiente(ctx, id, abaInicial) {
   const { area } = ctx;
-  let aba = "dia";
+  let aba = ABAS.some(([k]) => k === abaInicial) ? abaInicial : "dia";
   let data = null;
   let mes = null;
   let dados;
@@ -73,11 +82,7 @@ export async function renderAmbiente(ctx, id) {
     );
     colocar(
       abas,
-      [
-        ["dia", "Tarefas do dia"],
-        ["calendario", "Calendário"],
-        ["checklist", "Checklist"],
-      ].map(([k, t]) =>
+      ABAS.map(([k, t]) =>
         h(
           "a",
           {
@@ -96,8 +101,12 @@ export async function renderAmbiente(ctx, id) {
         ),
       ),
     );
+    // Em telas estreitas as abas rolam na horizontal: mostra a aba atual.
+    const atual = abas.querySelector("[aria-current]");
+    if (atual && abas.scrollWidth > abas.clientWidth) abas.scrollLeft += atual.getBoundingClientRect().left - abas.getBoundingClientRect().left - 16;
     if (aba === "calendario") return desenharCalendario();
     if (aba === "checklist") return desenharChecklist();
+    if (aba === "comunicacoes") return painelComunicacoes(conteudo, id).catch(erroCarga);
     desenharDia();
   }
 

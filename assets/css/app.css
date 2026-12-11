@@ -713,3 +713,25 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
   .kpi-row { grid-template-columns: repeat(5, 1fr); }
   a { color: inherit; text-decoration: none; }
 }
+
+/* Comunicações (e-mails recebidos pelo n8n) ------------------------------------------- */
+.comm-card .card-body { gap: 10px; }
+.comm-head { align-items: flex-start; }
+.comm-title { min-width: 0; }
+.comm-title strong { overflow-wrap: anywhere; }
+.comm-title .task-meta { overflow-wrap: anywhere; }
+.comm-done { opacity: 0.85; }
+.comm-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); font-size: 0.875rem; }
+.comm-body summary { cursor: pointer; white-space: pre-wrap; font-weight: 400; color: var(--ink-2); }
+.comm-body[open] summary { display: none; }
+.comm-files { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.comm-files li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.comm-files a { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.comm-files svg { width: 16px; height: 16px; flex: none; }
+.inbox-address { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); font-size: 0.875rem; overflow-wrap: anywhere; }
+.block-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.block-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.block-list li:last-child { border-bottom: 0; }
+.switch:has(.stack-sm) { align-items: flex-start; }
+.switch .stack-sm { gap: 2px; font-weight: 500; }
+.switch .stack-sm .small { font-weight: 400; }

@@ -1,0 +1,87 @@
+// /api/n8n — chamadas do n8n, sempre assinadas (cabeçalho X-Fintria-Signature, ver server/n8n.js).
+// POST {action:"ping"}                         confere a configuração
+//      {action:"lookup", to, from}             empresa pelo endereço (docs+chave@…) e se o remetente está bloqueado
+//      {action:"communication", to, from, fromName, subject, text, receivedAt, messageId, attachments}
+//                                              registra o e-mail como comunicação pendente
+//      {action:"digest", date?, includeEmpty?} resumo diário por pessoa (atrasadas, do dia, checklist vencido)
+//      {action:"flush"}                        envia os avisos que ficaram na fila
+import { createDb } from "./db.js";
+import { HttpError, allow, errorResponse, json } from "./http.js";
+import { CABECALHO, chaveDoEndereco, conferirAssinatura, enderecoRecebimento, enviarAvisos, n8nConfigurado } from "./n8n.js";
+import { montarResumo, validarEmailRecebido } from "../assets/js/shared/comunicacoes.js";
+import { hojeBrasil, isoValida } from "../assets/js/shared/tarefas.js";
+
+const LIMITE = 524288;
+
+export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
+  return async (request) => {
+    try {
+      allow(request, ["POST"]);
+      if (!n8nConfigurado(env)) throw new HttpError("Integração com o n8n não configurada (N8N_SECRET na Vercel).", 503);
+      if (!request.headers.get("content-type")?.startsWith("application/json")) throw new HttpError("Formato inválido.", 415);
+      const bruto = await request.text();
+      if (bruto.length > LIMITE) throw new HttpError("Requisição muito grande.", 413);
+      let body;
+      try {
+        body = JSON.parse(bruto);
+      } catch {
+        throw new HttpError("Requisição inválida.", 400);
+      }
+      // A assinatura vale sobre o corpo exato; aceita também o mesmo JSON sem espaços
+      // (caso algum intermediário reformate o corpo).
+      const assinatura = request.headers.get(CABECALHO);
+      if (!conferirAssinatura(env.N8N_SECRET, assinatura, bruto, now()) && !conferirAssinatura(env.N8N_SECRET, assinatura, JSON.stringify(body), now()))
+        throw new HttpError("Assinatura inválida ou vencida.", 401);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError("Requisição inválida.", 400);
+      const int = createDb(env, { fetchImpl, now }).integration;
+      const deps = { env, fetchImpl, now };
+
+      if (body.action === "ping") return json({ ok: true, inboxAddress: env.INBOX_ADDRESS || null, webhook: !!env.N8N_WEBHOOK_URL });
+
+      if (body.action === "lookup") {
+        const chave = typeof body.key === "string" && body.key ? body.key.toLowerCase() : chaveDoEndereco(body.to);
+        const r = await int("int_inbox_lookup", { p_key: chave || "", p_from: String(body.from ?? "").toLowerCase().match(/<([^<>\s]+)>$/)?.[1] || String(body.from ?? "").trim().toLowerCase() });
+        return json({ ...r, key: chave });
+      }
+
+      if (body.action === "communication") {
+        let e;
+        try {
+          e = validarEmailRecebido(body);
+        } catch (err) {
+          throw new HttpError(err.message, 400);
+        }
+        const chave = typeof body.key === "string" && body.key ? body.key.toLowerCase() : chaveDoEndereco(body.to);
+        const r = await int("int_inbox_save", {
+          p_key: chave || "",
+          p_message_id: e.messageId,
+          p_to: e.to,
+          p_from: e.from,
+          p_from_name: e.fromName,
+          p_subject: e.subject,
+          p_body: e.body,
+          p_received_at: e.receivedAt,
+          p_attachments: e.attachments,
+        });
+        await enviarAvisos(deps, 10);
+        return json(r, r.status === "registrada" ? 201 : 200);
+      }
+
+      if (body.action === "digest") {
+        const hoje = body.date === undefined || body.date === null ? hojeBrasil(new Date(now())) : body.date;
+        if (!isoValida(hoje)) throw new HttpError("Data inválida.", 400);
+        const d = await int("int_digest_data", { p_today: hoje });
+        const pessoas = montarResumo(d, hoje).filter((p) => body.includeEmpty === true || Object.values(p.totals).some(Boolean));
+        await enviarAvisos(deps, 20);
+        return json({ date: hoje, link: `${(env.APP_ORIGIN || "").replace(/\/$/, "")}/#/m/tarefas`, people: pessoas });
+      }
+
+      if (body.action === "flush") return json(await enviarAvisos(deps, 50));
+      throw new HttpError("Ação inválida.", 400);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
+export { enderecoRecebimento };

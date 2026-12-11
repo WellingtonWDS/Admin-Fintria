@@ -1,0 +1,91 @@
+// Integração com o n8n: assinatura das mensagens e envio dos avisos da fila.
+// Variáveis na Vercel:
+//   N8N_SECRET        chave compartilhada com o n8n (gerar com `openssl rand -hex 32`)
+//   N8N_WEBHOOK_URL   webhook do n8n que recebe os avisos (https)
+//   INBOX_ADDRESS     endereço da caixa de recebimento (ex.: docs@fintria.com.br)
+//
+// Assinatura (nos dois sentidos): cabeçalho X-Fintria-Signature: t=<segundos>,v1=<hex>, em que
+// v1 = HMAC-SHA256(N8N_SECRET, "<t>.<corpo exato>"). Vale por 5 minutos.
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { createDb } from "./db.js";
+
+export const CABECALHO = "x-fintria-signature";
+export const TOLERANCIA_S = 300;
+
+export const n8nConfigurado = (env) => typeof env.N8N_SECRET === "string" && env.N8N_SECRET.length >= 32;
+
+export function assinar(segredo, corpo, t) {
+  return `t=${t},v1=${createHmac("sha256", segredo).update(`${t}.${corpo}`).digest("hex")}`;
+}
+
+// Confere a assinatura de uma mensagem recebida. Devolve true ou false.
+export function conferirAssinatura(segredo, cabecalho, corpo, agoraMs) {
+  if (typeof cabecalho !== "string" || cabecalho.length > 300) return false;
+  const partes = Object.fromEntries(cabecalho.split(",").map((p) => p.trim().split("=", 2)));
+  const t = Number(partes.t);
+  if (!Number.isSafeInteger(t) || Math.abs(agoraMs / 1000 - t) > TOLERANCIA_S) return false;
+  if (typeof partes.v1 !== "string" || !/^[0-9a-f]{64}$/.test(partes.v1)) return false;
+  const esperado = Buffer.from(createHmac("sha256", segredo).update(`${t}.${corpo}`).digest("hex"));
+  return timingSafeEqual(esperado, Buffer.from(partes.v1));
+}
+
+// Endereço de recebimento de uma empresa: docs@fintria.com.br + chave → docs+chave@fintria.com.br.
+export function enderecoRecebimento(env, chave) {
+  const base = typeof env.INBOX_ADDRESS === "string" ? env.INBOX_ADDRESS.trim().toLowerCase() : "";
+  const m = base.match(/^([^@\s+]+)@([^@\s]+\.[^@\s]+)$/);
+  return m && chave ? `${m[1]}+${chave}@${m[2]}` : null;
+}
+
+// Chave da empresa a partir dos destinatários ("docs+chave@…", com ou sem nome).
+export function chaveDoEndereco(destinatarios) {
+  const lista = Array.isArray(destinatarios) ? destinatarios : String(destinatarios ?? "").split(/[,;]/);
+  for (const d of lista) {
+    const m = String(d).toLowerCase().match(/[^\s<"',;]+\+([a-z0-9][a-z0-9-]{0,39})@[^\s>"',;]+/);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+// Envia ao n8n os avisos da fila (até `limite`). Nunca lança erro: o que falhar volta para a
+// fila e é tentado de novo no próximo envio.
+export async function enviarAvisos({ env, fetchImpl = fetch, now = Date.now }, limite = 20) {
+  const url = typeof env.N8N_WEBHOOK_URL === "string" ? env.N8N_WEBHOOK_URL.trim() : "";
+  // https; http só para 127.0.0.1 nos testes locais.
+  const local = env.DB_ALLOW_LOCAL_HTTP === "true" && /^http:\/\/127\.0\.0\.1[:/]/.test(url);
+  if (!n8nConfigurado(env) || (!/^https:\/\//.test(url) && !local))
+    return { enviados: 0, falhas: 0, configurado: false };
+  const int = createDb(env, { fetchImpl, now }).integration;
+  let avisos;
+  try {
+    avisos = await int("int_outbox_take", { p_limit: limite });
+  } catch {
+    return { enviados: 0, falhas: 0, configurado: true };
+  }
+  const origem = (env.APP_ORIGIN || "").replace(/\/$/, "");
+  const ok = [];
+  const falhas = [];
+  await Promise.all(
+    avisos.map(async (a) => {
+      const corpo = JSON.stringify({
+        ...a,
+        link: a.data?.companyId ? `${origem}/#/m/tarefas/empresa/${a.data.companyId}${a.type === "comunicacao.recebida" ? "/comunicacoes" : ""}` : `${origem}/#/m/tarefas/comunicacoes`,
+      });
+      try {
+        const r = await fetchImpl(url, {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(5000),
+          headers: { "Content-Type": "application/json", "X-Fintria-Signature": assinar(env.N8N_SECRET, corpo, Math.floor(now() / 1000)), "X-Fintria-Event": a.type },
+          body: corpo,
+        });
+        if (r.ok) ok.push(a.id);
+        else falhas.push([a.id, `O n8n respondeu ${r.status}.`]);
+      } catch {
+        falhas.push([a.id, "O n8n não respondeu."]);
+      }
+    }),
+  );
+  if (ok.length) await int("int_outbox_done", { p_ids: ok, p_ok: true, p_error: "" }).catch(() => {});
+  for (const [id, erro] of falhas) await int("int_outbox_done", { p_ids: [id], p_ok: false, p_error: erro }).catch(() => {});
+  return { enviados: ok.length, falhas: falhas.length, configurado: true };
+}

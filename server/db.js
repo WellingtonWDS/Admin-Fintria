@@ -1,6 +1,7 @@
 // Cliente do PostgREST (api.fintria.com.br/admin). Cada chamada leva um JWT de 60 s:
 // - gateway: usado só no login (consulta do hash, limite de tentativas, abertura da sessão);
-// - ator: usuário logado, com o id da sessão, que o banco confere em toda requisição.
+// - ator: usuário logado, com o id da sessão, que o banco confere em toda requisição;
+// - integração: o n8n (avisos, resumo diário e caixa de recebimento).
 // O navegador nunca vê a URL do banco nem a chave de assinatura.
 import { signJwt } from "./jwt.js";
 import { HttpError } from "./http.js";
@@ -72,6 +73,8 @@ export function createDb(env, { fetchImpl = fetch, now = Date.now } = {}) {
   return {
     gateway: (name, args, subject = "login") =>
       call(name, { role: "adm_identity_gateway", purpose: "identity", sub: subject }, args),
+    // n8n e envio de avisos: só alcança as funções int_* do banco.
+    integration: (name, args) => call(name, { role: "adm_identity_gateway", purpose: "integration", sub: "n8n" }, args),
     actor: (session) => (name, args) =>
       call(
         name,
