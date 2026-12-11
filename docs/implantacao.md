@@ -119,7 +119,7 @@ acesso de um admin que esqueceu a senha.
    | `GOOGLE_CLIENT_ID` | ID do cliente OAuth do Google Cloud (ver "Google Agenda" abaixo) |
    | `GOOGLE_CLIENT_SECRET` | chave secreta do mesmo cliente OAuth |
    | `N8N_SECRET` | chave compartilhada com o n8n: `openssl rand -hex 32` (ver "n8n" abaixo) |
-   | `N8N_WEBHOOK_URL` | webhook do fluxo "Avisos" no n8n (https) |
+   | `N8N_WEBHOOK_URL` | Production URL do webhook do fluxo `n8n/1-avisos-e-mensagens.json` (https) |
    | `INBOX_ADDRESS` | caixa de recebimento, ex.: `docs@fintria.com.br` |
 
 3. **Settings → Domains**: adicione `admin.fintria.com.br`. No DNS do domínio, crie o registro
@@ -183,15 +183,18 @@ Como funciona:
 
 ### n8n: avisos, resumo diário e caixa de recebimento (`N8N_SECRET`, `N8N_WEBHOOK_URL`, `INBOX_ADDRESS`) 🔐
 
-O sistema manda avisos por e-mail (tarefa atribuída, reaberta, comunicação recebida) e recebe
-os e-mails dos clientes através do n8n. O passo a passo dos três fluxos (Avisos, Resumo diário e
-Caixa de recebimento) e de como assinar as chamadas está em [`docs/n8n.md`](n8n.md).
+O sistema manda avisos e mensagens por e-mail (tarefas, e-mails de clientes, propostas,
+contratos e o código de assinatura) e recebe os e-mails dos clientes através do n8n. Os fluxos
+estão prontos para importar na pasta [`n8n/`](../n8n); o passo a passo está em
+[`docs/n8n.md`](n8n.md).
 
 Resumo:
-1. Gere a chave com `openssl rand -hex 32` e cadastre como `N8N_SECRET` na Vercel e no n8n.
-2. Crie no n8n o fluxo "Avisos" (Webhook) e cadastre o endereço dele como `N8N_WEBHOOK_URL`.
-3. Cadastre `INBOX_ADDRESS` (ex.: `docs@fintria.com.br`) e refaça o deploy.
-4. Crie os fluxos "Resumo diário" e "Caixa de recebimento" e teste com `{"action":"ping"}`.
+1. Gere a chave com `openssl rand -hex 32` e cadastre como `N8N_SECRET` na Vercel e na
+   credencial **Crypto** do n8n.
+2. Crie no n8n as credenciais SMTP, Gmail (caixa `docs@`) e Google Drive.
+3. Importe os 4 arquivos de `n8n/`, escolha as credenciais, ajuste o nó **Configuração** e publique.
+4. Cadastre a Production URL do webhook do fluxo 1 como `N8N_WEBHOOK_URL`, cadastre
+   `INBOX_ADDRESS` (ex.: `docs@fintria.com.br`) e refaça o deploy.
 
 Sem essas variáveis, o resto do sistema funciona: os avisos esperam na fila por até 3 dias e a
 tela de Comunicações mostra que a caixa ainda não está configurada.

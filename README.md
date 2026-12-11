@@ -57,7 +57,7 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
   ambiente da empresa, com os anexos salvos no Google Drive, e podem ser marcadas como tratadas;
   remetentes bloqueados por empresa ou para todas. Avisos por e-mail de tarefa atribuída,
   reaberta e comunicação recebida, e resumo diário das atrasadas; cada pessoa escolhe em Minha
-  conta. Configuração em `docs/n8n.md`.
+  conta. Fluxos do n8n prontos para importar em `n8n/`; configuração em `docs/n8n.md`.
 - **Propostas e Contratos** (migração 010): proposta a partir da tabela de preço e do
   diagnóstico, com margens só para a equipe e link para o cliente escolher o plano; contrato a
   partir de modelos editáveis, assinado pelo cliente no link com código enviado por e-mail (n8n),

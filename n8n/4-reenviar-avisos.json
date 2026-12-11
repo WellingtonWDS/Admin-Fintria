@@ -1,0 +1,186 @@
+{
+  "name": "Fintria — Reenviar avisos da fila",
+  "nodes": [
+    {
+      "id": "b502db83-ea6a-4700-8a7f-3e39079f00e7",
+      "name": "A cada 15 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "8225ab68-26b2-44cb-8617-21b70bd129c6",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ce824dd3-af60-4455-8937-aa7857b602b8",
+              "name": "sistema",
+              "value": "https://admin.fintria.com.br",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "Ajuste aqui: endereço do sistema, remetente e (na caixa) o ID da pasta Recebidos no Drive.",
+      "notesInFlow": true
+    },
+    {
+      "id": "72837cbd-1791-46d7-865d-2df59cb52dcb",
+      "name": "Reenviar: montar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7263f7ca-24f4-4402-82fe-b0c28294c807",
+              "name": "t",
+              "value": "={{ String(Math.floor(Date.now() / 1000)) }}",
+              "type": "string"
+            },
+            {
+              "id": "c4dae535-da52-4083-8b7a-49af2cf83544",
+              "name": "body",
+              "value": "={{ JSON.stringify({ action: \"flush\" }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "44274aef-a117-4698-8b7a-b1fa7dce64bb",
+      "name": "Reenviar: assinar",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.t }}.{{ $json.body }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "notes": "Credencial: Fintria (N8N_SECRET)",
+      "notesInFlow": true
+    },
+    {
+      "id": "06a8e704-277a-4ac1-8b10-fbc94770edd6",
+      "name": "Reenviar: enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.sistema.replace(/\\/$/, '') }}/api/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Fintria-Signature",
+              "value": "=t={{ $json.t }},v1={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "A cada 15 minutos": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Reenviar: montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reenviar: montar": {
+      "main": [
+        [
+          {
+            "node": "Reenviar: assinar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reenviar: assinar": {
+      "main": [
+        [
+          {
+            "node": "Reenviar: enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,255 @@
+{
+  "name": "Fintria — Resumo diário",
+  "nodes": [
+    {
+      "id": "b99bb81a-0008-400f-8bd4-412116bf6bb0",
+      "name": "Dias úteis, 7h30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "23b3ce04-5820-4e05-8d79-0468b035d0a1",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0133f1c-59bf-48cb-8ed4-15c7112b1fd6",
+              "name": "sistema",
+              "value": "https://admin.fintria.com.br",
+              "type": "string"
+            },
+            {
+              "id": "b2ff0afb-fb97-4f66-897b-98c9449dc135",
+              "name": "remetente",
+              "value": "Fintria <nao-responda@fintria.com.br>",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "Ajuste aqui: endereço do sistema, remetente e (na caixa) o ID da pasta Recebidos no Drive.",
+      "notesInFlow": true
+    },
+    {
+      "id": "dd44b863-1675-41d6-898f-217ed5117610",
+      "name": "Pedir resumo: montar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c53a6a98-c6df-4a9b-886a-296abd2d8d9c",
+              "name": "t",
+              "value": "={{ String(Math.floor(Date.now() / 1000)) }}",
+              "type": "string"
+            },
+            {
+              "id": "e7f5aa58-6833-4710-8d7b-f20ae4572cd8",
+              "name": "body",
+              "value": "={{ JSON.stringify({ action: \"digest\" }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cd4c6371-3149-4fd1-8d15-2317c685a7e5",
+      "name": "Pedir resumo: assinar",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.t }}.{{ $json.body }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "notes": "Credencial: Fintria (N8N_SECRET)",
+      "notesInFlow": true
+    },
+    {
+      "id": "7ae58a53-9043-4d8c-8b33-981ccb824e99",
+      "name": "Pedir resumo: enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.sistema.replace(/\\/$/, '') }}/api/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Fintria-Signature",
+              "value": "=t={{ $json.t }},v1={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "71783dd2-d742-4537-8242-d7a764bd3e0d",
+      "name": "Montar e-mails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Um e-mail por pessoa com o que está atrasado, o que é para hoje, checklist vencido e e-mails pendentes.\n\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst moeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\nconst dataBr = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');\nconst dataHora = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');\nconst botao = (url, txt) => (url ? '<p style=\"margin:28px 0 8px\"><a href=\"' + esc(url) + '\" style=\"background:#145250;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block\">' + esc(txt) + '</a></p>' : '');\nconst p = (html) => '<p style=\"margin:0 0 14px;line-height:1.55\">' + html + '</p>';\nconst layout = (titulo, corpo, rodape) =>\n  '<!doctype html><html lang=\"pt-BR\"><body style=\"margin:0;background:#f1f4f4;font-family:Arial,Helvetica,sans-serif;color:#1d2b2b\">' +\n  '<div style=\"max-width:560px;margin:0 auto;padding:24px 16px\">' +\n  '<div style=\"font-size:18px;font-weight:700;color:#145250;margin:0 0 16px\">Fintria</div>' +\n  '<div style=\"background:#ffffff;border:1px solid #dfe6e6;border-radius:12px;padding:24px\">' +\n  '<h1 style=\"font-size:19px;margin:0 0 16px;line-height:1.3\">' + esc(titulo) + '</h1>' + corpo + '</div>' +\n  '<p style=\"font-size:12px;color:#6b7b7b;margin:16px 4px 0;line-height:1.5\">' + (rodape || 'Mensagem automática do Fintria Admin.') + '</p>' +\n  '</div></body></html>';\nconst texto = (html) => html.replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|h1|li|div)>/gi, '\\n').replace(/<li[^>]*>/gi, '• ').replace(/<a [^>]*href=\"([^\"]*)\"[^>]*>([^<]*)<\\/a>/gi, '$2: $1').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/\\n{3,}/g, '\\n\\n').trim();\n\nconst r = $input.first().json;\nconst cfg = $('Configuração').first().json;\nconst link = /^https?:\\/\\//.test(r.link || '') ? r.link : cfg.sistema.replace(/\\/$/, '') + '/#/m/tarefas';\nconst prioridade = { alta: ' · prioridade alta' };\nconst lista = (titulo, itens, linha) =>\n  itens.length ? '<h2 style=\"font-size:15px;margin:20px 0 8px;color:#145250\">' + esc(titulo) + ' (' + itens.length + ')</h2><ul style=\"margin:0;padding-left:20px;line-height:1.6\">' + itens.map((i) => '<li>' + linha(i) + '</li>').join('') + '</ul>' : '';\nreturn (r.people || []).filter((x) => x.email).map((x) => {\n  const t = x.totals || {};\n  const partes = [];\n  if (t.overdue) partes.push(t.overdue + (t.overdue === 1 ? ' atrasada' : ' atrasadas'));\n  if (t.today) partes.push(t.today + ' para hoje');\n  if (t.checklist) partes.push(t.checklist + (t.checklist === 1 ? ' item de checklist vencido' : ' itens de checklist vencidos'));\n  if (t.communications) partes.push(t.communications + (t.communications === 1 ? ' e-mail pendente' : ' e-mails pendentes'));\n  const titulo = 'Resumo de ' + dataBr(r.date) + (partes.length ? ': ' + partes.join(' · ') : '');\n  const corpo =\n    p('Bom dia, ' + esc(String(x.name || '').split(' ')[0]) + '!') +\n    (partes.length ? '' : p('Nada pendente para hoje.')) +\n    lista('Atrasadas', x.overdue || [], (i) => '<b>' + esc(i.company) + '</b>: ' + esc(i.task) + ' <span style=\"color:#b42318\">(desde ' + dataBr(i.date) + ')</span>' + (prioridade[i.priority] || '')) +\n    lista('Para hoje', x.today || [], (i) => '<b>' + esc(i.company) + '</b>: ' + esc(i.task) + (prioridade[i.priority] || '')) +\n    lista('Itens de checklist vencidos', x.checklist || [], (i) => '<b>' + esc(i.company) + '</b>: ' + esc(i.item) + ' (venceu em ' + dataBr(i.due) + ')') +\n    lista('E-mails de clientes para tratar', x.communications || [], (i) => '<b>' + esc(i.company) + '</b>: ' + i.count) +\n    botao(link, 'Abrir Tarefas');\n  const html = layout(titulo, corpo, 'Você recebe este resumo nos dias úteis. Para parar, desligue \"Resumo diário\" em Minha conta.');\n  return { json: { para: x.name ? String(x.name).replace(/[<>\",]/g, '') + ' <' + x.email + '>' : x.email, assunto: titulo, html, texto: texto(html) } };\n});\n"
+      }
+    },
+    {
+      "id": "f6a369b2-ce12-4881-860b-9d81815a7cfa",
+      "name": "Enviar resumo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Configuração').first().json.remetente }}",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.assunto }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "notes": "Credencial: SMTP",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Dias úteis, 7h30": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Pedir resumo: montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir resumo: montar": {
+      "main": [
+        [
+          {
+            "node": "Pedir resumo: assinar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir resumo: assinar": {
+      "main": [
+        [
+          {
+            "node": "Pedir resumo: enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir resumo: enviar": {
+      "main": [
+        [
+          {
+            "node": "Montar e-mails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar e-mails": {
+      "main": [
+        [
+          {
+            "node": "Enviar resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

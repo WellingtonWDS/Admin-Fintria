@@ -1,0 +1,373 @@
+{
+  "name": "Fintria — Avisos e mensagens",
+  "nodes": [
+    {
+      "id": "d6ddaaee-6f74-4217-88b1-363facbe9f82",
+      "name": "Sistema chama",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fintria-avisos",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "c6238a68-48b4-4d63-88b6-8394ec59eda7"
+    },
+    {
+      "id": "d3809fbd-af84-483f-8471-8cf7a576a45f",
+      "name": "Calcular assinatura",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ String($json.headers['x-fintria-signature'] || '').split(',')[0].trim().slice(2) }}.{{ JSON.stringify($json.body) }}",
+        "dataPropertyName": "assinaturaEsperada",
+        "encoding": "hex"
+      },
+      "notes": "Credencial: Fintria (N8N_SECRET)",
+      "notesInFlow": true
+    },
+    {
+      "id": "494f2935-1eff-4b79-8a01-6ccb19a5f326",
+      "name": "Assinatura confere?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "07e44e16-8826-425d-83d9-24a5b79b696d",
+              "leftValue": "={{ (String($json.headers['x-fintria-signature'] || '').split(',')[1] || '').trim().slice(3) === $json.assinaturaEsperada && Math.abs(Date.now() / 1000 - Number(String($json.headers['x-fintria-signature'] || '').split(',')[0].trim().slice(2))) <= 300 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b40b81d9-f649-4925-8ef6-1e4cb3c5c839",
+      "name": "Recusar (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        480
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": false, \"error\": \"assinatura inválida\" }",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "c92359db-613a-4997-8431-44b2a6ad963b",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "43a1eb4c-2a74-4135-8230-f0fec1e5a44a",
+              "name": "remetente",
+              "value": "Fintria <nao-responda@fintria.com.br>",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "notes": "Ajuste aqui: endereço do sistema, remetente e (na caixa) o ID da pasta Recebidos no Drive.",
+      "notesInFlow": true
+    },
+    {
+      "id": "9f15bccf-b1ce-48ed-89ef-6b0be64a6aba",
+      "name": "Montar e-mail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Monta o e-mail de cada mensagem do sistema. Tipos novos? Acrescente um \"case\".\n\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst moeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\nconst dataBr = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');\nconst dataHora = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');\nconst botao = (url, txt) => (url ? '<p style=\"margin:28px 0 8px\"><a href=\"' + esc(url) + '\" style=\"background:#145250;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block\">' + esc(txt) + '</a></p>' : '');\nconst p = (html) => '<p style=\"margin:0 0 14px;line-height:1.55\">' + html + '</p>';\nconst layout = (titulo, corpo, rodape) =>\n  '<!doctype html><html lang=\"pt-BR\"><body style=\"margin:0;background:#f1f4f4;font-family:Arial,Helvetica,sans-serif;color:#1d2b2b\">' +\n  '<div style=\"max-width:560px;margin:0 auto;padding:24px 16px\">' +\n  '<div style=\"font-size:18px;font-weight:700;color:#145250;margin:0 0 16px\">Fintria</div>' +\n  '<div style=\"background:#ffffff;border:1px solid #dfe6e6;border-radius:12px;padding:24px\">' +\n  '<h1 style=\"font-size:19px;margin:0 0 16px;line-height:1.3\">' + esc(titulo) + '</h1>' + corpo + '</div>' +\n  '<p style=\"font-size:12px;color:#6b7b7b;margin:16px 4px 0;line-height:1.5\">' + (rodape || 'Mensagem automática do Fintria Admin.') + '</p>' +\n  '</div></body></html>';\nconst texto = (html) => html.replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|h1|li|div)>/gi, '\\n').replace(/<li[^>]*>/gi, '• ').replace(/<a [^>]*href=\"([^\"]*)\"[^>]*>([^<]*)<\\/a>/gi, '$2: $1').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/\\n{3,}/g, '\\n\\n').trim();\n\nconst b = $json.body || {};\nconst d = b.data || {};\nconst r = b.recipient || {};\nconst ola = r.name ? 'Olá, ' + esc(String(r.name).split(' ')[0]) + '!' : 'Olá!';\nconst prioridade = { alta: 'alta', media: 'média', baixa: 'baixa' };\nlet destino = 'equipe';\nlet titulo = '';\nlet corpo = '';\nlet rodape = '';\nswitch (b.type) {\n  case 'tarefa.atribuida':\n    titulo = 'Nova tarefa: ' + (d.task || '') + (d.company ? ' (' + d.company + ')' : '');\n    corpo = p(ola) + p((d.by ? esc(d.by) + ' passou' : 'Foi passada') + ' para você a tarefa <b>' + esc(d.task) + '</b>' + (d.company ? ' da empresa <b>' + esc(d.company) + '</b>' : '') + (d.oneOff ? ' (avulsa)' : '') + '.') +\n      p('Data: <b>' + dataBr(d.date) + '</b>' + (d.priority ? ' · prioridade ' + esc(prioridade[d.priority] || d.priority) : '')) + botao(b.link, 'Abrir a tarefa');\n    break;\n  case 'tarefa.reaberta':\n    titulo = 'Tarefa reaberta: ' + (d.task || '') + (d.company ? ' (' + d.company + ')' : '');\n    corpo = p(ola) + p('A tarefa <b>' + esc(d.task) + '</b>' + (d.company ? ' da empresa <b>' + esc(d.company) + '</b>' : '') + ', de ' + dataBr(d.date) + ', foi reaberta' + (d.by ? ' por ' + esc(d.by) : '') + '.') +\n      (d.reason ? p('Motivo: ' + esc(d.reason)) : '') + botao(b.link, 'Abrir a tarefa');\n    break;\n  case 'comunicacao.recebida':\n    titulo = 'E-mail recebido' + (d.company ? ' de ' + d.company : ' (empresa não identificada)') + ': ' + (d.subject || '(sem assunto)');\n    corpo = p(ola) + p('Chegou um e-mail' + (d.company ? ' da empresa <b>' + esc(d.company) + '</b>' : ' sem empresa identificada (defina a empresa no sistema)') + '.') +\n      p('De: ' + esc(d.fromName ? d.fromName + ' <' + d.from + '>' : d.from) + '<br>Assunto: <b>' + esc(d.subject || '(sem assunto)') + '</b>' + (d.attachments ? '<br>Anexos: ' + esc(d.attachments) : '') + (d.receivedAt ? '<br>Recebido em ' + dataHora(d.receivedAt) : '')) +\n      botao(b.link, 'Ver no sistema');\n    break;\n  case 'proposta.aceita':\n    titulo = 'Proposta nº ' + d.number + ' aceita: ' + (d.client || '');\n    corpo = p(ola) + p('<b>' + esc(d.name) + '</b> aceitou a proposta nº ' + esc(d.number) + ' de <b>' + esc(d.client) + '</b> e escolheu o plano <b>' + esc(d.plan) + '</b>, por ' + moeda(d.price) + ' ao mês.') +\n      p('Próximo passo: criar o contrato a partir da proposta.') + botao(b.link, 'Abrir a proposta');\n    break;\n  case 'proposta.recusada':\n    titulo = 'Proposta nº ' + d.number + ' recusada: ' + (d.client || '');\n    corpo = p(ola) + p('<b>' + esc(d.name) + '</b> recusou a proposta nº ' + esc(d.number) + ' de <b>' + esc(d.client) + '</b>.') + (d.reason ? p('Motivo informado: ' + esc(d.reason)) : '') + botao(b.link, 'Abrir a proposta');\n    break;\n  case 'contrato.assinado':\n    titulo = 'Contrato nº ' + d.number + ' assinado: ' + (d.company || '');\n    corpo = p(ola) + p('<b>' + esc(d.name) + '</b> assinou o contrato nº ' + esc(d.number) + '.') +\n      p((d.newCompany ? 'A empresa <b>' + esc(d.company) + '</b> foi criada como ativa' : 'A empresa <b>' + esc(d.company) + '</b> passou para ativa') + ', com mensalidade de ' + moeda(d.monthly) + ' a partir de ' + dataBr(d.startDate) + '.') +\n      p('Confira a ficha da empresa (equipe, rotinas e acessos).') + botao(b.link, 'Abrir o contrato');\n    break;\n  case 'cliente.codigo':\n    destino = 'cliente';\n    titulo = 'Seu código para assinar o contrato nº ' + d.number;\n    corpo = p(ola) + p('Use o código abaixo para confirmar a assinatura do contrato nº ' + esc(d.number) + (d.contractor ? ' com <b>' + esc(d.contractor) + '</b>' : '') + '.') +\n      '<p style=\"font-size:32px;font-weight:700;letter-spacing:8px;margin:20px 0;color:#145250\">' + esc(d.code) + '</p>' +\n      p('Ele vale por ' + esc(d.validMinutes || 10) + ' minutos. Não passe este código para ninguém.');\n    rodape = 'Se você não pediu este código, ignore este e-mail: nada será assinado sem ele.';\n    break;\n  case 'cliente.proposta':\n    destino = 'cliente';\n    titulo = 'Proposta comercial nº ' + d.number + ' da Fintria';\n    corpo = p(ola) + p((d.from ? esc(d.from) + ' preparou' : 'Preparamos') + ' uma proposta de BPO financeiro para <b>' + esc(d.client) + '</b>.') +\n      p('No link você vê os planos, escolhe o que preferir ou nos conta se não tiver interesse.' + (d.validUntil ? ' A proposta vale até <b>' + dataBr(d.validUntil) + '</b>.' : '')) + botao(b.link, 'Ver a proposta');\n    rodape = 'Você recebeu este e-mail porque a Fintria preparou uma proposta para a sua empresa.';\n    break;\n  case 'cliente.contrato':\n    destino = 'cliente';\n    titulo = 'Contrato nº ' + d.number + ' para assinatura';\n    corpo = p(ola) + p('O contrato nº ' + esc(d.number) + ' entre <b>' + esc(d.client) + '</b> e ' + esc(d.contractor || 'a Fintria') + ' está pronto.') +\n      p('Leia o texto no link. Para assinar, informe seu nome e CPF e confirme com o código que enviaremos para este e-mail.') + botao(b.link, 'Ler e assinar o contrato');\n    rodape = 'Você recebeu este e-mail porque foi indicado(a) como responsável pela assinatura.';\n    break;\n  default:\n    destino = 'ignorar';\n}\nif (!r.email) destino = 'ignorar';\nconst html = destino === 'ignorar' ? '' : layout(titulo, corpo, rodape);\nreturn { json: { destino, tipo: b.type || '', id: b.id ?? null, para: r.name ? r.name.replace(/[<>\",]/g, '') + ' <' + r.email + '>' : r.email, assunto: titulo, html, texto: html ? texto(html) : '' } };\n"
+      }
+    },
+    {
+      "id": "614cbc0c-bf6d-4827-8554-9aa61cc8849a",
+      "name": "Para quem?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 3,
+        "output": "={{ $json.destino === 'cliente' ? 0 : $json.destino === 'equipe' ? 1 : 2 }}"
+      },
+      "notes": "Saída 1: cliente · 2: equipe · 3: tipo desconhecido",
+      "notesInFlow": true
+    },
+    {
+      "id": "0e2f9476-887e-4581-8453-400ad92142c7",
+      "name": "E-mail ao cliente",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1340,
+        40
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Configuração').first().json.remetente }}",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.assunto }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "notes": "Credencial: SMTP",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "88f95cb7-1bb8-4dd8-8ef8-18449f0c400d",
+      "name": "Responder: enviado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        40
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true }",
+        "options": {}
+      }
+    },
+    {
+      "id": "f8ab206d-a473-47aa-8c44-8407aa6bc7de",
+      "name": "Responder: recebido",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1340,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true }",
+        "enableResponseOutput": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "2f24acb4-82c9-4eac-8059-a34c20297adc",
+      "name": "E-mail à equipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1560,
+        220
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Configuração').first().json.remetente }}",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.assunto }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "notes": "Credencial: SMTP",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "dc89c0db-e91d-4116-81bb-cd8252ec2f63",
+      "name": "Responder: ignorado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1340,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true, \"ignored\": true }",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Sistema chama": {
+      "main": [
+        [
+          {
+            "node": "Calcular assinatura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular assinatura": {
+      "main": [
+        [
+          {
+            "node": "Assinatura confere?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assinatura confere?": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Recusar (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Montar e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar e-mail": {
+      "main": [
+        [
+          {
+            "node": "Para quem?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Para quem?": {
+      "main": [
+        [
+          {
+            "node": "E-mail ao cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder: recebido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder: ignorado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E-mail ao cliente": {
+      "main": [
+        [
+          {
+            "node": "Responder: enviado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder: recebido": {
+      "main": [
+        [
+          {
+            "node": "E-mail à equipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

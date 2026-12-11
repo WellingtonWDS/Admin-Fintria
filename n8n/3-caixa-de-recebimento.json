@@ -1,0 +1,597 @@
+{
+  "name": "Fintria — Caixa de recebimento",
+  "nodes": [
+    {
+      "id": "246cf084-b53b-4385-89b8-e137f11002d9",
+      "name": "Novo e-mail na caixa",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "readStatus": "unread"
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "notes": "Credencial: Gmail da caixa docs@",
+      "notesInFlow": true
+    },
+    {
+      "id": "efdcbffc-b8c8-48d7-882d-0b774a5e77ce",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e57e19d1-f674-43f7-886d-37cdbae9bc0e",
+              "name": "sistema",
+              "value": "https://admin.fintria.com.br",
+              "type": "string"
+            },
+            {
+              "id": "3d065a14-47a7-4fb2-8032-42c3e105d2dc",
+              "name": "pastaRecebidos",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "notes": "Ajuste aqui: endereço do sistema, remetente e (na caixa) o ID da pasta Recebidos no Drive.",
+      "notesInFlow": true
+    },
+    {
+      "id": "fa914002-1fa6-4e5d-8b66-3bf5e38d09bf",
+      "name": "Um e-mail por vez",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "10b8073f-69cd-41b6-8d55-4896512a5b20",
+      "name": "Preparar e-mail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Normaliza o e-mail (Gmail ou IMAP) e guarda os anexos para os próximos passos.\nconst m = $json;\nconst enderecos = (x) => (x ? (Array.isArray(x) ? x : [x]).flatMap((a) => (a && a.value ? a.value.map((v) => v.address) : [typeof a === 'string' ? a : a && a.text])).filter(Boolean) : []);\nconst cabecalho = (k) => {\n  const h = m.headers || {};\n  const v = h[k] ?? h[k.toLowerCase()];\n  return v ? String(Array.isArray(v) ? v.join(', ') : v).replace(/^[^:]+:\\s*/, '') : '';\n};\nconst de = m.from && m.from.value ? m.from.value[0] : null;\nconst remetente = de ? de.address : String(m.from || '').match(/[^\\s<>]+@[^\\s<>]+/)?.[0] || '';\nconst para = [...enderecos(m.to), ...enderecos(m.cc), cabecalho('delivered-to'), cabecalho('x-original-to')].filter(Boolean);\nconst textoHtml = (h) => String(h || '').replace(/<style[\\s\\S]*?<\\/style>/gi, '').replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/p>/gi, '\\n\\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();\nreturn {\n  json: {\n    email: {\n      gmailId: m.id || null,\n      to: [...new Set(para)],\n      from: remetente,\n      fromName: de ? de.name || '' : '',\n      subject: m.subject || '',\n      text: m.text || m.textPlain || textoHtml(m.html || m.textHtml),\n      receivedAt: m.date || new Date().toISOString(),\n      messageId: m.messageId || cabecalho('message-id') || m.id || '',\n    },\n  },\n  binary: $input.item.binary,\n};\n"
+      }
+    },
+    {
+      "id": "5b6fd299-a908-447e-8579-801265df2f06",
+      "name": "Procurar empresa: montar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "543b53fa-7e6f-4a41-8fa9-1004e5a781da",
+              "name": "t",
+              "value": "={{ String(Math.floor(Date.now() / 1000)) }}",
+              "type": "string"
+            },
+            {
+              "id": "161a42e8-0fda-440a-8b21-6fa561d8df47",
+              "name": "body",
+              "value": "={{ JSON.stringify({ action: 'lookup', to: $('Preparar e-mail').first().json.email.to, from: $('Preparar e-mail').first().json.email.from }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b3c08da9-92a8-4e7b-8a1e-71cfd672904e",
+      "name": "Procurar empresa: assinar",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.t }}.{{ $json.body }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "notes": "Credencial: Fintria (N8N_SECRET)",
+      "notesInFlow": true
+    },
+    {
+      "id": "8c825ef5-a529-4075-827e-e597136dc051",
+      "name": "Procurar empresa: enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.sistema.replace(/\\/$/, '') }}/api/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Fintria-Signature",
+              "value": "=t={{ $json.t }},v1={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "bdd44ea1-9131-44f9-81d3-3835e8d93169",
+      "name": "Remetente bloqueado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "71d3d9da-bc2e-419e-82f4-01bd7a413764",
+              "leftValue": "={{ $json.blocked === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "ab444c14-2c60-4dcc-8283-5fb18cfbcb1e",
+      "name": "Separar anexos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Um item por anexo, já com a pasta do Drive. Sem anexos: um item \"semAnexos\".\nconst empresa = $('Procurar empresa: enviar').first().json;\nconst cfg = $('Configuração').first().json;\nconst binarios = $('Preparar e-mail').first().binary || {};\nconst pastaEmpresa = String(empresa.driveUrl || '').match(/\\/folders\\/([A-Za-z0-9_-]+)/)?.[1];\nconst pasta = pastaEmpresa || cfg.pastaRecebidos || 'root';\nconst itens = Object.keys(binarios).map((k) => ({\n  json: { pasta, nome: binarios[k].fileName || k, tamanho: Number(binarios[k].fileSize) || null, tipo: binarios[k].mimeType || '' },\n  binary: { data: binarios[k] },\n}));\nreturn itens.length ? itens : [{ json: { semAnexos: true } }];\n"
+      }
+    },
+    {
+      "id": "07b8e3c7-8ea2-4335-8656-7a3289d6cd1e",
+      "name": "Tem anexos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9c81c6e0-40ef-40e5-869a-a396a96aa55a",
+              "leftValue": "={{ !$json.semAnexos }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "66276185-1505-48a8-83d8-77e4502624bc",
+      "name": "Salvar anexo no Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2200,
+        500
+      ],
+      "parameters": {
+        "name": "={{ $json.nome }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.pasta }}"
+        },
+        "options": {}
+      },
+      "notes": "Credencial: Google Drive",
+      "notesInFlow": true
+    },
+    {
+      "id": "2d90102a-f167-42fb-8353-200c28e75dbe",
+      "name": "Montar comunicação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Junta os links do Drive (se houver) e monta a comunicação.\nconst e = $('Preparar e-mail').first().json.email;\nconst anexos = $input.all().filter((i) => i.json.id).map((i) => ({\n  name: i.json.name,\n  url: i.json.webViewLink || 'https://drive.google.com/file/d/' + i.json.id + '/view',\n  size: Number(i.json.size) || null,\n  mimeType: i.json.mimeType || '',\n}));\nreturn [{ json: { comunicacao: { action: 'communication', to: e.to, from: e.fromName ? e.fromName + ' <' + e.from + '>' : e.from, fromName: e.fromName, subject: e.subject, text: e.text, receivedAt: e.receivedAt, messageId: e.messageId, attachments: anexos } } }];\n"
+      }
+    },
+    {
+      "id": "7297b966-9ed0-4d21-84d4-a011fb140dd6",
+      "name": "Registrar: montar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2640,
+        400
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "562a0a93-61d5-4049-8c26-3662fb05607f",
+              "name": "t",
+              "value": "={{ String(Math.floor(Date.now() / 1000)) }}",
+              "type": "string"
+            },
+            {
+              "id": "94a39048-c4e9-430e-8d9f-2b10fcc0c638",
+              "name": "body",
+              "value": "={{ JSON.stringify($json.comunicacao) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ba2ab617-2445-4ad5-85bf-6e2a409cdae3",
+      "name": "Registrar: assinar",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        400
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.t }}.{{ $json.body }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "notes": "Credencial: Fintria (N8N_SECRET)",
+      "notesInFlow": true
+    },
+    {
+      "id": "82e4757b-9bc1-4e4a-8553-8762ec64c9a4",
+      "name": "Registrar: enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.sistema.replace(/\\/$/, '') }}/api/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Fintria-Signature",
+              "value": "=t={{ $json.t }},v1={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "c42aa494-19a5-4539-826e-f66638c24675",
+      "name": "Marcar como lido",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3520,
+        400
+      ],
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Preparar e-mail').first().json.email.gmailId }}"
+      },
+      "notes": "Credencial: Gmail da caixa docs@",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Novo e-mail na caixa": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Um e-mail por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Um e-mail por vez": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Preparar e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar e-mail": {
+      "main": [
+        [
+          {
+            "node": "Procurar empresa: montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procurar empresa: montar": {
+      "main": [
+        [
+          {
+            "node": "Procurar empresa: assinar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procurar empresa: assinar": {
+      "main": [
+        [
+          {
+            "node": "Procurar empresa: enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procurar empresa: enviar": {
+      "main": [
+        [
+          {
+            "node": "Remetente bloqueado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remetente bloqueado?": {
+      "main": [
+        [
+          {
+            "node": "Marcar como lido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Separar anexos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar anexos": {
+      "main": [
+        [
+          {
+            "node": "Tem anexos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem anexos?": {
+      "main": [
+        [
+          {
+            "node": "Salvar anexo no Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar comunicação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar anexo no Drive": {
+      "main": [
+        [
+          {
+            "node": "Montar comunicação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar comunicação": {
+      "main": [
+        [
+          {
+            "node": "Registrar: montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar: montar": {
+      "main": [
+        [
+          {
+            "node": "Registrar: assinar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar: assinar": {
+      "main": [
+        [
+          {
+            "node": "Registrar: enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar: enviar": {
+      "main": [
+        [
+          {
+            "node": "Marcar como lido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar como lido": {
+      "main": [
+        [
+          {
+            "node": "Um e-mail por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,23 +1,28 @@
-# Integração com o n8n (Fase 7)
+# Integração com o n8n
 
-O n8n faz três trabalhos para o Fintria Admin:
+O n8n faz três trabalhos para o Fintria Admin, e os fluxos já estão prontos para importar na
+pasta [`n8n/`](../n8n):
 
-1. **Avisos**: recebe do sistema os avisos de tarefa atribuída, tarefa reaberta e comunicação
-   recebida, e manda o e-mail para a pessoa.
-2. **Resumo diário**: todo dia pela manhã, pede ao sistema o resumo de cada pessoa (atrasadas,
-   tarefas do dia, itens de checklist vencidos e comunicações pendentes) e manda o e-mail.
-3. **Caixa de recebimento**: lê os e-mails que chegam em `docs+<chave>@fintria.com.br`, salva os
-   anexos no Google Drive e registra o e-mail como **comunicação pendente** da empresa.
+| Arquivo | O que faz |
+|---|---|
+| `1-avisos-e-mensagens.json` | recebe do sistema os avisos da equipe (tarefa atribuída ou reaberta, e-mail de cliente, proposta aceita ou recusada, contrato assinado) e as mensagens para o cliente (link da proposta, link do contrato, código para assinar) e manda os e-mails |
+| `2-resumo-diario.json` | nos dias úteis, às 7h30, pede ao sistema o resumo de cada pessoa (atrasadas, tarefas do dia, checklist vencido, e-mails pendentes) e manda o e-mail |
+| `3-caixa-de-recebimento.json` | lê os e-mails que chegam em `docs+<chave>@fintria.com.br`, salva os anexos na pasta da empresa no Google Drive e registra o e-mail como **comunicação pendente** |
+| `4-reenviar-avisos.json` | opcional: a cada 15 minutos manda os avisos que ficaram na fila (por exemplo, depois de o n8n ficar fora do ar) |
 
-Tudo o que passa entre os dois é **assinado** com a chave `N8N_SECRET`. Sem assinatura válida,
-o sistema recusa a chamada.
+Tudo o que passa entre o n8n e o sistema é **assinado** com a chave `N8N_SECRET`. Sem assinatura
+válida, os dois lados recusam a mensagem. Os arquivos **não têm chaves nem senhas**: elas ficam
+nas credenciais do n8n.
+
+Os fluxos foram testados no **n8n 2.50** (importados e executados contra o sistema, com envio
+real de e-mail). Em versões 1.x antigas o nó Crypto não tem credencial: atualize o n8n antes.
 
 ## 1. Variáveis na Vercel 🔐
 
 | Variável | Valor |
 |---|---|
-| `N8N_SECRET` | gere com `openssl rand -hex 32`. A mesma chave vai para o n8n (passo 2) |
-| `N8N_WEBHOOK_URL` | endereço do webhook do fluxo "Avisos" no n8n (https), ex.: `https://n8n.fintria.com.br/webhook/fintria-avisos` |
+| `N8N_SECRET` | gere com `openssl rand -hex 32`. A mesma chave vai para a credencial do n8n (passo 2) |
+| `N8N_WEBHOOK_URL` | endereço de produção do webhook do fluxo 1 (passo 3), ex.: `https://n8n.fintria.com.br/webhook/fintria-avisos` |
 | `INBOX_ADDRESS` | endereço base da caixa de recebimento, ex.: `docs@fintria.com.br` |
 
 Refaça o deploy depois de cadastrar. Sem essas variáveis o sistema funciona normalmente:
@@ -29,55 +34,74 @@ está configurada.
 aparece em Tarefas › ambiente da empresa › Comunicações, onde gestores podem trocar a chave.
 O Gmail/Google Workspace entrega `docs+qualquer-coisa@` na caixa `docs@` sem configuração extra.
 
-## 2. A chave no n8n
+## 2. Credenciais no n8n 🔐
 
-Guarde a mesma `N8N_SECRET` no n8n. Duas opções:
+Em **Credentials › Add credential**, crie:
 
-- **Variável de ambiente do n8n** (recomendado): no contêiner do n8n, defina
-  `FINTRIA_SECRET=<a chave>` e `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, reinicie e use
-  `{{ $env.FINTRIA_SECRET }}` nos nós abaixo.
-- Ou cole a chave direto no campo *Secret* dos nós **Crypto**. Ela fica gravada no fluxo: não
-  exporte nem compartilhe esse fluxo.
+| Credencial (tipo no n8n) | Nome sugerido | O que preencher | Usada em |
+|---|---|---|---|
+| **Crypto** | `Fintria (N8N_SECRET)` | *HMAC Secret*: a mesma chave do `N8N_SECRET` | todos os fluxos |
+| **SMTP** | `SMTP Fintria` | conta que **envia** os e-mails (ex.: `nao-responda@fintria.com.br`). No Google Workspace: host `smtp.gmail.com`, porta 465, SSL ligado, usuário e uma *senha de app* da conta | fluxos 1 e 2 |
+| **Gmail OAuth2** | `Gmail docs@` | entrar com a conta da caixa `docs@` | fluxo 3 (ler e marcar como lido) |
+| **Google Drive OAuth2** | `Drive Fintria` | entrar com uma conta que pode gravar nas pastas das empresas | fluxo 3 (anexos) |
 
-## 3. Como assinar e conferir
+Use uma conta de envio diferente da `docs@`: assim as respostas dos clientes aos avisos não
+voltam para a caixa de recebimento.
 
-Cabeçalho: `X-Fintria-Signature: t=<segundos desde 1970>,v1=<assinatura>`, em que a assinatura é
+## 3. Importar e ligar
+
+Para cada arquivo da pasta `n8n/`:
+
+1. **Workflows › Create › Import from File** (ou, num fluxo vazio, menu **⋯ › Import from File**)
+   e escolha o arquivo.
+2. Os nós com aviso vermelho pedem credencial: abra cada um e escolha a do passo 2 (a nota no
+   próprio nó diz qual).
+3. Abra o nó **Configuração** e ajuste:
+   - `sistema`: endereço do Fintria Admin (padrão `https://admin.fintria.com.br`);
+   - `remetente`: nome e e-mail que aparecem como remetente (padrão
+     `Fintria <nao-responda@fintria.com.br>`; precisa ser a conta do SMTP ou um alias dela);
+   - `pastaRecebidos` (só no fluxo 3): ID da pasta do Drive para anexos de e-mails **sem
+     empresa** ou de empresas sem pasta cadastrada. O ID é o final do endereço da pasta:
+     `https://drive.google.com/drive/folders/`**`ESTE-TRECHO`**. Vazio = raiz do Drive.
+4. Salve e clique em **Publish** (ou ative o fluxo, conforme a versão).
+
+Depois de publicar o fluxo 1, abra o nó **Sistema chama**, copie a **Production URL** e
+cadastre em `N8N_WEBHOOK_URL` na Vercel (refaça o deploy).
+
+Para os anexos irem para a pasta certa, preencha o **link da pasta no Drive** na ficha de cada
+empresa (Empresas › ficha › "Pasta no Google Drive"). O horário do resumo fica no primeiro nó do fluxo 2
+(`30 7 * * 1-5` = 7h30 de segunda a sexta, horário de Brasília).
+
+## 4. Testar
+
+- **Fluxo 1**: no sistema, passe uma tarefa para outra pessoa, ou numa proposta enviada clique
+  **Enviar por e-mail**. O e-mail chega em segundos. Em **Executions** do n8n só aparecem as
+  execuções com erro: as que deram certo não são guardadas, porque passam por ali os códigos de
+  assinatura.
+- **Fluxo 2**: abra o fluxo e clique **Execute workflow**: o resumo sai na hora para quem tem
+  algo pendente.
+- **Fluxo 3**: mande um e-mail com anexo para `docs+<chave>@fintria.com.br`. Em até 1 minuto ele
+  aparece em Tarefas › Comunicações, com o anexo salvo na pasta da empresa, e fica como lido
+  no Gmail.
+- Assinatura recusada (401) = a chave da credencial Crypto é diferente do `N8N_SECRET`, ou o
+  relógio do servidor do n8n está errado.
+
+Para mudar o texto de um e-mail, edite o nó **Montar e-mail** (fluxo 1) ou **Montar e-mails**
+(fluxo 2): cada tipo de mensagem é um bloco `case` com o título e os parágrafos. Quem mantém o
+sistema pode mudar em `scripts/n8n-fluxos.js` e gerar os arquivos de novo
+(`node scripts/n8n-fluxos.js`).
+
+## 5. Referência técnica
+
+### Assinatura
+
+Cabeçalho `X-Fintria-Signature: t=<segundos desde 1970>,v1=<assinatura>`, em que a assinatura é
 **HMAC-SHA256 em hexadecimal** de `<t>.<corpo JSON exato>` com a chave. Vale por 5 minutos.
+As chamadas do n8n ao sistema são `POST <sistema>/api/n8n` com um JSON que tem `action`
+(`{"action":"ping"}` responde `{"ok":true, ...}`); nos fluxos, cada chamada é o trio de nós
+*montar → assinar → enviar*.
 
-### Chamar o sistema (n8n → sistema)
-
-Todas as chamadas são `POST https://admin.fintria.com.br/api/n8n` com um JSON que tem `action`.
-Monte assim (um bloco de 3 nós, reaproveitado nos fluxos):
-
-1. **Edit Fields (Set)**, dois campos texto:
-   - `t` = `{{ Math.floor(Date.now() / 1000) }}`
-   - `body` = `{{ JSON.stringify({ action: "ping" }) }}` (troque pelo JSON de cada chamada)
-2. **Crypto**: *Action* **Hmac**, *Type* **SHA256**, *Encoding* **hex**,
-   *Value* `{{ $json.t }}.{{ $json.body }}`, *Secret* a chave, *Property Name* `sig`.
-3. **HTTP Request**: *Method* POST, URL `https://admin.fintria.com.br/api/n8n`;
-   *Send Headers*: `X-Fintria-Signature` = `t={{ $json.t }},v1={{ $json.sig }}`;
-   *Send Body*: *Body Content Type* **Raw**, *Content Type* `application/json`,
-   *Body* `{{ $json.body }}`.
-
-Teste com `{"action":"ping"}`: a resposta é `{"ok":true, ...}`. Resposta 401 = chave ou relógio
-errado.
-
-### Conferir o que o sistema manda (sistema → n8n)
-
-No fluxo "Avisos", depois do **Webhook**:
-
-1. **Crypto**: Hmac SHA256 hex, *Value*
-   `{{ $json.headers["x-fintria-signature"].split(",")[0].slice(2) }}.{{ JSON.stringify($json.body) }}`,
-   *Property Name* `sig`.
-2. **If**: `{{ $json.headers["x-fintria-signature"].split(",")[1].slice(3) }}` é igual a
-   `{{ $json.sig }}` **e** `{{ Math.abs(Date.now()/1000 - Number($json.headers["x-fintria-signature"].split(",")[0].slice(2))) }}`
-   é menor que 300. Se não, pare o fluxo (responda 401).
-
-## 4. Fluxo "Avisos"
-
-**Webhook** (POST, caminho `fintria-avisos`, *Respond* "Immediately") → conferir assinatura →
-**Switch** em `{{ $json.body.type }}` → um **Send Email** (ou Gmail) por tipo, para
-`{{ $json.body.recipient.email }}`.
+### Avisos e mensagens (sistema → n8n)
 
 O corpo de cada aviso:
 
@@ -112,9 +136,8 @@ duas vezes, se quiser.
 
 Chegam no **mesmo webhook**, com a mesma assinatura, mas vão para o **cliente** e não passam
 pela fila: o sistema espera a resposta do n8n e, se não vier 2xx, mostra o erro na hora (sem
-novas tentativas). Por isso o fluxo deve responder **depois** de mandar o e-mail (ou
-"Immediately", aceitando o risco de o e-mail falhar sem ninguém saber). Coloque mais três saídas
-no **Switch**:
+novas tentativas). Por isso o fluxo responde **depois** de mandar o e-mail; nos avisos da
+equipe, responde antes (o sistema espera só 5 segundos e tentaria de novo, duplicando o e-mail).
 
 | `type` | Quando | `data` | `link` |
 |---|---|---|---|
@@ -122,16 +145,10 @@ no **Switch**:
 | `cliente.proposta` | a equipe clica "Enviar por e-mail" na proposta | `number`, `client`, `validUntil`, `from` (quem fez a proposta) | link da proposta |
 | `cliente.contrato` | a equipe clica "Enviar por e-mail" no contrato | `number`, `client`, `contractor`, `from` | link para assinar |
 
-Sugestão para o e-mail do código: assunto "Seu código para assinar o contrato nº {{number}}",
-texto com o código em destaque, a validade de 10 minutos e o aviso "se não foi você, ignore
-este e-mail". **Não grave o código** em planilhas ou logs do n8n (desligue "Save successful
-executions" nesse fluxo ou apague o campo), porque ele é a prova de identidade do aceite.
+O código é a prova de identidade do aceite: o fluxo não guarda as execuções que deram certo
+(*Save successful executions* = não). Não copie o código para planilhas ou outros sistemas.
 
-## 5. Fluxo "Resumo diário"
-
-**Schedule Trigger** (dias úteis, 7h30, fuso America/Sao_Paulo) → bloco de assinatura com
-`body` = `{{ JSON.stringify({ action: "digest" }) }}` → **HTTP Request** → **Split Out** no campo
-`people` → **Send Email** para `{{ $json.email }}`.
+### Resumo diário (`digest`)
 
 Cada pessoa vem com:
 
@@ -150,45 +167,20 @@ A resposta também traz `date` e `link` (tela de Tarefas). Só vêm pessoas com 
 não desligaram o "Resumo diário" (para incluir todas, mande `"includeEmpty": true`). Para
 testar outro dia: `"date": "2026-12-15"`.
 
-Dica para o e-mail: um nó **Code** que monta o HTML com as listas, ou um **Send Email** com
-expressões como `{{ $json.overdue.map(i => "• " + i.company + ": " + i.task).join("<br>") }}`.
+### Caixa de recebimento (`lookup` e `communication`)
 
-## 6. Fluxo "Caixa de recebimento"
-
-1. **Gmail Trigger** (ou **Email Trigger (IMAP)**) na caixa `docs@fintria.com.br`, com
-   *Download Attachments* ligado.
-2. Bloco de assinatura com
-   `body` = `{{ JSON.stringify({ action: "lookup", to: $json.to.text ?? $json.to, from: $json.from.text ?? $json.from }) }}`
-   → **HTTP Request**. Resposta:
-   `{ "found": true, "companyId": "…", "company": "…", "driveUrl": "…", "blocked": false, "key": "…" }`.
-3. **If** `blocked` é verdadeiro → pare (é propaganda ou remetente bloqueado).
-4. Anexos: **Google Drive → Upload** de cada anexo. Pasta: a pasta da empresa (`driveUrl`
-   vem do cadastro da empresa; extraia o ID depois de `/folders/`), ou uma pasta "Recebidos"
-   quando `found` for falso. Guarde de cada arquivo o `webViewLink`, o nome e o tamanho.
-5. Bloco de assinatura com `body` =
-
-   ```
-   {{ JSON.stringify({
-     action: "communication",
-     to: <destinatários>,
-     from: <remetente>,
-     fromName: <nome do remetente>,
-     subject: <assunto>,
-     text: <texto do e-mail>,
-     receivedAt: <data do e-mail>,
-     messageId: <Message-ID do e-mail>,
-     attachments: <lista de { name, url: webViewLink, size, mimeType }>
-   }) }}
-   ```
-
-   → **HTTP Request**. Resposta `status`: `registrada` (nova), `repetida` (o mesmo `messageId`
-   já tinha entrado, sem problema reprocessar) ou `bloqueada`.
+- `{"action":"lookup", "to": [...destinatários], "from": "..."}` →
+  `{ "found": true, "companyId": "…", "company": "…", "driveUrl": "…", "blocked": false, "key": "…" }`.
+  A empresa sai da chave em `docs+chave@` (o fluxo olha Para, Cc e o cabeçalho Delivered-To).
+- `{"action":"communication", to, from, fromName, subject, text, receivedAt, messageId,
+  attachments: [{ name, url, size, mimeType }]}` → `status`: `registrada`, `repetida` (o mesmo
+  `messageId` já tinha entrado; reprocessar não duplica) ou `bloqueada`.
 
 E-mails com endereço sem chave conhecida entram **sem empresa**: aparecem em Tarefas ›
 Comunicações para um gestor definir a empresa. Os anexos precisam ser links `https` (do Drive);
 textos muito longos são cortados; até 50 anexos.
 
-## 7. Outras chamadas
+### Outras chamadas
 
 - `{"action":"flush"}`: envia agora os avisos que ficaram na fila (por exemplo, depois de o n8n
   ficar fora do ar). Pode rodar num Schedule a cada 15 minutos, se quiser garantia extra; o
