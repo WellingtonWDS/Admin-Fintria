@@ -199,7 +199,11 @@ Resumo:
 Sem essas variáveis, o resto do sistema funciona: os avisos esperam na fila por até 3 dias e a
 tela de Comunicações mostra que a caixa ainda não está configurada.
 
-As funções rodam na região `arn1`, a mesma do CJS-Escala, para ficarem perto da VPS. Se a VPS
+Toda a API é **uma só função** da Vercel (`api/index.js`): o plano Hobby aceita no máximo 12, e o
+`vercel.json` reescreve cada `/api/<rota>` para ela. Rotas novas entram só em `server/routes.js`;
+não crie outros arquivos em `api/`.
+
+A função roda na região `arn1`, a mesma do CJS-Escala, para ficarem perto da VPS. Se a VPS
 estiver em outro lugar, ajuste `regions` no `vercel.json`.
 
 ## 7. Conferência final

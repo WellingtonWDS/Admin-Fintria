@@ -5,6 +5,7 @@
   "outputDirectory": "dist",
   "regions": ["arn1"],
   "cleanUrls": false,
+  "rewrites": [{ "source": "/api/:rota", "destination": "/api/index?__rota=:rota" }],
   "headers": [
     {
       "source": "/(.*)",

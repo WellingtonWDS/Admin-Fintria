@@ -1,11 +1,27 @@
 // Adapta req/res do Node (funções da Vercel) para Request/Response padrão.
 import { createRoutes } from "./routes.js";
 
-export async function handleVercel(req, res, path) {
+// Caminho e parâmetros da requisição original. A Vercel costuma entregar a URL original
+// (/api/proposals?id=…); se entregar a reescrita (/api/index?__rota=proposals&id=…), a rota vem
+// do parâmetro __rota, que o vercel.json acrescenta e que não chega aos handlers (nem o "rota"
+// que a Vercel repete).
+export function rotaDaRequisicao(url) {
+  const incoming = new URL(url || "/", "http://local");
+  const rota = incoming.searchParams.get("__rota");
+  incoming.searchParams.delete("__rota");
+  // A Vercel também repete o trecho como "rota=" (nome do parâmetro do vercel.json).
+  if (rota !== null && incoming.searchParams.get("rota") === rota) incoming.searchParams.delete("rota");
+  if (rota !== null && /^\/api(\/index)?\/?$/.test(incoming.pathname)) incoming.pathname = `/api/${rota}`;
+  return incoming;
+}
+
+export async function handleVercel(req, res) {
   let stage = "request";
+  let path = "?";
   try {
     const origin = process.env.APP_ORIGIN || `https://${req.headers.host}`;
-    const incoming = new URL(req.url || path, "http://local");
+    const incoming = rotaDaRequisicao(req.url);
+    path = incoming.pathname;
     const target = new URL(origin);
     target.pathname = incoming.pathname;
     target.search = incoming.search;
