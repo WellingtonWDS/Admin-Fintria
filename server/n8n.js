@@ -29,6 +29,16 @@ export function conferirAssinatura(segredo, cabecalho, corpo, agoraMs) {
   return timingSafeEqual(esperado, Buffer.from(partes.v1));
 }
 
+// Por que a assinatura foi recusada (para a mensagem de erro): "ausente", "vencida" (relógio do
+// n8n diferente do servidor) ou "chave" (a credencial Crypto do n8n não é o N8N_SECRET).
+export function motivoRecusa(segredo, cabecalho, corpos, agoraMs) {
+  if (typeof cabecalho !== "string" || !/^t=\d+,\s*v1=[0-9a-f]{64}$/.test(cabecalho.trim())) return { motivo: "ausente" };
+  const t = Number(cabecalho.trim().slice(2).split(",")[0]);
+  const diferenca = Math.round(agoraMs / 1000 - t);
+  if (Math.abs(diferenca) > TOLERANCIA_S) return { motivo: "vencida", diferenca };
+  return corpos.some((c) => conferirAssinatura(segredo, cabecalho, c, agoraMs)) ? null : { motivo: "chave" };
+}
+
 // Endereço de recebimento de uma empresa: docs@fintria.com.br + chave → docs+chave@fintria.com.br.
 export function enderecoRecebimento(env, chave) {
   const base = typeof env.INBOX_ADDRESS === "string" ? env.INBOX_ADDRESS.trim().toLowerCase() : "";

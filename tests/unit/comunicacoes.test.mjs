@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lerRemetente, validarEmailRecebido, ErroComunicacao } from "../../assets/js/shared/comunicacoes.js";
-import { assinar, conferirAssinatura, chaveDoEndereco, enderecoRecebimento, n8nConfigurado } from "../../server/n8n.js";
+import { assinar, conferirAssinatura, chaveDoEndereco, enderecoRecebimento, motivoRecusa, n8nConfigurado } from "../../server/n8n.js";
 
 const SEGREDO = "a".repeat(64);
 
@@ -48,6 +48,12 @@ test("assinatura: confere corpo, segredo e validade de 5 minutos", () => {
   assert.equal(conferirAssinatura(SEGREDO, cab, corpo, agora + 299_000), true);
   assert.equal(conferirAssinatura(SEGREDO, cab, corpo, agora + 301_000), false);
   assert.equal(conferirAssinatura(SEGREDO, cab, corpo + " ", agora), false);
+  // Motivo da recusa, para a mensagem de erro.
+  assert.equal(motivoRecusa(SEGREDO, cab, [corpo], agora), null);
+  assert.deepEqual(motivoRecusa(SEGREDO, cab, [corpo], agora + 400_000), { motivo: "vencida", diferenca: 400 });
+  assert.deepEqual(motivoRecusa("outra-chave-com-32-caracteres-ok!", cab, [corpo], agora), { motivo: "chave" });
+  assert.deepEqual(motivoRecusa(SEGREDO, "t=1,v1=", [corpo], agora), { motivo: "ausente" });
+  assert.deepEqual(motivoRecusa(SEGREDO, undefined, [corpo], agora), { motivo: "ausente" });
   assert.equal(conferirAssinatura("b".repeat(64), cab, corpo, agora), false);
   assert.equal(conferirAssinatura(SEGREDO, undefined, corpo, agora), false);
   assert.equal(conferirAssinatura(SEGREDO, `t=${t},v1=xyz`, corpo, agora), false);

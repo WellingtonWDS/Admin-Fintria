@@ -9,7 +9,7 @@
 //                                              e devolve os e-mails de "fechar o dia" para o n8n enviar
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json } from "./http.js";
-import { CABECALHO, chaveDoEndereco, conferirAssinatura, enderecoRecebimento, enviarAvisos, n8nConfigurado } from "./n8n.js";
+import { CABECALHO, chaveDoEndereco, enderecoRecebimento, enviarAvisos, motivoRecusa, n8nConfigurado } from "./n8n.js";
 import { montarResumo, validarEmailRecebido } from "../assets/js/shared/comunicacoes.js";
 import { criarCalendario, hojeBrasil, isoValida } from "../assets/js/shared/tarefas.js";
 import { enviarParaAparelhos, mensagemLembrete } from "./lembretes.js";
@@ -34,8 +34,11 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
       // A assinatura vale sobre o corpo exato; aceita também o mesmo JSON sem espaços
       // (caso algum intermediário reformate o corpo).
       const assinatura = request.headers.get(CABECALHO);
-      if (!conferirAssinatura(env.N8N_SECRET, assinatura, bruto, now()) && !conferirAssinatura(env.N8N_SECRET, assinatura, JSON.stringify(body), now()))
-        throw new HttpError("Assinatura inválida ou vencida.", 401);
+      const recusa = motivoRecusa(env.N8N_SECRET, assinatura, [bruto, JSON.stringify(body)], now());
+      if (recusa?.motivo === "ausente") throw new HttpError("Assinatura ausente ou fora do formato: confira o nó de assinatura (Crypto) do fluxo.", 401);
+      if (recusa?.motivo === "vencida")
+        throw new HttpError(`Assinatura vencida: o relógio do servidor do n8n está ${Math.abs(recusa.diferenca)} segundos ${recusa.diferenca > 0 ? "atrasado" : "adiantado"} em relação ao sistema (limite: 300).`, 401);
+      if (recusa) throw new HttpError("Assinatura não confere: a chave da credencial Crypto escolhida no nó de assinatura deste fluxo é diferente do N8N_SECRET da Vercel.", 401);
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError("Requisição inválida.", 400);
       const int = createDb(env, { fetchImpl, now }).integration;
       const deps = { env, fetchImpl, now };
