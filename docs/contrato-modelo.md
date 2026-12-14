@@ -1,0 +1,90 @@
+# Modelo de contrato da Fintria
+
+> Orientação técnica para organizar o modelo, **não é parecer jurídico**. O texto deve ser revisado
+> por advogado antes do uso com clientes.
+
+O modelo **"BPO Financeiro — Condições Gerais e Anexo de Serviço"** (migração 016) foi feito a partir do
+contrato de exemplo da Contabilidade José Santos (CJS), adaptado ao BPO financeiro da Fintria e
+preparado para outros serviços.
+
+## Como o modelo está organizado
+
+- **Resumo:** plano, mensalidade, vencimento, implantação, início, prazo, reajuste e aviso prévio.
+- **Parte I — Condições Gerais (cláusulas 1 a 16):** valem para qualquer serviço da Fintria, como
+  preço, atraso, responsabilidades, sigilo, LGPD, acessos, encerramento e contratação eletrônica.
+- **Parte II — Anexo de Serviço (cláusulas A1 a A5):** o que é próprio do BPO financeiro, como
+  escopo, exclusões, rotina e prazos, movimentação de recursos e implantação.
+- **Proposta comercial aceita:** define plano, volumes de referência e preço (cláusula 1.1).
+
+**Para um novo serviço (por exemplo, Precificação):** em Contratos → Modelos, duplique o texto, mantenha
+a Parte I **sem alterações** e troque só o resumo e a Parte II pelo anexo do novo serviço. Assim, as
+Condições Gerais continuam iguais em todos os contratos. Um cliente que já tem contrato pode receber
+o novo serviço por aditivo (cláusula 1.3).
+
+## O que mudou em relação ao contrato da CJS
+
+| Contrato da CJS | Modelo da Fintria | Por quê |
+|---|---|---|
+| Serviços contábeis, fiscais e trabalhistas | BPO financeiro, com cláusula expressa de que a Fintria não faz serviços privativos de contador, advogado ou auditor (3.2 e A2) | A Fintria não é escritório de contabilidade. Esses serviços continuam com o contador do cliente. |
+| Anuente-fiador com renúncia ao benefício de ordem | Retirado | A fiança precisa ser dada por escrito pelo próprio fiador (CC art. 819). Se o fiador for casado, depende da autorização do cônjuge (CC art. 1.647, III). O aceite feito pelo representante da empresa não obriga uma terceira pessoa como fiadora. Se a garantia for necessária, faça um termo separado, assinado pelo fiador e, se for o caso, pelo cônjuge. |
+| Acréscimos automáticos em frações do salário mínimo | Revisão por volume com memória de cálculo e concordância expressa (6.5) | A Constituição veda vincular o salário mínimo "para qualquer fim" (CF art. 7º, IV). |
+| Silêncio por 15 dias vale como aceite de novo valor | Novo valor só com concordância expressa; sem acordo, qualquer parte encerra sem multa (6.5) | O silêncio só vale como anuência quando as circunstâncias ou os usos autorizam (CC art. 111). A cláusula da CJS seria fácil de contestar. |
+| Reajuste em janeiro pelo maior entre IGP-M e IPCA | IPCA a cada 12 meses contados do início; variação negativa não reduz o valor (6.4) | É mais simples de explicar e de calcular. A periodicidade anual segue a prática da Lei 10.192/2001 (não foi possível conferir o texto no Planalto nesta sessão: o link deu erro 404). |
+| A contabilidade como controladora dos dados | Cliente como **controlador** e Fintria como **operadora** dos dados da rotina financeira. A Fintria é controladora só dos dados de cadastro, cobrança e aceite (10.2 e 10.3) | Quem decide sobre o tratamento é o controlador. O operador trata os dados em nome dele e segue as suas instruções (LGPD art. 5º, VI e VII; art. 39). |
+| Procuração ampla, por prazo indeterminado, dentro do contrato | Acessos com usuário próprio e o menor nível de permissão; a aprovação de pagamentos fica com o cliente; procuração específica em documento separado quando necessário (11 e A4) | Isso reduz o risco de a Fintria responder por movimentações e deixa claro que as decisões de caixa são do cliente. |
+| Uso da marca do cliente por 5 anos após o fim do contrato | Só com autorização em documento separado, que pode ser revogada (16.5) | O consentimento fica claro e separado do contrato principal. |
+| Título executivo com 2 testemunhas | Não incluído | O aceite é eletrônico e sem testemunhas. Peça ao advogado para avaliar se, e como, o contrato pode valer como título executivo (CPC art. 784; o texto não pôde ser conferido nesta sessão). Mesmo sem isso, a cobrança continua possível por ação de cobrança ou monitória. |
+| Aviso prévio de 90 dias e multa de 1 mensalidade | Aviso de 30 dias, sem multa; encerramento imediato por falta grave não corrigida em 10 dias (13) | Mantém o que o sistema já usava. A Fintria pode escolher outra regra (ver as decisões abaixo). |
+| Ressarcimento de falhas em parcelas de até 30% da mensalidade | A Fintria responde por multas e juros causados por falha comprovada sua; teto de 12 mensalidades, exceto em caso de dolo ou culpa grave (8.2 e 8.4) | Contratos empresariais presumem-se paritários e respeitam a alocação de riscos feita pelas partes (CC art. 421-A). Mesmo assim, o juiz pode reduzir uma cláusula penal manifestamente excessiva (CC art. 413). |
+
+Também foram mantidas, adaptadas ao BPO, as cláusulas de prazos de envio de documentos, sigilo,
+anticorrupção (Lei 12.846/2013) e prevenção à lavagem de dinheiro. Neste último ponto, quem presta
+assessoria em "abertura ou gestão de contas bancárias" e em "gestão de fundos, valores mobiliários ou
+outros ativos" pode estar sujeito à Lei 9.613/1998 (art. 9º, parágrafo único, XIV, alíneas b e c). Peça
+ao advogado para confirmar se o BPO da Fintria se enquadra nesse dispositivo e quais deveres decorrem disso
+(cadastro, registros e comunicação ao COAF).
+
+## Contratação eletrônica
+
+Entre empresas privadas, vale o art. 10, § 2º, da MP 2.200-2/2001: as partes podem admitir outro meio
+de comprovar a autoria e a integridade do documento, além do certificado ICP-Brasil. A Lei 14.063/2020
+classifica as assinaturas eletrônicas (simples, avançada e qualificada), mas trata das interações com
+entes públicos (arts. 1º e 2º). O sistema registra nome, CPF, e-mail, IP, navegador, data e hora, o
+código enviado por e-mail e o hash SHA-256 do texto. Isso fica descrito na cláusula 15.
+
+## Decisões da Fintria antes de usar
+
+Os valores abaixo foram escolhidos como ponto de partida e podem ser trocados no texto do modelo:
+
+1. Aviso prévio de 30 dias, sem multa (13.2). Se o prazo for de 12 meses com fidelidade, é preciso
+   definir uma multa proporcional.
+2. Suspensão dos serviços após 30 dias de atraso, com aviso de 5 dias úteis (7.2).
+3. Teto de responsabilidade de 12 mensalidades (8.4).
+4. Prazo de 48 horas para avisar o cliente sobre um incidente com dados (10.4).
+5. Prazos da rotina: documentos 2 dias úteis antes do vencimento; relatórios até o 10º dia útil (A3).
+6. Se haverá garantia pessoal (fiador). Se houver, fazer um termo separado.
+7. Foro: deve ter relação com o domicílio de uma das partes ou com o local da obrigação (CPC art. 63,
+   § 1º, com a redação da Lei 14.879/2024). Preencha em Contratos → Dados da contratada.
+
+## Para o advogado conferir
+
+- Se o cliente for **pessoa física** ou uma microempresa vulnerável, pode haver relação de consumo (CDC).
+  Nesse caso, cláusulas como o teto de responsabilidade (8.4) e a eleição de foro precisam ser revistas.
+- Os juros de 1% ao mês e a multa de 2% (7.1). Entre pessoas jurídicas, a Lei de Usura não se aplica
+  (Lei 14.905/2024, art. 3º, I). Na falta de acordo, a taxa legal passa a ser a Selic menos o IPCA
+  (CC art. 406, com a redação da Lei 14.905/2024).
+- O enquadramento na Lei 9.613/1998 (ver acima).
+- A força executiva do contrato assinado eletronicamente (CPC art. 784).
+- Os suboperadores no exterior, como serviços em nuvem (10.5), e as regras de transferência
+  internacional da LGPD.
+
+## Fontes (Planalto)
+
+- Código Civil — https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm (arts. 111, 406, 413, 421-A, 473, 819, 828, 1.647)
+- LGPD — https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm (arts. 5º, 37, 39, 42, 46, 48)
+- MP 2.200-2/2001 — https://www.planalto.gov.br/ccivil_03/mpv/antigas_2001/2200-2.htm (art. 10)
+- Lei 14.063/2020 — https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/lei/l14063.htm (arts. 1º, 2º, 4º)
+- Lei 14.905/2024 — https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14905.htm (art. 3º)
+- Lei 9.613/1998 — https://www.planalto.gov.br/ccivil_03/leis/l9613compilado.htm (art. 9º)
+- Constituição — https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm (art. 7º, IV)
+- CPC — https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (art. 63 conferido; art. 784 não conferido)

@@ -102,6 +102,9 @@ simulador (002).
   6 números por e-mail (10 minutos, 5 tentativas, 5 envios por hora); modelos editáveis com
   campos; impressão/PDF pelo navegador. O modelo que acompanha o sistema deve ser revisado por
   advogado antes do uso.
+- Migração 016: novo modelo "BPO Financeiro — Condições Gerais e Anexo de Serviço" (Condições Gerais
+  comuns a todos os serviços + anexo do BPO), com as decisões e pontos para o advogado em
+  `docs/contrato-modelo.md`.
 
 ### ✅ Fase 9 — Tempo mais fácil de registrar (adesão ao cronômetro, migrações 011 a 013)
 Objetivo: o registro de tempo sair do próprio trabalho, com o menor esforço possível.
