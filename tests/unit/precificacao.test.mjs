@@ -39,6 +39,34 @@ test("custo da hora", () => {
   assert.deepEqual(r.porCategoria, { estrutura: 600, pessoal: 400 });
 });
 
+test("provisão de 13º e férias rateada no custo mensal", () => {
+  const c = validarCustos({
+    ...custos,
+    itens: [
+      { id: "a", descricao: "Aluguel", categoria: "estrutura", valor: 600 },
+      { id: "s", descricao: "Salário analista", categoria: "pessoal", valor: 3000, clt: true },
+      { id: "p", descricao: "Pró-labore", categoria: "pessoal", valor: 400 },
+    ],
+  });
+  // Documento antigo, sem os campos: usa os padrões (8,33%, 2,78%, FGTS 8%).
+  assert.equal(c.provisao13Pct, 8.33);
+  assert.equal(c.itens[2].clt, false);
+  const r = calcularHora(c);
+  assert.equal(r.baseClt, 3000);
+  perto(r.provisao13, 249.9);
+  perto(r.provisaoFerias, 83.4);
+  perto(r.encargosProvisao, (249.9 + 83.4) * 0.08);
+  perto(r.provisao, 333.3 * 1.08);
+  // Reserva de 10% sobre custos + provisão.
+  perto(r.custoMensal, (4000 + 333.3 * 1.08) * 1.1);
+  perto(r.custoHora, r.custoMensal / r.horasFaturaveis);
+  // Sem provisão (percentuais zerados), o custo volta a ser só custos + reserva.
+  const z = calcularHora({ ...c, provisao13Pct: 0, provisaoFeriasPct: 0 });
+  assert.equal(z.provisao, 0);
+  perto(z.custoMensal, 4400);
+  assert.throws(() => validarCustos({ ...c, encargosProvisaoPct: 120 }), /Encargos/);
+});
+
 const tabela = validarTabela({
   arredondarPara: 10,
   servicos: [{ id: "pagar", nome: "Contas a pagar" }, { id: "dre", nome: "DRE" }],

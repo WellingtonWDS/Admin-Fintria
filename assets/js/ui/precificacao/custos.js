@@ -1,7 +1,7 @@
 // Aba "Custo da hora": custos mensais, capacidade e margens, com o resultado ao vivo.
 import { api } from "../../api.js";
 import { anexar, baixarJson, colocar, escolherJson, h, icon, registrarPendencias, toast } from "../../dom.js";
-import { CATEGORIAS, calcularHora, formatarNumero, novoId, validarCustos } from "../../shared/precificacao.js";
+import { CATEGORIAS, PROVISAO_PADRAO, calcularHora, formatarNumero, novoId, validarCustos } from "../../shared/precificacao.js";
 import { campoNumero, campoSelect, campoTexto, rotulo } from "../campos.js";
 import { barraSalvar, clonar, erroBox, indicador, infoAtualizacao, moeda } from "./comum.js";
 
@@ -41,6 +41,11 @@ export function renderCustos(ctx) {
       h("td", { class: "num-col" }, campoNumero({ valor: item.valor, desabilitado: !pode, "aria-label": `Valor mensal de ${item.descricao}`, aoMudar: (v) => ((item.valor = v), mudou()) })),
       h(
         "td",
+        { class: "cell-check" },
+        h("input", { type: "checkbox", checked: !!item.clt, disabled: !pode, "aria-label": `${item.descricao} tem 13º e férias (CLT)`, onchange: (e) => ((item.clt = e.target.checked), mudou()) }),
+      ),
+      h(
+        "td",
         { class: "actions" },
         pode
           ? h("button", { class: "btn btn-ghost btn-sm", type: "button", title: "Remover", "aria-label": `Remover ${item.descricao}`, onclick: () => ((doc.itens = doc.itens.filter((x) => x !== item)), desenhar(), mudou()) }, "✕")
@@ -50,10 +55,12 @@ export function renderCustos(ctx) {
   }
 
   function parametro(chave, texto, dica, opcoes = {}) {
-    return rotulo(texto, campoNumero({ valor: doc[chave], casas: opcoes.casas ?? 0, desabilitado: !pode, aoMudar: (v) => ((doc[chave] = v), mudou()) }), dica);
+    return rotulo(texto, campoNumero({ valor: doc[chave] ?? PROVISAO_PADRAO[chave], casas: opcoes.casas ?? 0, desabilitado: !pode, aoMudar: (v) => ((doc[chave] = v), mudou()) }), dica);
   }
 
   const capacidade = h("div", { class: "form-grid" });
+  const provisao = h("div", { class: "form-grid" });
+  const resumoProvisao = h("p", { class: "muted small" });
   const margens = h("div", { class: "form-grid" });
 
   function desenhar() {
@@ -66,8 +73,13 @@ export function renderCustos(ctx) {
       parametro("pessoas", "Pessoas que atendem clientes", "Quem executa o BPO (você, funcionários).", { casas: 1 }),
       parametro("faturavelPct", "Horas faturáveis (%)", "Parte do tempo que vira entrega ao cliente. Reuniões internas, comercial e retrabalho ficam fora. 70% a 80% é realista.", { casas: 0 }),
     );
+    colocar(provisao,
+      parametro("provisao13Pct", "13º salário (% ao mês)", "8,33% = um salário dividido em 12 meses.", { casas: 2 }),
+      parametro("provisaoFeriasPct", "1/3 de férias (% ao mês)", "2,78% = um terço do salário dividido em 12 meses. Os dias de férias já saem das horas, em Capacidade.", { casas: 2 }),
+      parametro("encargosProvisaoPct", "Encargos sobre 13º e férias (%)", "FGTS 8%. Fora do Simples, some o INSS patronal (cerca de 28%).", { casas: 2 }),
+    );
     colocar(margens, 
-      parametro("reservaPct", "Reserva para imprevistos (%)", "Calculada sobre a soma dos custos."),
+      parametro("reservaPct", "Reserva para imprevistos (%)", "Calculada sobre a soma dos custos e da provisão de 13º e férias."),
       parametro("impostoPct", "Imposto sobre o faturamento (%)", "Ex.: alíquota do Simples. Não lance o imposto também como custo fixo.", { casas: 2 }),
       parametro("margemSegurancaPct", "Margem de segurança (%)", "Define a hora mínima: abaixo dela o preço é alertado."),
       parametro("margemLucroPct", "Margem de lucro (%)", "Define a hora de venda usada nas tabelas de preço."),
@@ -87,12 +99,16 @@ export function renderCustos(ctx) {
     colocar(totais, 
       ...Object.entries(CATEGORIAS)
         .filter(([k]) => r.porCategoria[k])
-        .map(([k, t]) => h("tr", { class: "sub" }, h("td", { colspan: 2 }, t), h("td", { class: "num-col" }, moeda(r.porCategoria[k])), h("td"))),
-      h("tr", { class: "sub" }, h("td", { colspan: 2 }, `Reserva para imprevistos (${formatarNumero(doc.reservaPct, 0)}%)`), h("td", { class: "num-col" }, moeda(r.reserva)), h("td")),
-      h("tr", { class: "total" }, h("td", { colspan: 2 }, "Custo mensal total"), h("td", { class: "num-col" }, moeda(r.custoMensal)), h("td")),
+        .map(([k, t]) => h("tr", { class: "sub" }, h("td", { colspan: 2 }, t), h("td", { class: "num-col" }, moeda(r.porCategoria[k])), h("td", { colspan: 2 }))),
+      r.provisao ? h("tr", { class: "sub" }, h("td", { colspan: 2 }, "Provisão de 13º e férias (rateada)"), h("td", { class: "num-col" }, moeda(r.provisao)), h("td", { colspan: 2 })) : null,
+      h("tr", { class: "sub" }, h("td", { colspan: 2 }, `Reserva para imprevistos (${formatarNumero(doc.reservaPct, 0)}%)`), h("td", { class: "num-col" }, moeda(r.reserva)), h("td", { colspan: 2 })),
+      h("tr", { class: "total" }, h("td", { colspan: 2 }, "Custo mensal total"), h("td", { class: "num-col" }, moeda(r.custoMensal)), h("td", { colspan: 2 })),
     );
+    resumoProvisao.textContent = r.baseClt
+      ? `Salários CLT marcados: ${moeda(r.baseClt)} por mês. A provisão de ${moeda(r.provisao)} por mês entra no custo da hora, ou seja, em todos os honorários. Em 12 meses ela soma ${moeda(r.provisao * 12)}: o 13º (${moeda(r.provisao13 * 12)}), o 1/3 de férias (${moeda(r.provisaoFerias * 12)}) e os encargos (${moeda(r.encargosProvisao * 12)}). Separe esse valor todo mês para chegar ao fim do ano com o 13º pago.`
+      : 'Marque na coluna "13º e férias" os custos que são salários CLT para ratear esses gastos no honorário mensal.';
     colocar(resultado, 
-      indicador("Custo mensal", moeda(r.custoMensal), "Custos + reserva"),
+      indicador("Custo mensal", moeda(r.custoMensal), r.provisao ? "Custos + 13º e férias + reserva" : "Custos + reserva"),
       indicador("Horas faturáveis por mês", `${formatarNumero(r.horasFaturaveis, 1)} h`, `${formatarNumero(r.horasMes, 1)} h trabalhadas × ${formatarNumero(doc.faturavelPct, 0)}%`),
       indicador("Custo da hora", moeda(r.custoHora), "Quanto custa cada hora faturável"),
       indicador("Hora mínima", moeda(r.horaMinima), "Com margem de segurança e imposto"),
@@ -164,17 +180,29 @@ export function renderCustos(ctx) {
           h(
             "div",
             { class: "table-wrap" },
-            h("table", { class: "edit-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Descrição"), h("th", {}, "Categoria"), h("th", { class: "num-col" }, "Valor mensal (R$)"), h("th"))), linhas, totais),
+            h("table", { class: "edit-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Descrição"), h("th", {}, "Categoria"), h("th", { class: "num-col" }, "Valor mensal (R$)"), h("th", { title: "Salário CLT: entra na provisão de 13º e férias" }, "13º e férias"), h("th"))), linhas, totais),
           ),
           pode
             ? h(
                 "div",
                 { class: "card-foot" },
-                h("button", { class: "btn btn-sm", type: "button", onclick: () => (doc.itens.push({ id: novoId(), descricao: "Novo custo", categoria: "outros", valor: 0 }), desenhar(), mudou()) }, icon("plus"), "Adicionar custo"),
+                h("button", { class: "btn btn-sm", type: "button", onclick: () => (doc.itens.push({ id: novoId(), descricao: "Novo custo", categoria: "outros", valor: 0, clt: false }), desenhar(), mudou()) }, icon("plus"), "Adicionar custo"),
               )
             : null,
         ),
         h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Capacidade"), capacidade, formula)),
+        h(
+          "section",
+          { class: "card" },
+          h(
+            "div",
+            { class: "card-body" },
+            h("h2", {}, "13º e férias da equipe"),
+            h("p", { class: "muted small" }, "Em vez de cobrar um honorário extra no fim do ano, o 13º e o 1/3 de férias da equipe CLT são rateados nos 12 meses e entram no custo da hora."),
+            provisao,
+            resumoProvisao,
+          ),
+        ),
         h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Margens e imposto"), margens)),
         erro.el,
       ),

@@ -2,7 +2,8 @@
 // de gravar). Tempos são guardados em MINUTOS; a interface mostra horas onde faz mais sentido.
 //
 // Custo da hora
-//   custo mensal = soma dos custos + reserva para imprevistos (%)
+//   provisão de 13º e férias = custos marcados "CLT" × (% do 13º + % do 1/3 de férias) × (1 + encargos %)
+//   custo mensal = soma dos custos + provisão + reserva para imprevistos (% sobre os dois)
 //   horas faturáveis/mês = (dias/semana × 52 − feriados − férias) × horas/dia ÷ 12 × pessoas × % faturável
 //   custo da hora = custo mensal ÷ horas faturáveis
 //   hora mínima = custo da hora × (1 + margem de segurança) ÷ (1 − imposto)
@@ -28,12 +29,22 @@ export const novoId = () => Math.random().toString(36).slice(2, 10);
 // ------------------------------------------------------------------------- cálculo ---
 const soma = (lista, f) => lista.reduce((t, x) => t + (Number(f(x)) || 0), 0);
 
+// Padrões da provisão: 13º = 1 salário ÷ 12 meses; 1/3 de férias ÷ 12 meses; FGTS sobre os dois.
+export const PROVISAO_PADRAO = { provisao13Pct: 8.33, provisaoFeriasPct: 2.78, encargosProvisaoPct: 8 };
+
 export function calcularHora(c) {
   const subtotal = soma(c.itens, (i) => i.valor);
   const porCategoria = {};
   for (const i of c.itens) porCategoria[i.categoria] = (porCategoria[i.categoria] || 0) + (Number(i.valor) || 0);
-  const reserva = (subtotal * c.reservaPct) / 100;
-  const custoMensal = subtotal + reserva;
+  // 13º e 1/3 de férias da equipe CLT, rateados por mês para não pesar no fim do ano.
+  const baseClt = soma(c.itens.filter((i) => i.clt), (i) => i.valor);
+  const pct = (k) => Number(c[k] ?? PROVISAO_PADRAO[k]) || 0;
+  const provisao13 = (baseClt * pct("provisao13Pct")) / 100;
+  const provisaoFerias = (baseClt * pct("provisaoFeriasPct")) / 100;
+  const encargosProvisao = ((provisao13 + provisaoFerias) * pct("encargosProvisaoPct")) / 100;
+  const provisao = provisao13 + provisaoFerias + encargosProvisao;
+  const reserva = ((subtotal + provisao) * c.reservaPct) / 100;
+  const custoMensal = subtotal + provisao + reserva;
   const diasUteisAno = Math.max(0, c.diasSemana * 52 - c.feriadosAno - c.feriasDiasUteis);
   const horasMes = ((diasUteisAno * c.horasDia) / 12) * c.pessoas;
   const horasFaturaveis = (horasMes * c.faturavelPct) / 100;
@@ -44,6 +55,11 @@ export function calcularHora(c) {
   return {
     subtotal,
     porCategoria,
+    baseClt,
+    provisao13,
+    provisaoFerias,
+    encargosProvisao,
+    provisao,
     reserva,
     custoMensal,
     diasUteisAno,
@@ -268,12 +284,16 @@ export function validarCustos(doc) {
     descricao: texto(i.descricao, `Custo ${n + 1} (descrição)`, 80),
     categoria: CATEGORIAS[i.categoria] ? i.categoria : falha(`Custo ${n + 1}: categoria inválida.`),
     valor: num(i.valor, `Custo "${i.descricao}"`, { max: 10000000 }),
+    clt: i.clt === true,
   }));
   unicos(itens, "Custos");
   const c = {
     versao: 1,
     itens,
     reservaPct: num(doc.reservaPct, "Reserva para imprevistos", { max: 100 }),
+    provisao13Pct: num(doc.provisao13Pct ?? PROVISAO_PADRAO.provisao13Pct, "Provisão do 13º", { max: 100 }),
+    provisaoFeriasPct: num(doc.provisaoFeriasPct ?? PROVISAO_PADRAO.provisaoFeriasPct, "Provisão do 1/3 de férias", { max: 100 }),
+    encargosProvisaoPct: num(doc.encargosProvisaoPct ?? PROVISAO_PADRAO.encargosProvisaoPct, "Encargos sobre a provisão", { max: 100 }),
     horasDia: num(doc.horasDia, "Horas por dia", { min: 0.5, max: 24 }),
     diasSemana: num(doc.diasSemana, "Dias por semana", { min: 1, max: 7, inteiro: true }),
     feriadosAno: num(doc.feriadosAno, "Feriados por ano", { max: 60, inteiro: true }),

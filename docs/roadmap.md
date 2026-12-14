@@ -147,6 +147,13 @@ Objetivo: a implantação (cobrança única) sair da tabela de preço, como a me
   ajuste manual (0 = isenta); o cliente vê "+ implantação de R$ X" ou "Implantação isenta".
 - Contrato gerado da proposta: Valor de implantação = implantação do plano + avulsos.
 
+### ✅ 13º e férias rateados no honorário (sem migração)
+Objetivo: cobrir o 13º e o 1/3 de férias da equipe sem honorário extra no fim do ano.
+- Custo da hora: coluna "13º e férias" para marcar os salários CLT e parâmetros da provisão
+  (13º 8,33%, 1/3 de férias 2,78% e encargos, padrão FGTS 8%).
+- A provisão entra no custo mensal (e na reserva), logo no custo da hora e em todos os preços;
+  a tela mostra quanto ela acumula em 12 meses.
+
 Todas as fases planejadas (0 a 9) estão concluídas. Próximos passos saem do uso no dia a dia.
 
 ### 💤 Fora do escopo por enquanto
