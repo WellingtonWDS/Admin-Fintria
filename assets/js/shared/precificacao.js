@@ -20,6 +20,10 @@
 export const CATEGORIAS = { estrutura: "Estrutura", pessoal: "Pessoal", comercial: "Comercial", outros: "Outros" };
 export const TIPOS_CRITERIO = { numero: "Quantidade (faixas)", simnao: "Sim ou não", escolha: "Múltipla escolha" };
 export const ARREDONDAMENTOS = [0, 1, 5, 10, 50];
+// Modalidade da tabela: honorário mensal (BPO) ou valor único de um projeto (ex.: consultoria).
+export const MODALIDADES = { mensal: "Mensal (honorário recorrente)", projeto: "Projeto (valor único)" };
+export const sufixoPreco = (modalidade) => (modalidade === "projeto" ? " pelo projeto" : "/mês");
+export const porPeriodo = (modalidade) => (modalidade === "projeto" ? "pelo projeto" : "por mês");
 export const COBRANCAS_CRITERIO = { mensal: "Na mensalidade", implantacao: "Na implantação (uma vez)" };
 export const implantacaoVazia = () => ({ minutos: 0, valor: 0, pctMensalidade: 0 });
 
@@ -399,7 +403,8 @@ export function validarTabela(doc) {
   unicos(extras, "Extras");
 
   const arredondarPara = ARREDONDAMENTOS.includes(doc.arredondarPara) ? doc.arredondarPara : 0;
-  return { versao: 1, arredondarPara, servicos, planos, regimes, criterios, extras };
+  const modalidade = doc.modalidade === "projeto" ? "projeto" : "mensal";
+  return { versao: 1, modalidade, arredondarPara, servicos, planos, regimes, criterios, extras };
 }
 
 export function opcoesSimNao() {

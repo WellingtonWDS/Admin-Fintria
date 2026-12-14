@@ -4,6 +4,7 @@ import { anexar, baixarJson, colocar, escolherJson, formatDateTime, h, icon, ope
 import {
   ARREDONDAMENTOS,
   COBRANCAS_CRITERIO,
+  MODALIDADES,
   TIPOS_CRITERIO,
   calcularHora,
   descreverFaixa,
@@ -186,6 +187,16 @@ export async function renderEditorTabela(ctx, id) {
         { class: "form-grid" },
         rotulo("Nome (nicho)", campoTexto({ valor: nome, desabilitado: !pode, maxLength: 120, aoMudar: (v) => ((nome = v), (titulo.textContent = v), mudou()) })),
         rotulo(
+          "Modalidade de cobrança",
+          campoSelect({
+            valor: doc.modalidade || "mensal",
+            desabilitado: !pode,
+            opcoes: Object.entries(MODALIDADES),
+            aoMudar: (v) => ((doc.modalidade = v), refazer()),
+          }),
+          "Projeto: o preço do plano é o valor total do trabalho, sem \"/mês\" e sem implantação.",
+        ),
+        rotulo(
           "Arredondar o preço final para cima",
           campoSelect({
             valor: doc.arredondarPara,
@@ -337,9 +348,9 @@ export async function renderEditorTabela(ctx, id) {
     return cartao(
       "Planos e serviços",
       medido?.result.servicos.length
-        ? 'Marque os serviços de cada plano e o tempo por mês que cada um consome (h:mm). O preço base sai do tempo × hora de venda. "medido" é a média real por empresa nos últimos 6 meses (Precificação › Tempo real); com *, vem de empresas de outros planos.'
-        : "Marque os serviços de cada plano e o tempo por mês que cada um consome (h:mm). O preço base sai do tempo × hora de venda. Quando as tarefas tiverem tempo registrado e um serviço ligado, aparece aqui o tempo medido.",
-      h("div", { class: "table-wrap" }, h("table", { class: "edit-table matrix" }, h("thead", {}, cabecalho), h("tbody", {}, linhas), h("tfoot", {}, fixos, totais, precos, ...implantacao))),
+        ? `Marque os serviços de cada plano e o tempo ${doc.modalidade === "projeto" ? "total que cada um consome no projeto" : "por mês que cada um consome"} (h:mm). O preço base sai do tempo × hora de venda. "medido" é a média real por empresa nos últimos 6 meses (Precificação › Tempo real); com *, vem de empresas de outros planos.`
+        : `Marque os serviços de cada plano e o tempo ${doc.modalidade === "projeto" ? "total que cada um consome no projeto" : "por mês que cada um consome"} (h:mm). O preço base sai do tempo × hora de venda. Quando as tarefas tiverem tempo registrado e um serviço ligado, aparece aqui o tempo medido.`,
+      h("div", { class: "table-wrap" }, h("table", { class: "edit-table matrix" }, h("thead", {}, cabecalho), h("tbody", {}, linhas), h("tfoot", {}, fixos, totais, precos, ...(doc.modalidade === "projeto" ? [] : implantacao)))),
       pode
         ? h(
             "div",
@@ -571,7 +582,7 @@ export async function renderEditorTabela(ctx, id) {
             : null,
         ),
         campoTexto({ valor: c.ajuda, desabilitado: !pode, maxLength: 300, placeholder: "Explicação para quem responde (opcional)", aoMudar: (v) => ((c.ajuda = v), mudou()) }),
-        h("div", { class: "row between" }, planos, cobranca),
+        h("div", { class: "row between" }, planos, doc.modalidade === "projeto" ? null : cobranca),
         conteudo,
       );
     };

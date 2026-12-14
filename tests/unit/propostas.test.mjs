@@ -67,6 +67,9 @@ test("montarOferta separa o que o cliente vê das margens internas", () => {
   assert.deepEqual(o.public.planos[0].servicos, [{ nome: "Contas a pagar", descricao: "Agendamento" }, { nome: "DRE", descricao: "" }]);
   assert.deepEqual(o.public.planos[0].extras, ["Sistema ERP"]);
   assert.equal(o.public.regime, "Simples Nacional");
+  assert.equal(o.public.modalidade, "mensal");
+  const proj = montarOferta(custos, validarTabela({ ...tabela, modalidade: "projeto" }), prop);
+  assert.equal(proj.public.modalidade, "projeto");
   assert.equal(o.public.avulsos.length, 1);
   // Nada interno no que vai para o cliente.
   assert.ok(!JSON.stringify(o.public).match(/minutos|custo|margem/i));

@@ -3,7 +3,7 @@
 // Não grava nada: as propostas para clientes ficarão no módulo Propostas.
 import { api } from "../../api.js";
 import { anexar, colocar, h } from "../../dom.js";
-import { calcularPlanos, formatarHoras, formatarNumero, validarCustos, validarTabela } from "../../shared/precificacao.js";
+import { calcularPlanos, formatarHoras, formatarNumero, sufixoPreco, validarCustos, validarTabela } from "../../shared/precificacao.js";
 import { campoNumero, campoSelect, rotulo } from "../campos.js";
 import { moeda } from "./comum.js";
 
@@ -64,7 +64,7 @@ export async function renderSimulador(ctx) {
     const respostas = { regimeId: tabela.regimes[0]?.id, faturamento: null, criterios: {}, extras: [] };
     const atualizar = () => {
       const r = calcularPlanos(custos, tabela, respostas);
-      mostrarResultado(resultado, r);
+      mostrarResultado(resultado, r, tabela.modalidade);
       faixaPrecos(faixa, r.planos.map((p) => ({ nome: p.plano.nome, preco: p.preco, recomendado: p.plano.recomendado })));
     };
     const campos = camposDiagnostico(tabela, respostas, atualizar);
@@ -179,7 +179,8 @@ export function avisosDoCalculo(pendentes = [], fora = []) {
   ];
 }
 
-function mostrarResultado(area, r) {
+function mostrarResultado(area, r, modalidade = "mensal") {
+  const projeto = modalidade === "projeto";
   colocar(area, 
     ...avisosDoCalculo(r.pendentes, r.foraDasFaixas),
     h(
@@ -194,11 +195,11 @@ function mostrarResultado(area, r) {
             "div",
             { class: "card-body" },
             h("div", { class: "row between" }, h("h3", {}, p.plano.nome), p.plano.recomendado ? h("span", { class: "badge badge-brand" }, "Recomendado") : null),
-            h("div", { class: "price" }, moeda(p.preco), h("small", {}, "/mês")),
+            h("div", { class: "price" }, moeda(p.preco), h("small", {}, sufixoPreco(modalidade))),
             h(
               "dl",
               { class: "kv kv-compact" },
-              h("dt", {}, "Tempo por mês"),
+              h("dt", {}, projeto ? "Tempo do projeto" : "Tempo por mês"),
               h("dd", {}, formatarHoras(p.minutos)),
               h("dt", {}, "Hora efetiva"),
               h("dd", {}, p.horaEfetiva === null ? "—" : moeda(p.horaEfetiva)),
@@ -208,7 +209,7 @@ function mostrarResultado(area, r) {
               h("dd", {}, `${formatarNumero(p.margemPct, 1)}%`),
             ),
             h("span", { class: `badge ${classe}` }, texto),
-            composicaoImplantacao(p.implantacao),
+            projeto ? null : composicaoImplantacao(p.implantacao),
             h(
               "details",
               {},
@@ -230,7 +231,7 @@ function mostrarResultado(area, r) {
                   p.preco !== p.precoCalculado
                     ? h("tr", {}, h("td", { colspan: 2 }, "Arredondamento"), h("td", { class: "num-col" }, moeda(p.preco - p.precoCalculado)))
                     : null,
-                  h("tr", { class: "total" }, h("td", { colspan: 2 }, "Total mensal"), h("td", { class: "num-col" }, moeda(p.preco))),
+                  h("tr", { class: "total" }, h("td", { colspan: 2 }, projeto ? "Total do projeto" : "Total mensal"), h("td", { class: "num-col" }, moeda(p.preco))),
                 ),
               ),
             ),

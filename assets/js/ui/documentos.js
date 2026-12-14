@@ -3,7 +3,7 @@
 import { h } from "../dom.js";
 import { blocosDoContrato } from "../shared/contratos.js";
 import { formatarDocumento } from "../shared/empresas.js";
-import { formatarMoeda } from "../shared/precificacao.js";
+import { formatarMoeda, sufixoPreco } from "../shared/precificacao.js";
 
 export const dataBr = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "—");
 export const dataHoraBr = (v) =>
@@ -54,7 +54,7 @@ export function documentoProposta(d, { acao, destaque } = {}) {
           { class: `offer-card${p.recomendado ? " recommended" : ""}${destaque === p.id ? " chosen" : ""}` },
           p.recomendado ? h("div", { class: "offer-ribbon" }, destaque === p.id ? "Escolhido" : "Recomendado para você") : null,
           h("div", { class: "offer-top" }, h("h3", {}, p.nome), destaque === p.id && !p.recomendado ? h("span", { class: "badge badge-ok" }, "Escolhido") : null),
-          h("div", { class: "price" }, formatarMoeda(p.preco), h("small", {}, "/mês")),
+          h("div", { class: "price" }, formatarMoeda(p.preco), h("small", {}, sufixoPreco(oferta.modalidade))),
           p.implantacao > 0
             ? h("p", { class: "offer-setup" }, `+ implantação de ${formatarMoeda(p.implantacao)} (cobrança única)`)
             : p.implantacaoIsenta

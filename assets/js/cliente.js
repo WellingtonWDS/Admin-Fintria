@@ -2,6 +2,7 @@
 // O código do link é o que dá acesso; os dados vêm da /api/public.
 import { colocar, h, openDialog, toast } from "./dom.js";
 import { formatarDocumento } from "./shared/empresas.js";
+import { porPeriodo } from "./shared/precificacao.js";
 import { dataBr, dataHoraBr, documentoContrato, documentoProposta } from "./ui/documentos.js";
 
 const app = document.getElementById("app");
@@ -74,7 +75,7 @@ function aceitar(p, plano) {
         "div",
         { class: "dialog-body" },
         erro,
-        h("p", {}, `Confirmar o interesse no plano ${plano.nome}, por ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(plano.preco)} por mês?`),
+        h("p", {}, `Confirmar o interesse no plano ${plano.nome}, por ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(plano.preco)} ${porPeriodo(p.offer?.modalidade)}?`),
         h("label", { class: "field" }, h("span", {}, "Seu nome"), nome),
         h("label", { class: "field" }, h("span", {}, "Seu e-mail"), email),
         h("p", { class: "hint" }, "Isto não é o contrato: ele vem depois, para leitura e aceite."),

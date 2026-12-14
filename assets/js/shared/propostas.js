@@ -190,6 +190,7 @@ export function montarOferta(custos, tabela, proposta) {
       avulsos: r.avulsos.map((a) => ({ descricao: a.descricao, preco: a.preco })),
       totalAvulsos: r.totalAvulsos,
       regime: regime?.nome || "",
+      modalidade: tabela.modalidade || "mensal",
     },
     internal: {
       planos: interno,

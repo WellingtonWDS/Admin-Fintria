@@ -169,6 +169,17 @@ test("validação recusa dados inconsistentes", () => {
   assert.throws(() => validarCustos({ ...custos, faturavelPct: 0 }), /Horas faturáveis/);
 });
 
+test("modalidade da tabela: mensal por padrão ou projeto", async () => {
+  const { sufixoPreco, porPeriodo } = await import("../../assets/js/shared/precificacao.js");
+  assert.equal(tabela.modalidade, "mensal");
+  assert.equal(validarTabela({ ...tabela, modalidade: "projeto" }).modalidade, "projeto");
+  assert.equal(validarTabela({ ...tabela, modalidade: "outra" }).modalidade, "mensal");
+  assert.equal(sufixoPreco("mensal"), "/mês");
+  assert.equal(sufixoPreco(undefined), "/mês");
+  assert.equal(sufixoPreco("projeto"), " pelo projeto");
+  assert.equal(porPeriodo("projeto"), "pelo projeto");
+});
+
 test("validação ordena as faixas e aceita números em texto", () => {
   const d = structuredClone(tabela);
   d.regimes[0].faixas.reverse();

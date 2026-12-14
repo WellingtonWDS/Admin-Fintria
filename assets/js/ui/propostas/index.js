@@ -7,7 +7,7 @@ import { api } from "../../api.js";
 import { anexar, colocar, h, icon, registrarPendencias, toast } from "../../dom.js";
 import { campoData } from "../datas.js";
 import { etapas } from "../etapas.js";
-import { formatarHoras, formatarMoeda, formatarNumero, validarCustos, validarTabela } from "../../shared/precificacao.js";
+import { formatarHoras, formatarMoeda, formatarNumero, porPeriodo, sufixoPreco, validarCustos, validarTabela } from "../../shared/precificacao.js";
 import { SITUACOES_PROPOSTA, montarOferta, propostaVazia } from "../../shared/propostas.js";
 import { hojeBrasil } from "../../shared/tarefas.js";
 import { campoNumero, campoSelect, rotulo } from "../campos.js";
@@ -253,10 +253,10 @@ async function editor({ area }, id) {
             h(
               "div",
               { class: "two" },
-              h("div", { class: "stack-sm" }, h("span", { class: "muted small" }, "Preço calculado"), h("div", { class: "price" }, formatarMoeda(int.precoCalculado), h("small", {}, "/mês")), h("span", { class: "hint" }, `${formatarHoras(int.minutos)} por mês · margem ${formatarNumero(int.margemPct, 1)}%`)),
+              h("div", { class: "stack-sm" }, h("span", { class: "muted small" }, "Preço calculado"), h("div", { class: "price" }, formatarMoeda(int.precoCalculado), h("small", {}, sufixoPreco(tabela.modalidade))), h("span", { class: "hint" }, `${formatarHoras(int.minutos)} ${porPeriodo(tabela.modalidade)} · margem ${formatarNumero(int.margemPct, 1)}%`)),
               rotulo("Preço oferecido (R$)", ajuste, "Vazio = preço calculado."),
             ),
-            h("div", { class: "two" }, rotulo("Implantação oferecida (R$)", ajusteImpl, implCalculada), h("span", { class: "hint" }, `Tempo da implantação: ${formatarHoras(int.implantacaoMinutos)}`)),
+            tabela.modalidade === "projeto" ? null : h("div", { class: "two" }, rotulo("Implantação oferecida (R$)", ajusteImpl, implCalculada), h("span", { class: "hint" }, `Tempo da implantação: ${formatarHoras(int.implantacaoMinutos)}`)),
             situacao,
             pub.servicos.length ? h("p", { class: "hint" }, pub.servicos.map((s) => s.nome).join(" · ")) : null,
           ),
@@ -430,7 +430,7 @@ async function detalhe({ area }, id) {
                     "dd",
                     {},
                     `${dataHoraBr(p.decidedAt)} por ${d.name}${d.email ? ` (${d.email})` : ""}`,
-                    d.planName ? h("strong", {}, ` · plano ${d.planName}, ${formatarMoeda(d.price)}/mês`) : null,
+                    d.planName ? h("strong", {}, ` · plano ${d.planName}, ${formatarMoeda(d.price)}${sufixoPreco(p.snapshot?.public?.modalidade)}`) : null,
                     d.reason ? h("span", { class: "hint" }, `Motivo: ${d.reason}`) : null,
                     h("span", { class: "hint" }, `IP ${d.ip}`),
                   ),

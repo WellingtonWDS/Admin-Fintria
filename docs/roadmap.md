@@ -154,6 +154,11 @@ Objetivo: cobrir o 13º e o 1/3 de férias da equipe sem honorário extra no fim
 - A provisão entra no custo mensal (e na reserva), logo no custo da hora e em todos os preços;
   a tela mostra quanto ela acumula em 12 meses.
 
+### ✅ Tabelas de projeto (sem migração)
+- Tabela de preço com "Modalidade de cobrança": mensal (padrão) ou projeto (valor único).
+- Em projeto, o preço aparece "pelo projeto" (não "/mês") no simulador, na proposta, na página
+  do cliente e no aceite; a implantação fica oculta.
+
 Todas as fases planejadas (0 a 9) estão concluídas. Próximos passos saem do uso no dia a dia.
 
 ### 💤 Fora do escopo por enquanto
