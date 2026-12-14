@@ -55,6 +55,11 @@ export function documentoProposta(d, { acao, destaque } = {}) {
           p.recomendado ? h("div", { class: "offer-ribbon" }, destaque === p.id ? "Escolhido" : "Recomendado para você") : null,
           h("div", { class: "offer-top" }, h("h3", {}, p.nome), destaque === p.id && !p.recomendado ? h("span", { class: "badge badge-ok" }, "Escolhido") : null),
           h("div", { class: "price" }, formatarMoeda(p.preco), h("small", {}, "/mês")),
+          p.implantacao > 0
+            ? h("p", { class: "offer-setup" }, `+ implantação de ${formatarMoeda(p.implantacao)} (cobrança única)`)
+            : p.implantacaoIsenta
+              ? h("p", { class: "offer-setup" }, "Implantação isenta")
+              : null,
           herda ? h("p", { class: "offer-inherit" }, `Tudo do ${anterior.nome}, mais:`) : null,
           h(
             "ul",

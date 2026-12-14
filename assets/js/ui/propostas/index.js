@@ -149,7 +149,7 @@ async function editor({ area }, id) {
     }
     // Planos que não existem nesta tabela saem da oferta.
     p.offers = p.offers.filter((o) => tabela.planos.some((x) => x.id === o.planId));
-    if (!p.offers.length) p.offers = tabela.planos.map((x) => ({ planId: x.id, price: null }));
+    if (!p.offers.length) p.offers = tabela.planos.map((x) => ({ planId: x.id, price: null, setupPrice: null }));
     colocar(blocoDiag, ...camposDiagnostico(tabela, p.answers, mudou));
     calcular();
   }
@@ -185,7 +185,13 @@ async function editor({ area }, id) {
 
   function calcular() {
     if (!tabela) return;
-    const oferta = montarOferta(custos, tabela, { ...p, offers: tabela.planos.map((x) => ({ planId: x.id, price: p.offers.find((o) => o.planId === x.id)?.price ?? null })) });
+    const oferta = montarOferta(custos, tabela, {
+      ...p,
+      offers: tabela.planos.map((x) => {
+        const o = p.offers.find((y) => y.planId === x.id);
+        return { planId: x.id, price: o?.price ?? null, setupPrice: o?.setupPrice ?? null };
+      }),
+    });
     const pend = oferta.internal.pendentes;
     atualizarFaixa();
     colocar(
@@ -199,7 +205,7 @@ async function editor({ area }, id) {
           type: "checkbox",
           checked: !!oferecido,
           onchange: (e) => {
-            if (e.target.checked) p.offers = tabela.planos.filter((x) => x.id === plano.id || p.offers.some((o) => o.planId === x.id)).map((x) => p.offers.find((o) => o.planId === x.id) || { planId: x.id, price: null });
+            if (e.target.checked) p.offers = tabela.planos.filter((x) => x.id === plano.id || p.offers.some((o) => o.planId === x.id)).map((x) => p.offers.find((o) => o.planId === x.id) || { planId: x.id, price: null, setupPrice: null });
             else p.offers = p.offers.filter((o) => o.planId !== plano.id);
             mudou();
           },
@@ -214,7 +220,26 @@ async function editor({ area }, id) {
             if (o) o.price = v;
             barra.marcar(true);
             atualizarFaixa();
+            mostrarImplCalculada();
             situacao.replaceWith((situacao = badge(montarOferta(custos, tabela, { ...p, offers: [{ planId: plano.id, price: v }] }).internal.planos[0])));
+          },
+        });
+        const implCalculada = h("span");
+        const mostrarImplCalculada = () => {
+          const o = p.offers.find((x) => x.planId === plano.id);
+          const calc = montarOferta(custos, tabela, { ...p, offers: [{ planId: plano.id, price: o?.price ?? null, setupPrice: null }] }).internal.planos[0];
+          implCalculada.textContent = `Calculada: ${formatarMoeda(calc.implantacaoCalculada)}. Vazio = calculada; 0 = isenta.`;
+        };
+        mostrarImplCalculada();
+        const ajusteImpl = campoNumero({
+          valor: oferecido?.setupPrice ?? null,
+          nulo: true,
+          placeholder: formatarNumero(int.implantacaoCalculada, 2),
+          desabilitado: !oferecido,
+          aoMudar: (v) => {
+            const o = p.offers.find((x) => x.planId === plano.id);
+            if (o) o.setupPrice = v;
+            barra.marcar(true);
           },
         });
         let situacao = badge(int);
@@ -231,6 +256,7 @@ async function editor({ area }, id) {
               h("div", { class: "stack-sm" }, h("span", { class: "muted small" }, "Preço calculado"), h("div", { class: "price" }, formatarMoeda(int.precoCalculado), h("small", {}, "/mês")), h("span", { class: "hint" }, `${formatarHoras(int.minutos)} por mês · margem ${formatarNumero(int.margemPct, 1)}%`)),
               rotulo("Preço oferecido (R$)", ajuste, "Vazio = preço calculado."),
             ),
+            h("div", { class: "two" }, rotulo("Implantação oferecida (R$)", ajusteImpl, implCalculada), h("span", { class: "hint" }, `Tempo da implantação: ${formatarHoras(int.implantacaoMinutos)}`)),
             situacao,
             pub.servicos.length ? h("p", { class: "hint" }, pub.servicos.map((s) => s.nome).join(" · ")) : null,
           ),
@@ -421,7 +447,7 @@ async function detalhe({ area }, id) {
                 h(
                   "table",
                   { class: "mini-table" },
-                  h("thead", {}, h("tr", {}, h("th", {}, "Plano"), h("th", { class: "num-col" }, "Oferecido"), h("th", { class: "num-col" }, "Calculado"), h("th", { class: "num-col" }, "Tempo"), h("th", { class: "num-col" }, "Margem"), h("th", {}, ""))),
+                  h("thead", {}, h("tr", {}, h("th", {}, "Plano"), h("th", { class: "num-col" }, "Oferecido"), h("th", { class: "num-col" }, "Calculado"), h("th", { class: "num-col" }, "Implantação"), h("th", { class: "num-col" }, "Tempo"), h("th", { class: "num-col" }, "Margem"), h("th", {}, ""))),
                   h(
                     "tbody",
                     {},
@@ -432,6 +458,12 @@ async function detalhe({ area }, id) {
                         h("td", {}, p.snapshot.public.planos[i]?.nome),
                         h("td", { class: "num-col" }, formatarMoeda(p.snapshot.public.planos[i]?.preco)),
                         h("td", { class: "num-col" }, formatarMoeda(x.precoCalculado)),
+                        h(
+                          "td",
+                          { class: "num-col" },
+                          formatarMoeda(p.snapshot.public.planos[i]?.implantacao ?? 0),
+                          x.implantacaoAjustada ? h("span", { class: "hint" }, `calculada ${formatarMoeda(x.implantacaoCalculada)}`) : null,
+                        ),
                         h("td", { class: "num-col" }, formatarHoras(x.minutos)),
                         h("td", { class: "num-col" }, `${formatarNumero(x.margemPct, 1)}%`),
                         h("td", {}, x.situacao === "abaixo" ? h("span", { class: "badge badge-danger" }, "Abaixo da hora mínima") : null),

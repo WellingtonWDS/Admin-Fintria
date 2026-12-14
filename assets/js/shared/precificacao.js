@@ -11,10 +11,16 @@
 // Preço de um plano para um cliente
 //   minutos = serviços do plano + faixa de faturamento do regime + critérios + extras mensais
 //   preço = minutos ÷ 60 × hora de venda + valores fixos (R$) dos itens, arredondado para cima
+//
+// Implantação de um plano (cobrança única)
+//   tempo e valor fixo do plano + critérios marcados "cobra na implantação"
+//   preço = minutos ÷ 60 × hora de venda + valores fixos + % da mensalidade, arredondado para cima
 
 export const CATEGORIAS = { estrutura: "Estrutura", pessoal: "Pessoal", comercial: "Comercial", outros: "Outros" };
 export const TIPOS_CRITERIO = { numero: "Quantidade (faixas)", simnao: "Sim ou não", escolha: "Múltipla escolha" };
 export const ARREDONDAMENTOS = [0, 1, 5, 10, 50];
+export const COBRANCAS_CRITERIO = { mensal: "Na mensalidade", implantacao: "Na implantação (uma vez)" };
+export const implantacaoVazia = () => ({ minutos: 0, valor: 0, pctMensalidade: 0 });
 
 const ID = /^[a-z0-9_-]{1,40}$/;
 export const novoId = () => Math.random().toString(36).slice(2, 10);
@@ -115,6 +121,10 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
   const extrasMensais = tabela.extras.filter((e) => escolhidos.has(e.id) && e.tipo === "mensal");
   const extrasAvulsos = tabela.extras.filter((e) => escolhidos.has(e.id) && e.tipo === "avulso");
   const precoDe = (min, valor) => (min / 60) * hora.horaVenda + valor;
+  const criteriosDo = (p, naImplantacao) =>
+    porCriterio
+      .filter(({ criterio, linha }) => linha && (criterio.cobranca === "implantacao") === naImplantacao && (!criterio.planos.length || criterio.planos.includes(p.id)))
+      .map(({ linha }) => linha);
 
   const planos = tabela.planos.map((p) => {
     const linhas = [
@@ -125,9 +135,7 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
         valor: p.valorFixo,
       },
       ...comuns,
-      ...porCriterio
-        .filter(({ criterio, linha }) => linha && (!criterio.planos.length || criterio.planos.includes(p.id)))
-        .map(({ linha }) => linha),
+      ...criteriosDo(p, false),
       ...extrasMensais.map((e) => ({ tipo: "extra", descricao: `Extra: ${e.nome}`, minutos: e.minutos, valor: e.valor })),
     ].map((l) => ({ ...l, preco: precoDe(l.minutos, l.valor) }));
     const minutos = soma(linhas, (l) => l.minutos);
@@ -137,8 +145,24 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
     const custo = (minutos / 60) * hora.custoHora;
     const receitaLiquida = preco * hora.fatorImposto;
     const horaEfetiva = minutos > 0 ? (preco - valorFixo) / (minutos / 60) : null;
+    const imp = p.implantacao || implantacaoVazia();
+    const linhasImpl = [
+      ...(imp.minutos || imp.valor ? [{ tipo: "base", descricao: "Implantação do plano", minutos: imp.minutos, valor: imp.valor }] : []),
+      ...criteriosDo(p, true),
+    ].map((l) => ({ ...l, preco: precoDe(l.minutos, l.valor) }));
+    const minutosImpl = soma(linhasImpl, (l) => l.minutos);
+    const implantacao = {
+      linhas: linhasImpl,
+      minutos: minutosImpl,
+      valorFixo: soma(linhasImpl, (l) => l.valor),
+      precoItens: soma(linhasImpl, (l) => l.preco),
+      pctMensalidade: imp.pctMensalidade || 0,
+      custo: (minutosImpl / 60) * hora.custoHora,
+    };
+    Object.assign(implantacao, precoImplantacao(implantacao, preco, tabela.arredondarPara));
     return {
       plano: p,
+      implantacao,
       linhas,
       minutos,
       valorFixo,
@@ -154,6 +178,14 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
 
   const avulsos = extrasAvulsos.map((e) => ({ descricao: e.nome, minutos: e.minutos, valor: e.valor, preco: precoDe(e.minutos, e.valor) }));
   return { hora, planos, avulsos, totalAvulsos: soma(avulsos, (a) => a.preco), pendentes, foraDasFaixas };
+}
+
+// Preço da implantação para uma mensalidade (a calculada ou a oferecida na proposta).
+// impl: { precoItens, pctMensalidade } de calcularPlanos.
+export function precoImplantacao(impl, mensalidade, passo = 0) {
+  const valorPct = ((impl?.pctMensalidade || 0) / 100) * (Number(mensalidade) || 0);
+  const precoCalculado = (impl?.precoItens || 0) + valorPct;
+  return { valorPct, precoCalculado, preco: precoCalculado > 0 ? arredondar(precoCalculado, passo) : 0 };
 }
 
 // Texto da faixa: "até 100", "de 101 a 350", "601 ou mais" (ou em reais para o faturamento).
@@ -273,7 +305,13 @@ export function validarTabela(doc) {
       minutos: tempo(s.minutos, `Plano ${nome}`),
     }));
     if (new Set(itens.map((s) => s.servicoId)).size !== itens.length) falha(`Plano ${nome}: serviço repetido.`);
-    return { id: id(p.id, `Plano ${nome}`), nome, recomendado: p.recomendado === true, valorFixo: valor(p.valorFixo ?? 0, `Plano ${nome}`), servicos: itens };
+    const imp = p.implantacao && typeof p.implantacao === "object" ? p.implantacao : {};
+    const implantacao = {
+      minutos: tempo(imp.minutos ?? 0, `Plano ${nome}, implantação`),
+      valor: valor(imp.valor ?? 0, `Plano ${nome}, implantação`),
+      pctMensalidade: num(imp.pctMensalidade ?? 0, `Plano ${nome}, implantação (% da mensalidade)`, { max: 1000 }),
+    };
+    return { id: id(p.id, `Plano ${nome}`), nome, recomendado: p.recomendado === true, valorFixo: valor(p.valorFixo ?? 0, `Plano ${nome}`), implantacao, servicos: itens };
   });
   if (!planos.length) falha("Cadastre ao menos um plano.");
   unicos(planos, "Planos");
@@ -297,6 +335,7 @@ export function validarTabela(doc) {
       pergunta,
       ajuda: texto(c.ajuda, `Critério "${pergunta}" (explicação)`, 300, true),
       tipo: c.tipo,
+      cobranca: c.cobranca === "implantacao" ? "implantacao" : "mensal",
       planos: lista(c.planos ?? [], `Critério "${pergunta}" (planos)`, 10).map((p) =>
         planoIds.has(p) ? p : falha(`Critério "${pergunta}": plano inexistente.`),
       ),

@@ -404,6 +404,7 @@ select.input { padding-right: 28px; }
 .matrix th.plan-col { min-width: 190px; vertical-align: top; text-transform: none; letter-spacing: 0; }
 .matrix th.plan-col .input { font-weight: 600; margin-bottom: 6px; }
 .matrix td:first-child { min-width: 240px; }
+.matrix tr.group-row td { padding-top: 16px; border-top: 2px solid var(--line); }
 .cell-check input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand-700); flex: none; }
 .title-input { font-weight: 600; max-width: 420px; }
 .criterio-head .input:not(.title-input) { width: auto; }
@@ -1014,6 +1015,7 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
 .offer-card h3 { margin: 0; font-size: 1.05rem; color: var(--ink-2); }
 .offer-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .offer-inherit { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--ink-2); }
+.offer-setup { margin: -4px 0 0; font-size: 0.85rem; color: var(--ink-2); }
 /* Plano recomendado: o único com cor forte, maior e no centro; os outros ficam neutros. */
 .offer-grid.tem-destaque { align-items: center; padding-top: 14px; }
 .offer-card.recommended { background: var(--surface); border: 2px solid var(--fintria-secundaria); box-shadow: 0 14px 34px rgb(33 93 193 / 18%); padding-top: 26px; z-index: 1; }

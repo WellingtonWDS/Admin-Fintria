@@ -150,6 +150,43 @@ test("validação ordena as faixas e aceita números em texto", () => {
   assert.equal(v.extras[0].valor, 309.9);
 });
 
+test("implantação: tempo e valor do plano, critérios da implantação e % da mensalidade", () => {
+  const hv = calcularHora(custos).horaVenda;
+  const d = structuredClone(tabela);
+  d.planos[1].implantacao = { minutos: 180, valor: 100, pctMensalidade: 50 };
+  d.criterios.push({
+    id: "atraso", pergunta: "Meses em atraso", tipo: "numero", cobranca: "implantacao", planos: [],
+    faixas: [{ ate: null, porUnidade: true, minutos: 60, valor: 0 }],
+  });
+  const t = validarTabela(d);
+  assert.equal(t.criterios.at(-1).cobranca, "implantacao");
+  assert.equal(t.criterios[0].cobranca, "mensal");
+  // Tabela antiga, sem o campo: implantação zerada.
+  assert.deepEqual(t.planos[0].implantacao, { minutos: 0, valor: 0, pctMensalidade: 0 });
+
+  const resp = { regimeId: "imunes", faturamento: 1000, criterios: { lanc: 10, conv: "nao", freq: "m", atraso: 3 }, extras: [] };
+  const r = calcularPlanos(custos, t, resp);
+  const sem = calcularPlanos(custos, validarTabela(tabela), { ...resp, criterios: { lanc: 10, conv: "nao", freq: "m" } });
+  const [ess, exe] = r.planos;
+  // O critério da implantação não mexe na mensalidade.
+  assert.equal(exe.preco, sem.planos[1].preco);
+  assert.equal(exe.minutos, sem.planos[1].minutos);
+  // Essencial: só os 3 meses em atraso (180 min).
+  assert.equal(ess.implantacao.minutos, 180);
+  perto(ess.implantacao.precoCalculado, 3 * hv);
+  assert.equal(ess.implantacao.preco, arredondar(3 * hv, 10));
+  // Executivo: 180 + 180 min, 100 fixo e 50% da mensalidade.
+  assert.equal(exe.implantacao.minutos, 360);
+  assert.deepEqual(exe.implantacao.linhas.map((l) => l.descricao), ["Implantação do plano", "Meses em atraso: 3"]);
+  perto(exe.implantacao.valorPct, exe.preco / 2);
+  perto(exe.implantacao.precoCalculado, 6 * hv + 100 + exe.preco / 2);
+  assert.equal(exe.implantacao.preco % 10, 0);
+  perto(exe.implantacao.custo, 6 * calcularHora(custos).custoHora);
+  // Sem nada de implantação: zero, sem arredondar para cima.
+  assert.equal(sem.planos[0].implantacao.preco, 0);
+  assert.throws(() => validarTabela({ ...d, planos: [{ ...d.planos[0], implantacao: { pctMensalidade: -1 } }] }), /mensalidade/);
+});
+
 test("campos no formato brasileiro", () => {
   assert.equal(lerNumero("2.700,50"), 2700.5);
   assert.equal(lerNumero("2700.5"), 2700.5);

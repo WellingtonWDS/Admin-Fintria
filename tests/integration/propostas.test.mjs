@@ -91,7 +91,7 @@ describe("propostas e contratos", () => {
       companyId: null,
       tableId: t.id,
       answers: { regimeId: t.doc.regimes[0].id, faturamento: 50000, criterios: {}, extras: [] },
-      offers: [{ planId: p0.id, price: null }, { planId: p1.id, price: 999 }],
+      offers: [{ planId: p0.id, price: null }, { planId: p1.id, price: 999, setupPrice: 450 }],
       validUntil: somarDias(hoje, 15),
       intro: "Olá, Marta!\nSegue a proposta.",
       conditions: "Valores válidos para pagamento por boleto.",
@@ -162,6 +162,8 @@ describe("propostas e contratos", () => {
     contrato = novo.data.contract;
     assert.equal(contrato.status, "rascunho");
     assert.equal(contrato.terms.monthly, 999);
+    // Implantação oferecida no plano escolhido vai para o contrato (sem avulsos nesta proposta).
+    assert.equal(contrato.terms.setupFee, 450);
     assert.equal(contrato.terms.planId, tabela.doc.planos[1].id);
     assert.equal(contrato.signer.email, "marta@padaria.test");
     assert.ok(contrato.template?.body.includes("{{cliente.nome}}"));

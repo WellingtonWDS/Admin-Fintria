@@ -208,6 +208,7 @@ function mostrarResultado(area, r) {
               h("dd", {}, `${formatarNumero(p.margemPct, 1)}%`),
             ),
             h("span", { class: `badge ${classe}` }, texto),
+            composicaoImplantacao(p.implantacao),
             h(
               "details",
               {},
@@ -258,6 +259,36 @@ function mostrarResultado(area, r) {
       "p",
       { class: "muted small" },
       `Hora de venda ${moeda(r.hora.horaVenda)} · hora mínima ${moeda(r.hora.horaMinima)} · custo da hora ${moeda(r.hora.custoHora)}. Hora efetiva = (preço − valores fixos) ÷ tempo.`,
+    ),
+  );
+}
+
+// Implantação do plano (cobrança única): preço, tempo e de onde vem cada parte.
+function composicaoImplantacao(imp) {
+  if (!imp || imp.preco <= 0) return h("p", { class: "muted small" }, "Implantação: sem cobrança.");
+  return h(
+    "details",
+    {},
+    h("summary", {}, `Implantação: ${moeda(imp.preco)} (uma vez) · ${formatarHoras(imp.minutos)}`),
+    h(
+      "table",
+      { class: "mini-table" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Item"), h("th", { class: "num-col" }, "Tempo"), h("th", { class: "num-col" }, "Preço"))),
+      h(
+        "tbody",
+        {},
+        imp.linhas.map((l) =>
+          h("tr", {}, h("td", {}, l.descricao, l.valor ? h("span", { class: "hint" }, `inclui ${moeda(l.valor)} fixo`) : null), h("td", { class: "num-col" }, formatarHoras(l.minutos)), h("td", { class: "num-col" }, moeda(l.preco))),
+        ),
+        imp.pctMensalidade ? h("tr", {}, h("td", {}, `${formatarNumero(imp.pctMensalidade, 0)}% da mensalidade`), h("td", { class: "num-col" }, "—"), h("td", { class: "num-col" }, moeda(imp.valorPct))) : null,
+      ),
+      h(
+        "tfoot",
+        {},
+        imp.preco !== imp.precoCalculado ? h("tr", {}, h("td", { colspan: 2 }, "Arredondamento"), h("td", { class: "num-col" }, moeda(imp.preco - imp.precoCalculado))) : null,
+        h("tr", { class: "total" }, h("td", { colspan: 2 }, "Total da implantação"), h("td", { class: "num-col" }, moeda(imp.preco))),
+        h("tr", {}, h("td", { colspan: 2 }, "Custo estimado"), h("td", { class: "num-col" }, moeda(imp.custo))),
+      ),
     ),
   );
 }

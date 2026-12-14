@@ -3,11 +3,13 @@ import { api } from "../../api.js";
 import { anexar, baixarJson, colocar, escolherJson, formatDateTime, h, icon, openDialog, registrarPendencias, toast } from "../../dom.js";
 import {
   ARREDONDAMENTOS,
+  COBRANCAS_CRITERIO,
   TIPOS_CRITERIO,
   calcularHora,
   descreverFaixa,
   formatarHoras,
   formatarNumero,
+  implantacaoVazia,
   limiteFinal,
   novoId,
   opcoesSimNao,
@@ -30,7 +32,7 @@ function tabelaVazia() {
     versao: 1,
     arredondarPara: 10,
     servicos: [],
-    planos: ["Essencial", "Estratégico", "Executivo"].map((nome, i) => ({ id: novoId(), nome, recomendado: i === 1, valorFixo: 0, servicos: [] })),
+    planos: ["Essencial", "Estratégico", "Executivo"].map((nome, i) => ({ id: novoId(), nome, recomendado: i === 1, valorFixo: 0, implantacao: implantacaoVazia(), servicos: [] })),
     regimes: REGIMES_PADRAO.map(([id, nome]) => ({ id, nome, faixas: [{ ate: null, minutos: 0, valor: 0 }] })),
     criterios: [],
     extras: [],
@@ -198,9 +200,21 @@ export async function renderEditorTabela(ctx, id) {
   }
 
   function secaoPlanos() {
+    // Tabelas salvas antes da implantação não têm o campo.
+    for (const p of doc.planos) p.implantacao ||= implantacaoVazia();
     const totais = h("tr", { class: "total" });
     const precos = h("tr", { class: "total" });
+    const precosImpl = h("tr", { class: "total" });
     const atualizarTotais = () => {
+      colocar(precosImpl,
+        h("td", {}, "Implantação base (sem critérios)", h("span", { class: "hint" }, "Cobrança única, sobre o preço base do plano.")),
+        ...doc.planos.map((p) => {
+          if (!hora) return h("td", { class: "num-col" }, "—");
+          const base = (p.servicos.reduce((t, s) => t + s.minutos, 0) / 60) * hora.horaVenda + (p.valorFixo || 0);
+          const imp = p.implantacao;
+          return h("td", { class: "num-col" }, moeda((imp.minutos / 60) * hora.horaVenda + (imp.valor || 0) + ((imp.pctMensalidade || 0) / 100) * base));
+        }),
+      );
       colocar(totais, h("td", {}, "Tempo total do plano"), ...doc.planos.map((p) => h("td", { class: "num-col" }, formatarHoras(p.servicos.reduce((t, s) => t + s.minutos, 0)))));
       colocar(precos, 
         h("td", {}, "Preço base (sem critérios)", h("span", { class: "hint" }, hora ? `Hora de venda: ${moeda(hora.horaVenda)}` : "")),
@@ -304,19 +318,34 @@ export async function renderEditorTabela(ctx, id) {
       h("td", {}, "Valor fixo adicional (R$)", h("span", { class: "hint" }, "Opcional. Ex.: sistema incluso no plano.")),
       ...doc.planos.map((p) => h("td", { class: "num-col" }, campoNumero({ valor: p.valorFixo, desabilitado: !pode, aoMudar: (v) => ((p.valorFixo = v ?? 0), atualizarTotais(), mudou()) }))),
     );
+    const linhaImpl = (rotuloTexto, dica, campo) =>
+      h("tr", { class: "impl-row" }, h("td", {}, rotuloTexto, dica ? h("span", { class: "hint" }, dica) : null), ...doc.planos.map((p) => h("td", { class: "num-col" }, campo(p))));
+    const implantacao = [
+      h("tr", { class: "group-row" }, h("td", { colspan: doc.planos.length + 1 }, h("strong", {}, "Implantação"), h("span", { class: "hint" }, " Cobrança única no início do contrato. Critérios marcados \"na implantação\" somam aqui."))),
+      linhaImpl("Tempo da implantação (h:mm)", "Cadastros, migração, configuração.", (p) =>
+        campoTempo({ valor: p.implantacao.minutos, desabilitado: !pode, "aria-label": `Tempo da implantação no plano ${p.nome}`, aoMudar: (v) => ((p.implantacao.minutos = v ?? 0), atualizarTotais(), mudou()) }),
+      ),
+      linhaImpl("Valor fixo da implantação (R$)", "Opcional.", (p) =>
+        campoNumero({ valor: p.implantacao.valor, desabilitado: !pode, "aria-label": `Valor fixo da implantação no plano ${p.nome}`, aoMudar: (v) => ((p.implantacao.valor = v ?? 0), atualizarTotais(), mudou()) }),
+      ),
+      linhaImpl("% da mensalidade", "Ex.: 100 = uma mensalidade.", (p) =>
+        campoNumero({ valor: p.implantacao.pctMensalidade, desabilitado: !pode, "aria-label": `Implantação em % da mensalidade no plano ${p.nome}`, aoMudar: (v) => ((p.implantacao.pctMensalidade = v ?? 0), atualizarTotais(), mudou()) }),
+      ),
+      precosImpl,
+    ];
     atualizarTotais();
     return cartao(
       "Planos e serviços",
       medido?.result.servicos.length
         ? 'Marque os serviços de cada plano e o tempo por mês que cada um consome (h:mm). O preço base sai do tempo × hora de venda. "medido" é a média real por empresa nos últimos 6 meses (Precificação › Tempo real); com *, vem de empresas de outros planos.'
         : "Marque os serviços de cada plano e o tempo por mês que cada um consome (h:mm). O preço base sai do tempo × hora de venda. Quando as tarefas tiverem tempo registrado e um serviço ligado, aparece aqui o tempo medido.",
-      h("div", { class: "table-wrap" }, h("table", { class: "edit-table matrix" }, h("thead", {}, cabecalho), h("tbody", {}, linhas), h("tfoot", {}, fixos, totais, precos))),
+      h("div", { class: "table-wrap" }, h("table", { class: "edit-table matrix" }, h("thead", {}, cabecalho), h("tbody", {}, linhas), h("tfoot", {}, fixos, totais, precos, ...implantacao))),
       pode
         ? h(
             "div",
             { class: "card-foot" },
             h("button", { class: "btn btn-sm", type: "button", onclick: () => (doc.servicos.push({ id: novoId(), nome: "Novo serviço", descricao: "" }), refazer()) }, icon("plus"), "Adicionar serviço"),
-            doc.planos.length < 10 ? h("button", { class: "btn btn-sm", type: "button", onclick: () => (doc.planos.push({ id: novoId(), nome: "Novo plano", recomendado: false, valorFixo: 0, servicos: [] }), refazer()) }, icon("plus"), "Adicionar plano") : null,
+            doc.planos.length < 10 ? h("button", { class: "btn btn-sm", type: "button", onclick: () => (doc.planos.push({ id: novoId(), nome: "Novo plano", recomendado: false, valorFixo: 0, implantacao: implantacaoVazia(), servicos: [] }), refazer()) }, icon("plus"), "Adicionar plano") : null,
           )
         : null,
     );
@@ -487,6 +516,18 @@ export async function renderEditorTabela(ctx, id) {
           desenharConteudo();
         },
       });
+      const cobranca = h(
+        "div",
+        { class: "row" },
+        h("span", { class: "small muted" }, "Cobrança:"),
+        campoSelect({
+          valor: c.cobranca || "mensal",
+          desabilitado: !pode,
+          "aria-label": "Quando a resposta é cobrada",
+          opcoes: Object.entries(COBRANCAS_CRITERIO),
+          aoMudar: (v) => ((c.cobranca = v), mudou()),
+        }),
+      );
       const planos = h(
         "div",
         { class: "row" },
@@ -530,19 +571,19 @@ export async function renderEditorTabela(ctx, id) {
             : null,
         ),
         campoTexto({ valor: c.ajuda, desabilitado: !pode, maxLength: 300, placeholder: "Explicação para quem responde (opcional)", aoMudar: (v) => ((c.ajuda = v), mudou()) }),
-        planos,
+        h("div", { class: "row between" }, planos, cobranca),
         conteudo,
       );
     };
     return cartao(
       "Critérios de complexidade",
-      "Perguntas feitas ao cliente. Cada resposta soma tempo (convertido em preço pela hora de venda) e/ou um valor fixo. Em \"Quantidade\", marque \"Por unidade\" para multiplicar pela quantidade informada (ex.: 2 min por lançamento).",
+      "Perguntas feitas ao cliente. Cada resposta soma tempo (convertido em preço pela hora de venda) e/ou um valor fixo. Em \"Quantidade\", marque \"Por unidade\" para multiplicar pela quantidade informada (ex.: 2 min por lançamento). Em \"Cobrança\", escolha se a resposta soma na mensalidade ou só na implantação (ex.: meses em atraso para pôr em dia).",
       doc.criterios.length ? h("div", { class: "stack" }, doc.criterios.map(cartaoCriterio)) : h("p", { class: "muted" }, "Nenhum critério cadastrado."),
       pode
         ? h(
             "div",
             { class: "card-foot" },
-            h("button", { class: "btn btn-sm", type: "button", onclick: () => (doc.criterios.push({ id: novoId(), pergunta: "Nova pergunta", ajuda: "", tipo: "simnao", planos: [], opcoes: opcoesSimNao() }), refazer()) }, icon("plus"), "Adicionar critério"),
+            h("button", { class: "btn btn-sm", type: "button", onclick: () => (doc.criterios.push({ id: novoId(), pergunta: "Nova pergunta", ajuda: "", tipo: "simnao", cobranca: "mensal", planos: [], opcoes: opcoesSimNao() }), refazer()) }, icon("plus"), "Adicionar critério"),
           )
         : null,
     );

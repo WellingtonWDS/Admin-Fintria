@@ -44,9 +44,10 @@ test("validarProposta: exige tabela e razão social; preço vazio vira nulo", ()
   assert.equal(p.validUntil, "2026-12-16");
   assert.throws(() => validarProposta(p), /Razão social|nome/i);
   p.client.legalName = "Padaria Boa Ltda";
-  p.offers = [{ planId: "ess", price: "" }, { planId: "exe", price: 1500.555 }];
+  p.offers = [{ planId: "ess", price: "" }, { planId: "exe", price: 1500.555, setupPrice: "0" }];
   const v = validarProposta(p);
-  assert.deepEqual(v.offers, [{ planId: "ess", price: null }, { planId: "exe", price: 1500.56 }]);
+  assert.deepEqual(v.offers, [{ planId: "ess", price: null, setupPrice: null }, { planId: "exe", price: 1500.56, setupPrice: 0 }]);
+  assert.throws(() => validarProposta({ ...p, offers: [{ planId: "ess", setupPrice: -5 }] }), /implantação/);
   assert.throws(() => validarProposta({ ...p, offers: [{ planId: "ess" }, { planId: "ess" }] }), /repetidos/);
   assert.throws(() => validarProposta({ ...p, offers: [{ planId: "ess", price: -1 }] }), /Preço/);
   assert.throws(() => validarProposta({ ...p, tableId: null }), /tabela/);
@@ -74,6 +75,26 @@ test("montarOferta separa o que o cliente vê das margens internas", () => {
   assert.equal(o.internal.planos[1].situacao, "abaixo");
   assert.equal(o.internal.planos[1].ajustado, true);
   assert.ok(o.internal.planos[0].precoCalculado > 0);
+});
+
+test("montarOferta: implantação calculada, % sobre o preço oferecido e isenção", () => {
+  const t = validarTabela({
+    ...tabela,
+    planos: tabela.planos.map((p) => (p.id === "exe" ? { ...p, implantacao: { minutos: 0, valor: 200, pctMensalidade: 50 } } : p)),
+  });
+  const answers = { regimeId: "sn", faturamento: 1000, criterios: {}, extras: [] };
+  // Preço oferecido 1000: 200 fixo + 50% de 1000 = 700 (múltiplo de 10).
+  let o = montarOferta(custos, t, { answers, offers: [{ planId: "exe", price: 1000 }, { planId: "ess", price: null }] });
+  assert.equal(o.public.planos[0].implantacao, 700);
+  assert.equal(o.public.planos[0].implantacaoIsenta, false);
+  assert.equal(o.internal.planos[0].implantacaoCalculada, 700);
+  assert.equal(o.public.planos[1].implantacao, 0);
+  assert.equal(o.public.planos[1].implantacaoIsenta, false);
+  o = montarOferta(custos, t, { answers, offers: [{ planId: "exe", price: 1000, setupPrice: 0 }] });
+  assert.equal(o.public.planos[0].implantacao, 0);
+  assert.equal(o.public.planos[0].implantacaoIsenta, true);
+  assert.equal(o.internal.planos[0].implantacaoAjustada, true);
+  assert.ok(!JSON.stringify(o.public).match(/minutos|custo|margem|calculad/i));
 });
 
 test("planoDaProposta: escolhido, senão recomendado, senão o primeiro", () => {

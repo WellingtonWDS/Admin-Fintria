@@ -79,7 +79,8 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
             planName: plano?.nome || "",
             services: plano ? [...plano.servicos.map((s) => s.nome), ...plano.extras] : [],
             monthly: plano?.preco || null,
-            setupFee: p.snapshot?.public?.totalAvulsos || 0,
+            // Implantação do plano + serviços avulsos da proposta (cobranças únicas).
+            setupFee: Math.round(((plano?.implantacao || 0) + (p.snapshot?.public?.totalAvulsos || 0)) * 100) / 100,
           },
         });
         const contract = await rpc("contract_save", { p_id: null, p_revision: null, p_proposal: c.proposalId, p_company: c.companyId, p_template: c.templateId, p_doc: docDe(c) });

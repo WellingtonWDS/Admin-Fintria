@@ -1,7 +1,7 @@
 // Propostas comerciais: validação dos dados e cálculo dos preços oferecidos.
 // Comum ao navegador (cálculo ao vivo) e ao servidor (recalcula antes de gravar e ao enviar).
 import { REGIMES, TIPOS, cnpjValido, cpfValido, normalizarDocumento } from "./empresas.js";
-import { calcularPlanos } from "./precificacao.js";
+import { calcularPlanos, precoImplantacao } from "./precificacao.js";
 import { isoValida, somarDias } from "./tarefas.js";
 
 export const SITUACOES_PROPOSTA = [
@@ -108,7 +108,7 @@ export function propostaVazia(hoje) {
   };
 }
 
-// offers: [{ planId, price }] — price nulo = usa o preço calculado.
+// offers: [{ planId, price, setupPrice }] — nulo = usa o valor calculado (setupPrice 0 = implantação isenta).
 export function validarProposta(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) falha("Dados da proposta inválidos.");
   const tableId = uuidOuNulo(p.tableId, "Tabela de preço");
@@ -121,7 +121,13 @@ export function validarProposta(p) {
       if (!Number.isFinite(price) || price <= 0 || price > 10000000) falha("Preço do plano inválido.");
       price = Math.round(price * 100) / 100;
     }
-    return { planId: o.planId, price };
+    let setupPrice = null;
+    if (o.setupPrice !== null && o.setupPrice !== undefined && o.setupPrice !== "") {
+      setupPrice = Number(o.setupPrice);
+      if (!Number.isFinite(setupPrice) || setupPrice < 0 || setupPrice > 10000000) falha("Valor de implantação inválido.");
+      setupPrice = Math.round(setupPrice * 100) / 100;
+    }
+    return { planId: o.planId, price, setupPrice };
   });
   if (offers.length > 10 || new Set(offers.map((o) => o.planId)).size !== offers.length) falha("Planos repetidos.");
   return {
@@ -149,6 +155,9 @@ export function montarOferta(custos, tabela, proposta) {
     const preco = o.price ?? p.preco;
     const receitaLiquida = preco * r.hora.fatorImposto;
     const horaEfetiva = p.minutos > 0 ? (preco - p.valorFixo) / (p.minutos / 60) : null;
+    // A parte em % da mensalidade acompanha o preço oferecido.
+    const implCalculada = precoImplantacao(p.implantacao, preco, tabela.arredondarPara).preco;
+    const implantacao = o.setupPrice ?? implCalculada;
     publico.push({
       id: p.plano.id,
       nome: p.plano.nome,
@@ -156,6 +165,8 @@ export function montarOferta(custos, tabela, proposta) {
       servicos: p.plano.servicos.map((s) => servicos.get(s.servicoId)).filter(Boolean).map((s) => ({ nome: s.nome, descricao: s.descricao })),
       extras: extrasMensais,
       preco,
+      implantacao,
+      implantacaoIsenta: implantacao === 0 && implCalculada > 0,
     });
     interno.push({
       id: p.plano.id,
@@ -166,6 +177,10 @@ export function montarOferta(custos, tabela, proposta) {
       margemPct: receitaLiquida > 0 ? ((receitaLiquida - p.custo) / receitaLiquida) * 100 : 0,
       horaEfetiva,
       situacao: p.minutos === 0 ? "sem-horas" : horaEfetiva + 0.005 < r.hora.horaMinima ? "abaixo" : "ok",
+      implantacaoCalculada: implCalculada,
+      implantacaoAjustada: o.setupPrice !== null && o.setupPrice !== undefined && o.setupPrice !== implCalculada,
+      implantacaoMinutos: p.implantacao.minutos,
+      implantacaoCusto: p.implantacao.custo,
     });
   }
   const regime = tabela.regimes.find((x) => x.id === proposta.answers.regimeId);

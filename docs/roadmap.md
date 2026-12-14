@@ -138,6 +138,15 @@ Objetivo: tirar do "achismo" o tempo de cada serviço nos planos da Precificaç�
   últimos 6 meses das empresas daquele plano; com *, de empresas de outros planos) que
   preenche o tempo com um clique.
 
+### ✅ Valor de implantação (sem migração)
+Objetivo: a implantação (cobrança única) sair da tabela de preço, como a mensalidade.
+- Editor da tabela, em cada plano: tempo da implantação, valor fixo e % da mensalidade.
+- Critérios com "Cobrança: na implantação" somam só na implantação (ex.: meses em atraso).
+- Simulador mostra a implantação de cada plano com a composição e o custo estimado.
+- Proposta: implantação calculada por plano (a parte em % acompanha o preço oferecido), com
+  ajuste manual (0 = isenta); o cliente vê "+ implantação de R$ X" ou "Implantação isenta".
+- Contrato gerado da proposta: Valor de implantação = implantação do plano + avulsos.
+
 Todas as fases planejadas (0 a 9) estão concluídas. Próximos passos saem do uso no dia a dia.
 
 ### 💤 Fora do escopo por enquanto
