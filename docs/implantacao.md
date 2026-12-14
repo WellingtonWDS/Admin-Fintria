@@ -121,7 +121,7 @@ acesso de um admin que esqueceu a senha.
    | `N8N_SECRET` | chave compartilhada com o n8n: `openssl rand -hex 32` (ver "n8n" abaixo) |
    | `N8N_WEBHOOK_URL` | Production URL do webhook do fluxo `n8n/1-avisos-e-mensagens.json` (https) |
    | `INBOX_ADDRESS` | caixa de recebimento, ex.: `docs@fintria.com.br` |
-   | `VAPID_PUBLIC_KEY` | chave pública dos avisos no navegador: `npm run vapid` (ver "Lembretes de tempo" abaixo) |
+   | `VAPID_PUBLIC_KEY` | chave pública dos avisos no navegador (gerada na VPS, ver "Lembretes de tempo" abaixo) |
    | `VAPID_PRIVATE_KEY` | chave privada gerada junto com a pública |
    | `VAPID_SUBJECT` | contato do remetente dos avisos, ex.: `mailto:contato@fintria.com.br` |
 
@@ -208,9 +208,22 @@ O sistema avisa no computador ou no celular quando o cronômetro está desligado
 ligado há muito tempo ou na hora de fechar o dia (Web Push, sem serviço pago). Quem decide e
 envia é o próprio sistema; quem chama a cada 15 minutos é o fluxo `n8n/5-lembretes-de-tempo.json`.
 
-1. Num computador com o projeto, rode `npm run vapid`. Ele mostra `VAPID_PUBLIC_KEY` e
-   `VAPID_PRIVATE_KEY`: cadastre as duas na Vercel, mais `VAPID_SUBJECT` com um e-mail de contato
-   (`mailto:...`). Gere **uma vez só**: se trocar as chaves, todos precisam ativar os avisos de novo.
+1. Gere as chaves **na VPS** (usa um container temporário do Node, que some ao terminar; não
+   precisa instalar nada nem ter o projeto lá):
+
+   ```bash
+   docker run --rm node:22-alpine node -e '
+   const {generateKeyPairSync}=require("crypto");
+   const {publicKey,privateKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+   const p=publicKey.export({format:"jwk"}),k=privateKey.export({format:"jwk"});
+   console.log("VAPID_PUBLIC_KEY="+Buffer.concat([Buffer.from([4]),Buffer.from(p.x,"base64url"),Buffer.from(p.y,"base64url")]).toString("base64url"));
+   console.log("VAPID_PRIVATE_KEY="+k.d);'
+   ```
+
+   Ele mostra `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`: cadastre as duas na Vercel, mais
+   `VAPID_SUBJECT` com um e-mail de contato (`mailto:...`). Gere **uma vez só**: se trocar as
+   chaves, todos precisam ativar os avisos de novo. (Quem tiver o projeto num computador com
+   Node pode usar `npm run vapid`, que faz o mesmo.)
 2. Refaça o deploy.
 3. No n8n, importe `n8n/5-lembretes-de-tempo.json`, escolha as credenciais (Crypto e Gmail de
    envio), ajuste o nó **Configuração** e publique (passo a passo em [`docs/n8n.md`](n8n.md)).
