@@ -4,19 +4,14 @@ import { api } from "../../api.js";
 import { colocar, h, toast } from "../../dom.js";
 import { formatarNumero } from "../../shared/precificacao.js";
 import { formatarDataCurta, hojeBrasil } from "../../shared/tarefas.js";
-import { partesBrasil, periodo, validarPeriodo } from "../../shared/tempo.js";
+import { atalhosPara, periodoDoAtalho } from "../../shared/datas.js";
+import { partesBrasil, validarPeriodo } from "../../shared/tempo.js";
 import { indicador } from "../comum.js";
 import { botaoExportar } from "../exportar.js";
 import { vazio } from "./comum.js";
 
-const PERIODOS = [
-  ["mes", "Este mês"],
-  ["mesPassado", "Mês passado"],
-  ["semana", "Esta semana"],
-  ["90dias", "Últimos 90 dias"],
-  ["ano", "Este ano"],
-  ["outro", "Outro período"],
-];
+// Atalhos de período (passado e futuro: o relatório também mostra o que está a vencer).
+const PERIODOS = [...atalhosPara().map(([k, t]) => [k, t]), ["outro", "Outro período"]];
 const VISOES = [
   ["prazos", "Prazos"],
   ["reaberturas", "Reaberturas"],
@@ -24,13 +19,13 @@ const VISOES = [
 ];
 const CHAVE = "fintria.relatorios";
 const pct = (v) => (v === null || v === undefined ? "—" : `${formatarNumero(v, 0)}%`);
-const intervalo = (tipo, hoje) => (tipo === "ano" ? { de: `${hoje.slice(0, 4)}-01-01`, ate: hoje } : periodo(tipo, hoje));
+const intervalo = (tipo, hoje) => periodoDoAtalho(tipo, hoje);
 
 export async function renderRelatorios(ctx) {
   const { area } = ctx;
   const hoje = hojeBrasil();
   const salvo = JSON.parse(sessionStorage.getItem(CHAVE) || "{}");
-  const f = { tipo: salvo.tipo || "mes", empresa: salvo.empresa || "", pessoa: salvo.pessoa || "all", visao: salvo.visao || "prazos" };
+  const f = { tipo: PERIODOS.some(([k]) => k === salvo.tipo) ? salvo.tipo : "este_mes", empresa: salvo.empresa || "", pessoa: salvo.pessoa || "all", visao: salvo.visao || "prazos" };
   let { de, ate } = salvo.tipo === "outro" && salvo.de ? { de: salvo.de, ate: salvo.ate } : intervalo(f.tipo, hoje);
   let dados;
   const guardar = () => sessionStorage.setItem(CHAVE, JSON.stringify({ ...f, de, ate }));
@@ -84,7 +79,7 @@ export async function renderRelatorios(ctx) {
 
   async function carregar() {
     try {
-      validarPeriodo(de, ate);
+      validarPeriodo(de, ate, 400);
     } catch (e) {
       return toast(e.message, "error");
     }

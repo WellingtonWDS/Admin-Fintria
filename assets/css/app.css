@@ -1036,3 +1036,24 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
   .doc-h2 { break-after: avoid; }
   .doc-evidence { break-inside: avoid; }
 }
+
+/* Campo de data com atalhos ---------------------------------------------------------- */
+.date-field { display: flex; align-items: stretch; min-width: 0; }
+.date-field > .input { flex: 1 1 auto; min-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.date-nav .date-field > .input { width: auto; }
+.date-btn { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 34px; flex: none; cursor: pointer; color: var(--ink-2);
+  border: 1px solid var(--line-2); border-left: 0; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--surface-2); }
+.date-btn[hidden] { display: none; }
+.date-field:has(.date-btn[hidden]) > .input { border-radius: var(--radius-sm); }
+.date-btn:hover, .date-btn[aria-expanded="true"] { background: var(--brand-50); color: var(--brand-700); }
+.date-btn:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 1px; }
+.date-btn svg { width: 15px; height: 15px; }
+.date-menu { position: fixed; z-index: 70; min-width: 230px; display: grid; padding: 6px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
+.date-menu button { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 7px 10px;
+  border-radius: var(--radius-sm); cursor: pointer; font-size: 0.875rem; }
+.date-menu button small { color: var(--ink-3); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.date-menu button:hover, .date-menu button:focus-visible { background: var(--brand-50); }
+.date-menu button.atual { background: var(--brand-50); color: var(--brand-700); font-weight: 600; }
+.date-menu button:disabled { opacity: 0.4; cursor: not-allowed; }
+@media print { .date-btn, .date-menu { display: none !important; } }

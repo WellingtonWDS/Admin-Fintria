@@ -44,10 +44,10 @@ export function periodo(tipo, hoje) {
   return { de: inicioMes, ate: fimMes(a, m) };
 }
 
-export function validarPeriodo(de, ate) {
+export function validarPeriodo(de, ate, maxDias = 370) {
   if (!isoValida(de) || !isoValida(ate)) throw new Error("Período inválido.");
   if (ate < de) throw new Error("O fim do período é anterior ao início.");
-  if (diasEntre(de, ate) > 370) throw new Error("Escolha um período de até um ano.");
+  if (diasEntre(de, ate) > maxDias) throw new Error("Escolha um período de até um ano.");
   return { de, ate };
 }
 

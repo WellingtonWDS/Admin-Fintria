@@ -7,6 +7,7 @@
 // #/m/contratos/contratada    dados da Fintria que entram no contrato
 import { api } from "../../api.js";
 import { anexar, colocar, h, icon, registrarPendencias, toast } from "../../dom.js";
+import { campoData } from "../datas.js";
 import { formatarMoeda, validarTabela } from "../../shared/precificacao.js";
 import {
   CAMPOS,
@@ -273,7 +274,7 @@ async function editor({ area }, id) {
       h(
         "div",
         { class: "two" },
-        rotulo("Início", h("input", { class: "input", type: "date", value: t.startDate || "", onchange: (e) => set("startDate")(e.target.value || null) })),
+        rotulo("Início", campoData(h("input", { class: "input", type: "date", value: t.startDate || "", onchange: (e) => set("startDate")(e.target.value || null) }))),
         rotulo("Prazo (meses)", campoNumero({ valor: t.termMonths, casas: 0, aoMudar: set("termMonths") }), "0 = indeterminado."),
       ),
       rotulo("Implantação (R$)", campoNumero({ valor: t.setupFee, nulo: true, aoMudar: (v) => set("setupFee")(v ?? 0) }), "Cobrança única. Zero = não há."),

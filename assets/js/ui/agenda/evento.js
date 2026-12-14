@@ -1,6 +1,7 @@
 // Diálogos da Agenda: ver um compromisso, criar/editar e ver um evento do Google.
 import { api } from "../../api.js";
 import { formatDateTime, h, icon, openDialog, toast } from "../../dom.js";
+import { campoData } from "../datas.js";
 import { dataDe, eventoParaFormulario, horaDe, minutosDe, validarEvento } from "../../shared/agenda.js";
 import { diasEntre, formatarDataCurta, formatarDataLonga, somarDias } from "../../shared/tarefas.js";
 
@@ -213,8 +214,8 @@ export async function editarEvento(ev, dados, inicial = {}) {
         erro,
         campo("Título", titulo),
         h("div", { class: "two" }, campo("Empresa", empresa), h("label", { class: "switch agenda-allday" }, diaInteiro, "Dia inteiro")),
-        h("div", { class: "two" }, campo("Início", data1), campo("Horário de início", hora1)),
-        h("div", { class: "two" }, campo("Término", data2), campo("Horário de término", hora2)),
+        h("div", { class: "two" }, campo("Início", campoData(data1)), campo("Horário de início", hora1)),
+        h("div", { class: "two" }, campo("Término", campoData(data2)), campo("Horário de término", hora2)),
         campo("Local ou link", local),
         h("div", { class: "field" }, h("span", {}, "Participantes"), pessoas),
         campo("Descrição", desc),

@@ -2,30 +2,27 @@
 // manual, ajuste e exclusão (tudo auditado). Quem não é gestor vê e ajusta só o próprio tempo.
 import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, toast } from "../../dom.js";
+import { campoData } from "../datas.js";
 import { formatarDataCurta, hojeBrasil } from "../../shared/tarefas.js";
-import { formatarDuracao, partesBrasil, periodo, validarLancamento } from "../../shared/tempo.js";
+import { atalhosPara, periodoDoAtalho } from "../../shared/datas.js";
+import { formatarDuracao, partesBrasil, validarLancamento } from "../../shared/tempo.js";
 import { atualizarResumo } from "../barra-tempo.js";
 import { atualizarCronometro } from "../cronometro.js";
 import { botaoExportar } from "../exportar.js";
 import { vazio } from "./comum.js";
 
-const PERIODOS = [
-  ["hoje", "Hoje"],
-  ["ontem", "Ontem"],
-  ["semana", "Esta semana"],
-  ["mes", "Este mês"],
-  ["mesPassado", "Mês passado"],
-  ["90dias", "Últimos 90 dias"],
-  ["outro", "Outro período"],
-];
+// Atalhos de período (só o que já passou: não há tempo registrado no futuro).
+const PERIODOS = [...atalhosPara("passado").map(([k, t]) => [k, t]), ["outro", "Outro período"]];
+const periodo = (tipo, hoje) => periodoDoAtalho(tipo, hoje);
 const hora = (iso) => (iso ? partesBrasil(iso).hora : "—");
 const dataDe = (iso) => partesBrasil(iso).data;
 
 export async function renderTempo(ctx) {
   const { area } = ctx;
   const hoje = hojeBrasil();
-  let tipo = sessionStorage.getItem("fintria.tempo.periodo") || "mes";
-  let { de, ate } = periodo(tipo === "outro" ? "mes" : tipo, hoje);
+  let tipo = sessionStorage.getItem("fintria.tempo.periodo") || "este_mes";
+  if (!PERIODOS.some(([k]) => k === tipo)) tipo = "este_mes";
+  let { de, ate } = periodo(tipo === "outro" ? "este_mes" : tipo, hoje);
   let pessoa = "";
   let empresa = "";
   let visao = "empresas";
@@ -340,7 +337,7 @@ export async function renderTempo(ctx) {
           e?.review ? h("div", { class: "alert alert-warn" }, e.review) : null,
           quem ? h("label", { class: "field" }, h("span", {}, "Pessoa"), quem) : null,
           h("label", { class: "field" }, h("span", {}, "Empresa"), comp),
-          h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Data"), data), h("label", { class: "field" }, h("span", {}, "Pausas (minutos)"), pausas)),
+          h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Data"), campoData(data, { sentido: "passado" })), h("label", { class: "field" }, h("span", {}, "Pausas (minutos)"), pausas)),
           h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Início"), ini), h("label", { class: "field" }, h("span", {}, "Término"), fimH)),
           h("span", { class: "hint" }, "Término menor que o início conta como dia seguinte (ex.: 22:00 às 01:00)."),
           h("label", { class: "field" }, h("span", {}, "Observação"), obs),

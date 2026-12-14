@@ -2,6 +2,7 @@
 // e diálogo de tarefa avulsa.
 import { api } from "../../api.js";
 import { anexar, colocar, formatDateTime, h, icon, openDialog, toast } from "../../dom.js";
+import { campoData } from "../datas.js";
 import {
   AJUSTES,
   DIAS_SEMANA,
@@ -235,7 +236,7 @@ export async function abrirTarefa(item, { podeEditar, team, aoMudar }) {
               h(
                 "div",
                 { class: "row" },
-                novaData,
+                campoData(novaData),
                 h("button", { class: "btn btn-sm", type: "button", onclick: () => novaData.value && mover(novaData.value) }, "Mudar data"),
                 item.movida ? h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: () => mover(null) }, "Voltar à data prevista") : null,
               ),
@@ -361,7 +362,7 @@ export async function novaAvulsa({ empresas, team, empresaFixa, hoje }) {
         erro,
         empresa ? rotulo("Empresa", empresa) : null,
         rotulo("O que fazer", nome),
-        h("div", { class: "two" }, rotulo("Data", data), rotulo("Prioridade", prioridade)),
+        h("div", { class: "two" }, rotulo("Data", campoData(data)), rotulo("Prioridade", prioridade)),
         rotulo("Responsável", responsavel),
         rotulo("Observações", obs),
       ),
@@ -389,7 +390,8 @@ export async function novaAvulsa({ empresas, team, empresaFixa, hoje }) {
 }
 
 // Navegação de datas (‹ data ›, Hoje).
-export function navegadorData(data, hoje, aoMudar, formatar) {
+// sentido: quais atalhos de data aparecem ("ambos", "passado" ou "futuro").
+export function navegadorData(data, hoje, aoMudar, formatar, sentido = "ambos") {
   const input = h("input", { class: "input", type: "date", value: data, "aria-label": "Escolher data" });
   input.addEventListener("change", () => input.value && aoMudar(input.value));
   return h(
@@ -399,7 +401,7 @@ export function navegadorData(data, hoje, aoMudar, formatar) {
     h("strong", { class: "date-title" }, formatar(data)),
     h("button", { class: "btn btn-sm", type: "button", "aria-label": "Próximo dia", onclick: () => aoMudar(somarDias(data, 1)) }, "›"),
     data !== hoje ? h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: () => aoMudar(hoje) }, "Hoje") : null,
-    input,
+    campoData(input, { sentido }),
   );
 }
 

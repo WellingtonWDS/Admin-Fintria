@@ -5,6 +5,7 @@
 // #/m/propostas/<id>/editar   editar o rascunho
 import { api } from "../../api.js";
 import { anexar, colocar, h, icon, registrarPendencias, toast } from "../../dom.js";
+import { campoData } from "../datas.js";
 import { formatarHoras, formatarMoeda, formatarNumero, validarCustos, validarTabela } from "../../shared/precificacao.js";
 import { SITUACOES_PROPOSTA, montarOferta, propostaVazia } from "../../shared/propostas.js";
 import { hojeBrasil } from "../../shared/tarefas.js";
@@ -279,7 +280,7 @@ async function editor({ area }, id) {
         h(
           "section",
           { class: "card" },
-          h("div", { class: "card-body" }, h("h2", {}, "Textos e validade"), rotulo("Válida até", validade), rotulo("Apresentação", intro), rotulo("Condições", cond)),
+          h("div", { class: "card-body" }, h("h2", {}, "Textos e validade"), rotulo("Válida até", campoData(validade, { sentido: "futuro" })), rotulo("Apresentação", intro), rotulo("Condições", cond)),
         ),
       ),
       h("div", { class: "stack" }, h("h2", { class: "small-title" }, "Planos oferecidos"), blocoPlanos),

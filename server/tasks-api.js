@@ -202,7 +202,8 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
           const de = data(p.get("from"), "Data inicial");
           const ate = data(p.get("to"), "Data final");
           if (ate < de) throw new HttpError("A data final é anterior à inicial.", 400);
-          if (diasEntre(de, ate) > 370) throw new HttpError("Escolha um período de até um ano.", 400);
+          // Até ~13 meses: cabe o atalho "Próximo ano" (início do mês atual + 365 dias).
+          if (diasEntre(de, ate) > 400) throw new HttpError("Escolha um período de até um ano.", 400);
           const [d, reab] = await Promise.all([carregar(company, de, ate), rpc("tasks_reopens", { p_from: de, p_to: ate })]);
           const escolhido = p.get("user") && p.get("user") !== "all" ? pessoa(p.get("user")) : "all";
           const user = escolhido === "mine" ? d.me : escolhido;

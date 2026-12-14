@@ -1,6 +1,7 @@
 // Rotinas da empresa: o que se repete, quando e com quem. Salva tudo de uma vez (com revisão).
 import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, registrarPendencias, toast } from "../../dom.js";
+import { campoData } from "../datas.js";
 import { PRIORIDADES_TAREFA, novoIdTarefa, validarRotinas } from "../../shared/tarefas.js";
 import { barraSalvar, clonar, erroBox } from "../comum.js";
 import { campoSelect, campoTexto, rotulo } from "../campos.js";
@@ -179,8 +180,8 @@ export async function renderRotinas(ctx, id) {
         h("div", { class: "field span-2" }, h("span", {}, "Repetição"), editorRepeticao(r.repeticao, { desabilitado: !pode, aoMudar: (rec) => alterar("repeticao", rec) })),
         rotulo("Prioridade", campoSelect({ valor: r.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, aoMudar: (v) => alterar("prioridade", v) })),
         rotulo("Responsável", campoSelect({ valor: r.responsavel || "", opcoes: pessoas, desabilitado: !pode, aoMudar: (v) => alterar("responsavel", v || null) })),
-        rotulo(r.repeticao.tipo === "unica" ? "Data" : "Começa em", inicio),
-        r.repeticao.tipo === "unica" ? null : rotulo("Termina em", fim, "Opcional"),
+        rotulo(r.repeticao.tipo === "unica" ? "Data" : "Começa em", campoData(inicio)),
+        r.repeticao.tipo === "unica" ? null : rotulo("Termina em", campoData(fim, { sentido: "futuro" }), "Opcional"),
         rotulo("Subitens (checklist da tarefa)", subitens),
         rotulo("Observações / instruções", obs),
       ),

@@ -3,6 +3,7 @@
 // que registra o acesso. "Mostrar" esconde de novo depois de 20 segundos.
 import { api } from "../../api.js";
 import { colocar, formatDateTime, h, icon, openDialog, toast } from "../../dom.js";
+import { campoData } from "../datas.js";
 import { gerarSenha, lerParticipantes, validarItemApoio, validarSenha } from "../../shared/apoio.js";
 import { formatarDataCurta, hojeBrasil } from "../../shared/tarefas.js";
 import { vazio } from "../tarefas/comum.js";
@@ -333,7 +334,7 @@ export async function renderEmpresaApoio(ctx, alvo, abaInicial) {
           "div",
           { class: "dialog-body" },
           erro,
-          tipo === "ata" ? h("div", { class: "two" }, campo("Data da reunião", data), campo("Participantes", part, "Separe os nomes por vírgula.")) : null,
+          tipo === "ata" ? h("div", { class: "two" }, campo("Data da reunião", campoData(data, { sentido: "passado" })), campo("Participantes", part, "Separe os nomes por vírgula.")) : null,
           campo(nomes[1], titulo),
           tipo === "link" ? campo("Endereço", url) : null,
           campo(tipo === "ata" ? "O que foi tratado e combinado" : tipo === "link" ? "Descrição (opcional)" : "Texto", corpo),

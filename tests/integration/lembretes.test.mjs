@@ -56,8 +56,12 @@ const n8n = async (corpo) => {
 };
 // Regras do banco num "agora" escolhido (como a integração).
 const CLAIMS = '{"role":"adm_identity_gateway","iss":"fintria-admin-api","aud":"fintria-admin-postgrest","purpose":"integration"}';
+// O registro do envio guarda a hora real; aqui ele recebe a hora simulada, para as regras de
+// intervalo (90 min, 2 por dia) valerem a qualquer hora em que o teste rode.
 const tomar = (quando, util = true) => {
+  const antes = Number(db.psql("SELECT coalesce(max(id), 0) FROM adm_private.reminder_log;").trim());
   const saida = db.psql(`SELECT set_config('request.jwt.claims', '${CLAIMS}', false); SELECT adm_api.int_reminders_take(${util}, ${quando})::text;`);
+  db.psql(`UPDATE adm_private.reminder_log SET sent_at = ${quando} WHERE id > ${antes};`);
   return JSON.parse(saida.trim().split("\n").at(-1)).items;
 };
 const as = (hora) => `('${hoje} ${hora}'::timestamp AT TIME ZONE 'America/Sao_Paulo')`;

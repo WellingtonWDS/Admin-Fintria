@@ -53,7 +53,7 @@ export async function renderFechar(ctx, dataRota) {
       h(
         "div",
         { class: "stack-sm" },
-        navegadorData(data, hoje, irPara, (x) => (x === hoje ? `Hoje, ${formatarDataLonga(x).toLowerCase()}` : formatarDataLonga(x))),
+        navegadorData(data, hoje, irPara, (x) => (x === hoje ? `Hoje, ${formatarDataLonga(x).toLowerCase()}` : formatarDataLonga(x)), "passado"),
         h("p", { class: "muted small" }, "Confira o que falta registrar: as sugestões vêm da sua Agenda e das tarefas que você concluiu."),
       ),
     );

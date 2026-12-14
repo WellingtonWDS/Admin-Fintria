@@ -2,6 +2,7 @@
 // comunicações recebidas por e-mail.
 import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, toast } from "../../dom.js";
+import { campoData } from "../datas.js";
 import { DIAS_SEMANA, formatarDataCurta, formatarDataLonga, somarDias } from "../../shared/tarefas.js";
 import { cartaoCronometro, iniciarAoEntrar } from "../cronometro.js";
 import { painelComunicacoes } from "./comunicacoes.js";
@@ -375,7 +376,7 @@ function editarItem(company, item, team) {
         erro,
         h("label", { class: "field" }, h("span", {}, "Item"), nome),
         h("label", { class: "field" }, h("span", {}, "Descrição"), descricao),
-        h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Responsável"), responsavel), h("label", { class: "field" }, h("span", {}, "Prazo"), prazo)),
+        h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Responsável"), responsavel), h("label", { class: "field" }, h("span", {}, "Prazo"), campoData(prazo, { sentido: "futuro" }))),
         h("label", { class: "field" }, h("span", {}, "Link (pasta, documento…)"), link),
       ),
       h(

@@ -2,6 +2,7 @@
 // endereço, faturamento e links. Uma barra de salvar para tudo (com controle de revisão).
 import { api } from "../../api.js";
 import { anexar, colocar, formatDate, formatDateTime, h, icon, openDialog, registrarPendencias, toast } from "../../dom.js";
+import { campoData } from "../datas.js";
 import {
   PAPEIS,
   PRIORIDADES,
@@ -262,8 +263,8 @@ export async function renderFicha(ctx, id) {
         { class: "form-grid" },
         rotulo("Situação", campoSelect({ valor: e.status, opcoes: SITUACOES, desabilitado: dis, aoMudar: (v) => ((e.status = v), mudou()) })),
         rotulo("Prioridade", campoSelect({ valor: e.priority, opcoes: PRIORIDADES, desabilitado: dis, aoMudar: (v) => ((e.priority = v), mudou()) })),
-        rotulo("Cliente desde", dataCampo(e, "clientSince")),
-        rotulo("Fim do contrato", dataCampo(e, "contractEnd"), "Vazio = prazo indeterminado."),
+        rotulo("Cliente desde", campoData(dataCampo(e, "clientSince"), { sentido: "passado" })),
+        rotulo("Fim do contrato", campoData(dataCampo(e, "contractEnd"), { sentido: "futuro" }), "Vazio = prazo indeterminado."),
         dados.canEdit ? rotulo("Tabela de preço", tabelaSel, "Usada para comparar o tempo previsto com o real.") : null,
         dados.canEdit ? rotulo("Plano contratado", planoSel) : null,
       ),
