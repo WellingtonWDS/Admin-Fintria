@@ -1,11 +1,11 @@
 // Configurações de tarefas: regras, feriados, tarefas padrão e checklist padrão.
 // Só administradores e gestores (com edição em Tarefas) alteram.
 import { api } from "../../api.js";
-import { colocar, h, icon, registrarPendencias, toast } from "../../dom.js";
-import { PRIORIDADES_TAREFA, feriadosDoAno, formatarDataCurta, novoIdTarefa, validarConfig } from "../../shared/tarefas.js";
+import { colocar, h, icon, openDialog, registrarPendencias, toast } from "../../dom.js";
+import { PRIORIDADES_TAREFA, descreverRepeticao, feriadosDoAno, formatarDataCurta, novoIdTarefa, validarConfig } from "../../shared/tarefas.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
 import { campoSelect, campoTexto, rotulo } from "../campos.js";
-import { editorRepeticao } from "./comum.js";
+import { CORES_PRIORIDADE, editorRepeticao } from "./comum.js";
 
 const slug = (t) =>
   t
@@ -22,6 +22,11 @@ export async function renderConfig(ctx) {
   const pode = dados.canManage;
   let salvo = clonar(dados.doc);
   let doc = clonar(salvo);
+  // Cronômetro (outra API): rascunho próprio, salvo pela mesma barra.
+  let relogioSalvo = { ...relogio.settings };
+  let rel = { ...relogioSalvo };
+  const relogioMudou = () => rel.maxHours !== relogioSalvo.maxHours || rel.startOnEnter !== relogioSalvo.startOnEnter || rel.perTask !== relogioSalvo.perTask;
+  const cronometro = h("div");
   let ano = Number(dados.today.slice(0, 4));
   const erro = erroBox();
   const corpo = h("div", { class: "stack" });
@@ -32,6 +37,7 @@ export async function renderConfig(ctx) {
     aoSalvar: salvar,
     aoDescartar: () => {
       doc = clonar(salvo);
+      rel = { ...relogioSalvo };
       marcar(false);
       desenhar();
     },
@@ -46,7 +52,7 @@ export async function renderConfig(ctx) {
     area,
     pode ? null : h("div", { class: "alert alert-warn" }, "Somente administradores e gestores alteram estas configurações."),
     erro.el,
-    secaoCronometro(),
+    cronometro,
     corpo,
     barra,
   );
@@ -60,28 +66,18 @@ export async function renderConfig(ctx) {
     return h("label", { class: "perm" }, h("div", {}, h("strong", {}, texto), dica ? h("span", { class: "hint" }, dica) : null), cb);
   };
 
-  // Cronômetro: salvo à parte (botão próprio).
+  // Cronômetro: mesmas regras de antes, agora salvas pela barra junto com o resto.
   function secaoCronometro() {
-    const s = relogio.settings;
-    const horas = h("input", { class: "input num", type: "number", min: 1, max: 24, value: s.maxHours, disabled: !pode, style: "max-width:100px" });
-    const entrar = h("input", { type: "checkbox", checked: s.startOnEnter, disabled: !pode });
-    const tarefa = h("input", { type: "checkbox", checked: s.perTask, disabled: !pode });
-    const salvarRelogio = h("button", { class: "btn btn-sm", type: "button", disabled: true }, "Salvar cronômetro");
-    for (const x of [horas, entrar, tarefa]) x.addEventListener("input", () => (salvarRelogio.disabled = false));
-    salvarRelogio.addEventListener("click", async () => {
-      try {
-        const r = await api("/api/time", { action: "settings", maxHours: Number(horas.value), startOnEnter: entrar.checked, perTask: tarefa.checked });
-        relogio = { ...relogio, settings: r.settings };
-        salvarRelogio.disabled = true;
-        toast("Configurações do cronômetro salvas.");
-      } catch (e) {
-        toast(e.message, "error");
-      }
-    });
+    const horas = h("input", { class: "input num", type: "number", min: 1, max: 24, value: rel.maxHours, disabled: !pode, style: "max-width:100px" });
+    const entrar = h("input", { type: "checkbox", checked: rel.startOnEnter, disabled: !pode });
+    const tarefa = h("input", { type: "checkbox", checked: rel.perTask, disabled: !pode });
+    horas.addEventListener("input", () => ((rel.maxHours = Number(horas.value)), mudou()));
+    entrar.addEventListener("change", () => ((rel.startOnEnter = entrar.checked), mudou()));
+    tarefa.addEventListener("change", () => ((rel.perTask = tarefa.checked), mudou()));
     return h(
       "div",
       { class: "card" },
-      h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Cronômetro"), h("p", { class: "muted small" }, "Como o tempo de cada empresa é marcado.")), pode ? salvarRelogio : null),
+      h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Cronômetro"), h("p", { class: "muted small" }, "Como o tempo de cada empresa é marcado."))),
       h(
         "div",
         { class: "card-body" },
@@ -178,6 +174,43 @@ export async function renderConfig(ctx) {
     );
   }
 
+  // Janela de uma tarefa padrão. Aplicar leva para a lista; a barra salva.
+  async function editarModelo(original) {
+    const m = clonar(original || { id: "", nome: "", prioridade: "media", repeticao: { tipo: "mensal", regraDia: "util", dia: 5 }, subitens: [], observacoes: "" });
+    const nome = campoTexto({ valor: m.nome, desabilitado: !pode, placeholder: "Ex.: Conciliar banco", maxlength: 160, aoMudar: (v) => (m.nome = v) });
+    const sub = h("textarea", { class: "input", rows: 5, disabled: !pode, placeholder: "Um por linha" }, m.subitens.join("\n"));
+    sub.addEventListener("input", () => (m.subitens = sub.value.split("\n").map((x) => x.trim()).filter(Boolean)));
+    const ok = await openDialog((close) => {
+      const aviso = h("div", { class: "alert alert-error", role: "alert", hidden: true });
+      return h(
+        "div",
+        { class: "dialog dialog-wide" },
+        h("div", { class: "dialog-head" }, h("h2", {}, original ? "Editar tarefa padrão" : "Nova tarefa padrão"), h("p", { class: "muted small" }, "Modelo para as rotinas das empresas. Mudar aqui não altera as rotinas já criadas.")),
+        h(
+          "div",
+          { class: "dialog-body" },
+          h("div", { class: "two" }, rotulo("Nome", nome), rotulo("Prioridade", campoSelect({ valor: m.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, aoMudar: (v) => (m.prioridade = v) }))),
+          h("div", { class: "field" }, h("span", {}, "Repetição"), editorRepeticao(m.repeticao, { desabilitado: !pode, semUnica: true, aoMudar: (rec) => (m.repeticao = rec) })),
+          rotulo("Subitens (checklist da tarefa)", sub),
+          aviso,
+        ),
+        h(
+          "div",
+          { class: "dialog-foot" },
+          h("button", { class: "btn", type: "button", onclick: () => close(false) }, pode ? "Cancelar" : "Fechar"),
+          pode
+            ? h("button", { class: "btn btn-primary", type: "button", onclick: () => (m.nome.trim() ? close(true) : ((aviso.textContent = "Informe o nome."), (aviso.hidden = false), nome.focus())) }, "Aplicar")
+            : null,
+        ),
+      );
+    });
+    if (!ok) return;
+    if (original) Object.assign(original, m);
+    else doc.modelos.push(m);
+    mudou(true);
+    toast("Alteração aplicada. Clique em Salvar para gravar.");
+  }
+
   function secaoModelos() {
     return h(
       "div",
@@ -186,36 +219,35 @@ export async function renderConfig(ctx) {
         "div",
         { class: "card-head" },
         h("div", {}, h("h2", {}, "Tarefas padrão"), h("p", { class: "muted small" }, "Modelos que podem ser adicionados às rotinas de cada empresa.")),
-        pode
-          ? h(
-              "button",
-              { class: "btn btn-sm", type: "button", onclick: () => (doc.modelos.push({ id: "", nome: "", prioridade: "media", repeticao: { tipo: "mensal", regraDia: "util", dia: 5 }, subitens: [], observacoes: "" }), mudou(true)) },
-              icon("plus"),
-              "Nova tarefa padrão",
-            )
-          : null,
+        pode ? h("button", { class: "btn btn-sm", type: "button", onclick: () => editarModelo(null) }, icon("plus"), "Nova tarefa padrão") : null,
       ),
-      h(
-        "div",
-        { class: "card-body stack-sm" },
-        doc.modelos.map((m, n) => {
-          const sub = h("textarea", { class: "input", rows: 2, disabled: !pode, placeholder: "Subitens, um por linha" }, m.subitens.join("\n"));
-          sub.addEventListener("input", () => ((m.subitens = sub.value.split("\n").map((s) => s.trim()).filter(Boolean)), mudou()));
-          return h(
-            "div",
-            { class: "subcard" },
-            h(
-              "div",
-              { class: "routine-head" },
-              campoTexto({ valor: m.nome, desabilitado: !pode, class: "input title-input", placeholder: "Nome da tarefa", maxlength: 160, "aria-label": "Nome", aoMudar: (v) => ((m.nome = v), mudou()) }),
-              campoSelect({ valor: m.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, "aria-label": "Prioridade", aoMudar: (v) => ((m.prioridade = v), mudou()) }),
-              pode ? h("button", { class: "btn btn-sm btn-ghost", type: "button", "aria-label": "Remover", onclick: () => confirm(`Remover "${m.nome || "tarefa"}" das tarefas padrão? As rotinas das empresas não mudam.`) && (doc.modelos.splice(n, 1), mudou(true)) }, icon("trash")) : null,
+      doc.modelos.length
+        ? h(
+            "ul",
+            { class: "rot-list" },
+            doc.modelos.map((m, n) =>
+              h(
+                "li",
+                { class: "rot-row sem-check" },
+                h(
+                  "button",
+                  { class: "rot-main", type: "button", onclick: () => editarModelo(m) },
+                  h("strong", {}, m.nome || "Sem nome"),
+                  h("span", {}, [descreverRepeticao(m.repeticao), m.subitens.length ? `${m.subitens.length} subite${m.subitens.length > 1 ? "ns" : "m"}` : null].filter(Boolean).join(" · ")),
+                ),
+                h("span", { class: `badge ${CORES_PRIORIDADE[m.prioridade] || ""}` }, PRIORIDADES_TAREFA.find(([k]) => k === m.prioridade)?.[1] || m.prioridade),
+                h(
+                  "div",
+                  { class: "row nowrap" },
+                  h("button", { class: "btn btn-sm", type: "button", onclick: () => editarModelo(m) }, icon("edit"), pode ? "Editar" : "Ver"),
+                  pode
+                    ? h("button", { class: "btn btn-sm btn-ghost", type: "button", "aria-label": `Remover ${m.nome}`, title: "Remover", onclick: () => confirm(`Remover "${m.nome || "tarefa"}" das tarefas padrão? As rotinas das empresas não mudam.`) && (doc.modelos.splice(n, 1), mudou(true)) }, icon("trash"))
+                    : null,
+                ),
+              ),
             ),
-            editorRepeticao(m.repeticao, { desabilitado: !pode, semUnica: true, aoMudar: (rec) => ((m.repeticao = rec), mudou()) }),
-            sub,
-          );
-        }),
-      ),
+          )
+        : h("p", { class: "muted small dash-msg" }, "Nenhuma tarefa padrão."),
     );
   }
 
@@ -250,6 +282,7 @@ export async function renderConfig(ctx) {
 
   function desenhar(manterRolagem = true) {
     const y = window.scrollY;
+    colocar(cronometro, secaoCronometro());
     colocar(corpo, secaoRegras(), secaoFeriados(), secaoModelos(), secaoChecklist());
     if (manterRolagem) window.scrollTo(0, y);
   }
@@ -279,6 +312,12 @@ export async function renderConfig(ctx) {
       return erro.mostrar(e.message);
     }
     try {
+      if (pode && relogioMudou()) {
+        if (!Number.isInteger(rel.maxHours) || rel.maxHours < 1 || rel.maxHours > 24) return erro.mostrar("Cronômetro: encerrar após de 1 a 24 horas.");
+        const rr = await api("/api/time", { action: "settings", maxHours: rel.maxHours, startOnEnter: rel.startOnEnter, perTask: rel.perTask });
+        relogioSalvo = { ...rr.settings };
+        rel = { ...relogioSalvo };
+      }
       const r = await api("/api/tasks", { action: "saveConfig", revision: dados.revision, doc: limpo });
       dados = { ...dados, revision: r.revision };
       salvo = clonar(limpo);

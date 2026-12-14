@@ -1,11 +1,12 @@
-// Rotinas da empresa: o que se repete, quando e com quem. Salva tudo de uma vez (com revisão).
+// Rotinas da empresa: o que se repete, quando e com quem. Lista compacta; cada rotina é editada
+// numa janela ("Aplicar") e a barra salva tudo de uma vez (com revisão).
 import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, registrarPendencias, toast } from "../../dom.js";
 import { campoData } from "../datas.js";
-import { PRIORIDADES_TAREFA, novoIdTarefa, validarRotinas } from "../../shared/tarefas.js";
+import { PRIORIDADES_TAREFA, descreverRepeticao, novoIdTarefa, validarRotinas } from "../../shared/tarefas.js";
 import { barraSalvar, clonar, erroBox } from "../comum.js";
 import { campoSelect, campoTexto, rotulo } from "../campos.js";
-import { editorRepeticao, proximasDatas, vazio } from "./comum.js";
+import { CORES_PRIORIDADE, editorRepeticao, proximasDatas, vazio } from "./comum.js";
 
 export async function renderRotinas(ctx, id) {
   const { area } = ctx;
@@ -61,7 +62,7 @@ export async function renderRotinas(ctx, id) {
             "div",
             { class: "row" },
             h("button", { class: "btn btn-sm", type: "button", onclick: doPadrao }, icon("download"), "Adicionar do padrão"),
-            h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: () => incluir(nova()) }, icon("plus"), "Nova rotina"),
+            h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: () => editar(null) }, icon("plus"), "Nova rotina"),
           )
         : null,
     ),
@@ -91,7 +92,6 @@ export async function renderRotinas(ctx, id) {
     filtro = "ativas";
     mudou();
     desenhar();
-    lista.querySelector("input")?.focus();
   }
 
   async function doPadrao() {
@@ -124,37 +124,128 @@ export async function renderRotinas(ctx, id) {
     if (escolhidos?.length) incluir(...escolhidos.map(nova));
   }
 
-  function cartao(r) {
-    const proximas = h("span", { class: "muted small" });
-    const atualizarProximas = () => (proximas.textContent = r.ativa ? `Próximas: ${proximasDatas(r, dados.config, hoje)}` : "Pausada: não gera tarefas.");
+  // Formulário de uma rotina (usado na janela). Altera só o rascunho recebido.
+  function formulario(r) {
+    const proximas = h("p", { class: "muted small" });
+    const atualizarProximas = () => (proximas.textContent = r.ativa ? `Próximas: ${proximasDatas(r, dados.config, hoje) || "—"}` : "Pausada: não gera tarefas.");
     const alterar = (campo, v) => {
       r[campo] = v;
-      mudou();
       atualizarProximas();
     };
     const ativa = h("input", { type: "checkbox", checked: r.ativa, disabled: !pode });
-    ativa.addEventListener("change", () => {
-      alterar("ativa", ativa.checked);
-      card.classList.toggle("paused", !r.ativa);
-    });
+    ativa.addEventListener("change", () => alterar("ativa", ativa.checked));
     const inicio = h("input", { class: "input", type: "date", value: r.inicio, disabled: !pode, required: true });
     inicio.addEventListener("change", () => inicio.value && alterar("inicio", inicio.value));
     const fim = h("input", { class: "input", type: "date", value: r.fim || "", disabled: !pode });
     fim.addEventListener("change", () => alterar("fim", fim.value || null));
-    const subitens = h("textarea", { class: "input", rows: Math.min(6, Math.max(2, r.subitens.length + 1)), disabled: !pode, placeholder: "Um por linha" }, r.subitens.join("\n"));
-    subitens.addEventListener("input", () => alterar("subitens", subitens.value.split("\n").map((s) => s.trim()).filter(Boolean)));
-    const obs = h("textarea", { class: "input", rows: 2, disabled: !pode, maxlength: 4000 }, r.observacoes);
+    const subitens = h("textarea", { class: "input", rows: Math.min(6, Math.max(3, r.subitens.length + 1)), disabled: !pode, placeholder: "Um por linha" }, r.subitens.join("\n"));
+    subitens.addEventListener("input", () => alterar("subitens", subitens.value.split("\n").map((x) => x.trim()).filter(Boolean)));
+    const obs = h("textarea", { class: "input", rows: 3, disabled: !pode, maxlength: 4000 }, r.observacoes);
     obs.addEventListener("input", () => alterar("observacoes", obs.value));
     const pessoas = [["", "Principal da empresa"], ...dados.team.map((t) => [t.id, t.name])];
     if (r.responsavel && !dados.team.some((t) => t.id === r.responsavel)) pessoas.push([r.responsavel, "Pessoa fora da equipe"]);
-    const card = h(
-      "div",
-      { class: `card routine${r.ativa ? "" : " paused"}` },
+    const datas = h("div", { class: "two" });
+    const desenharDatas = () =>
+      colocar(
+        datas,
+        rotulo(r.repeticao.tipo === "unica" ? "Data" : "Começa em", campoData(inicio)),
+        r.repeticao.tipo === "unica" ? h("span") : rotulo("Termina em", campoData(fim, { sentido: "futuro", ponta: "fim" }), "Opcional"),
+      );
+    desenharDatas();
+    const nome = campoTexto({ valor: r.nome, aoMudar: (v) => alterar("nome", v), desabilitado: !pode, placeholder: "Ex.: Conciliar banco", maxlength: 160, required: true });
+    atualizarProximas();
+    return {
+      nome,
+      corpo: [
+        h("div", { class: "row between" }, h("label", { class: "field grow" }, h("span", {}, "Nome da tarefa"), nome), h("label", { class: "switch small" }, ativa, "Ativa")),
+        h("div", { class: "field" }, h("span", {}, "Repetição"), editorRepeticao(r.repeticao, { desabilitado: !pode, aoMudar: (rec) => (alterar("repeticao", rec), desenharDatas()) })),
+        h(
+          "div",
+          { class: "two" },
+          rotulo("Prioridade", campoSelect({ valor: r.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, aoMudar: (v) => alterar("prioridade", v) })),
+          rotulo("Responsável", campoSelect({ valor: r.responsavel || "", opcoes: pessoas, desabilitado: !pode, aoMudar: (v) => alterar("responsavel", v || null) })),
+        ),
+        datas,
+        rotulo("Subitens (checklist da tarefa)", subitens),
+        rotulo("Observações / instruções", obs),
+        proximas,
+      ],
+    };
+  }
+
+  // Abre a janela de edição. Aplicar leva o rascunho para a lista (salvar fica na barra).
+  async function editar(original) {
+    const rascunho = clonar(original || nova());
+    const form = formulario(rascunho);
+    const ok = await openDialog((close) => {
+      const aviso = h("div", { class: "alert alert-error", role: "alert", hidden: true });
+      return h(
+        "div",
+        { class: "dialog dialog-wide" },
+        h("div", { class: "dialog-head" }, h("h2", {}, original ? "Editar rotina" : "Nova rotina"), h("p", { class: "muted small" }, dados.company.name)),
+        h("div", { class: "dialog-body" }, ...form.corpo, aviso),
+        h(
+          "div",
+          { class: "dialog-foot" },
+          h("button", { class: "btn", type: "button", onclick: () => close(false) }, pode ? "Cancelar" : "Fechar"),
+          pode
+            ? h(
+                "button",
+                {
+                  class: "btn btn-primary",
+                  type: "button",
+                  onclick: () => {
+                    if (!rascunho.nome.trim()) {
+                      aviso.textContent = "Informe o nome da tarefa.";
+                      aviso.hidden = false;
+                      return form.nome.focus();
+                    }
+                    close(true);
+                  },
+                },
+                "Aplicar",
+              )
+            : null,
+        ),
+      );
+    });
+    if (!ok) return;
+    if (original) Object.assign(original, rascunho);
+    else rotinas.unshift(rascunho);
+    mudou();
+    desenhar();
+    toast("Alteração aplicada. Clique em Salvar para gravar.");
+  }
+
+  function linha(r) {
+    const ativa = h("input", { type: "checkbox", checked: r.ativa, disabled: !pode, "aria-label": r.ativa ? "Pausar rotina" : "Ativar rotina", title: r.ativa ? "Ativa (desmarque para pausar)" : "Pausada" });
+    ativa.addEventListener("change", () => {
+      r.ativa = ativa.checked;
+      mudou();
+      desenhar();
+    });
+    const resp = r.responsavel ? dados.team.find((t) => t.id === r.responsavel)?.name || "Pessoa fora da equipe" : "Principal da empresa";
+    const prioridade = PRIORIDADES_TAREFA.find(([k]) => k === r.prioridade)?.[1] || r.prioridade;
+    return h(
+      "li",
+      { class: `rot-row${r.ativa ? "" : " paused"}` },
+      h("label", { class: "rot-check" }, ativa),
+      h(
+        "button",
+        { class: "rot-main", type: "button", onclick: () => editar(r) },
+        h("strong", {}, r.nome || "Sem nome"),
+        h(
+          "span",
+          {},
+          [descreverRepeticao(r.repeticao), resp, r.subitens.length ? `${r.subitens.length} subite${r.subitens.length > 1 ? "ns" : "m"}` : null].filter(Boolean).join(" · "),
+        ),
+        h("small", {}, r.ativa ? `Próximas: ${proximasDatas(r, dados.config, hoje) || "—"}` : "Pausada: não gera tarefas."),
+      ),
+      h("span", { class: `badge ${CORES_PRIORIDADE[r.prioridade] || ""}` }, prioridade),
       h(
         "div",
-        { class: "routine-head" },
-        campoTexto({ valor: r.nome, aoMudar: (v) => alterar("nome", v), desabilitado: !pode, class: "input title-input", placeholder: "Nome da tarefa", maxlength: 160, "aria-label": "Nome da tarefa" }),
-        h("label", { class: "switch small" }, ativa, "Ativa"),
+        { class: "row nowrap" },
+        h("button", { class: "btn btn-sm", type: "button", onclick: () => editar(r) }, icon("edit"), pode ? "Editar" : "Ver"),
         pode
           ? h(
               "button",
@@ -162,9 +253,9 @@ export async function renderRotinas(ctx, id) {
                 class: "btn btn-sm btn-ghost",
                 type: "button",
                 title: "Excluir rotina",
-                "aria-label": "Excluir rotina",
+                "aria-label": `Excluir ${r.nome}`,
                 onclick: () => {
-                  if (!confirm(`Excluir "${r.nome || "rotina sem nome"}"? O histórico do que já foi concluído deixa de aparecer. Para só parar de gerar tarefas, desmarque "Ativa".`)) return;
+                  if (!confirm(`Excluir "${r.nome || "rotina sem nome"}"? O histórico do que já foi concluído deixa de aparecer. Para só parar de gerar tarefas, desmarque a caixa da rotina (pausar).`)) return;
                   rotinas = rotinas.filter((x) => x !== r);
                   mudou();
                   desenhar();
@@ -174,21 +265,7 @@ export async function renderRotinas(ctx, id) {
             )
           : null,
       ),
-      h(
-        "div",
-        { class: "form-grid" },
-        h("div", { class: "field span-2" }, h("span", {}, "Repetição"), editorRepeticao(r.repeticao, { desabilitado: !pode, aoMudar: (rec) => alterar("repeticao", rec) })),
-        rotulo("Prioridade", campoSelect({ valor: r.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, aoMudar: (v) => alterar("prioridade", v) })),
-        rotulo("Responsável", campoSelect({ valor: r.responsavel || "", opcoes: pessoas, desabilitado: !pode, aoMudar: (v) => alterar("responsavel", v || null) })),
-        rotulo(r.repeticao.tipo === "unica" ? "Data" : "Começa em", campoData(inicio)),
-        r.repeticao.tipo === "unica" ? null : rotulo("Termina em", campoData(fim, { sentido: "futuro", ponta: "fim" }), "Opcional"),
-        rotulo("Subitens (checklist da tarefa)", subitens),
-        rotulo("Observações / instruções", obs),
-      ),
-      proximas,
     );
-    atualizarProximas();
-    return card;
   }
 
   function desenhar() {
@@ -196,7 +273,7 @@ export async function renderRotinas(ctx, id) {
     colocar(
       lista,
       visiveis.length
-        ? visiveis.map(cartao)
+        ? h("div", { class: "card" }, h("ul", { class: "rot-list" }, visiveis.map(linha)))
         : h("div", { class: "card" }, vazio(rotinas.length ? "Nenhuma rotina neste filtro" : "Nenhuma rotina cadastrada", pode && !rotinas.length ? "Comece por “Adicionar do padrão” para trazer as tarefas padrão da Fintria." : null)),
     );
   }
