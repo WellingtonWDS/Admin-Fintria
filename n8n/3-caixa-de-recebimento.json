@@ -20,14 +20,13 @@
         },
         "simple": false,
         "filters": {
-          "readStatus": "unread",
           "q": "-from:me"
         },
         "options": {
           "downloadAttachments": true
         }
       },
-      "notes": "Credencial: Gmail da caixa docs@ (só a caixa docs@, nunca uma caixa pessoal)",
+      "notes": "Credencial: Gmail da caixa lida (a geral, que recebe cópia das outras)",
       "notesInFlow": true
     },
     {
@@ -53,6 +52,12 @@
               "name": "pastaRecebidos",
               "value": "",
               "type": "string"
+            },
+            {
+              "id": "90e7d4ef-76f3-4d36-89bd-68a69076a907",
+              "name": "marcarComoLido",
+              "value": "não",
+              "type": "string"
             }
           ]
         },
@@ -61,7 +66,7 @@
           "stripBinary": false
         }
       },
-      "notes": "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) o ID da pasta Recebidos no Drive.",
+      "notes": "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.",
       "notesInFlow": true
     },
     {
@@ -375,19 +380,54 @@
       }
     },
     {
-      "id": "c42aa494-19a5-4539-826e-f66638c24675",
-      "name": "Marcar como lido",
-      "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.1,
+      "id": "d1a0b513-7c5f-406f-8359-35cd7520bbb2",
+      "name": "Marcar como lido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
       "position": [
         3520,
         400
       ],
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f24b7e70-22cd-4209-8dc8-51d34aff3634",
+              "leftValue": "={{ /^sim$/i.test(String($('Configuração').first().json.marcarComoLido || '').trim()) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "c42aa494-19a5-4539-826e-f66638c24675",
+      "name": "Marcar como lido",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3740,
+        300
+      ],
+      "parameters": {
         "operation": "markAsRead",
         "messageId": "={{ $('Preparar e-mail').first().json.email.gmailId }}"
       },
-      "notes": "Credencial: Gmail da caixa docs@",
+      "notes": "Credencial: Gmail da caixa lida",
       "notesInFlow": true
     }
   ],
@@ -474,7 +514,7 @@
       "main": [
         [
           {
-            "node": "Marcar como lido",
+            "node": "Um e-mail por vez",
             "type": "main",
             "index": 0
           }
@@ -565,7 +605,25 @@
       "main": [
         [
           {
+            "node": "Marcar como lido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar como lido?": {
+      "main": [
+        [
+          {
             "node": "Marcar como lido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Um e-mail por vez",
             "type": "main",
             "index": 0
           }

@@ -57,7 +57,7 @@ const configuracao = (f, pos, campos, manter = false) =>
       includeOtherFields: manter,
       options: manter ? { stripBinary: false } : {},
     },
-    { notes: "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) o ID da pasta Recebidos no Drive.", notesInFlow: true },
+    { notes: "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.", notesInFlow: true },
   );
 
 // Bloco de 3 nós que chama o sistema: monta {t, body}, assina e envia.
@@ -407,15 +407,16 @@ return [{ json: { comunicacao: { action: 'communication', to: e.to, from: e.from
       "n8n-nodes-base.gmailTrigger",
       1.2,
       [0, 300],
-      { pollTimes: { item: [{ mode: "everyMinute" }] }, simple: false, filters: { readStatus: "unread", q: "-from:me" }, options: { downloadAttachments: true } },
+      { pollTimes: { item: [{ mode: "everyMinute" }] }, simple: false, filters: { q: "-from:me" }, options: { downloadAttachments: true } },
+      // Lê todos os e-mails novos (lidos ou não): o gatilho não repete e o sistema ignora repetidos.
       // -from:me: o que a própria conta enviou (inclusive avisos do sistema) não entra.
-      { notes: "Credencial: Gmail da caixa docs@ (só a caixa docs@, nunca uma caixa pessoal)", notesInFlow: true },
+      { notes: "Credencial: Gmail da caixa lida (a geral, que recebe cópia das outras)", notesInFlow: true },
     ),
-    configuracao(f, [220, 300], [["sistema", SISTEMA], ["pastaRecebidos", ""]], true),
+    configuracao(f, [220, 300], [["sistema", SISTEMA], ["pastaRecebidos", ""], ["marcarComoLido", "não"]], true),
     no(f, "Um e-mail por vez", "n8n-nodes-base.splitInBatches", 3, [440, 300], { options: {} }),
     no(f, "Preparar e-mail", "n8n-nodes-base.code", 2, [660, 300], { mode: "runOnceForEachItem", language: "javaScript", jsCode: preparar }),
     ...lookup.nos,
-    // "blocked" também vem true quando o e-mail não foi para a caixa (INBOX_ADDRESS): é só marcado como lido.
+    // "blocked" também vem true quando o e-mail não é de cliente nem foi para a caixa: passa reto.
     no(f, "Remetente bloqueado?", "n8n-nodes-base.if", 2.2, [1540, 300], {
       conditions: {
         options: { caseSensitive: true, leftValue: "", typeValidation: "loose", version: 2 },
@@ -451,14 +452,23 @@ return [{ json: { comunicacao: { action: 'communication', to: e.to, from: e.from
     ),
     no(f, "Montar comunicação", "n8n-nodes-base.code", 2, [2420, 400], { mode: "runOnceForAllItems", language: "javaScript", jsCode: montar }),
     ...registrar.nos.map((n) => ({ ...n, position: [n.position[0] + 440, n.position[1] + 100] })),
+    no(f, "Marcar como lido?", "n8n-nodes-base.if", 2.2, [3520, 400], {
+      conditions: {
+        options: { caseSensitive: true, leftValue: "", typeValidation: "loose", version: 2 },
+        conditions: [{ id: uid(`${f}/if/lido`), leftValue: "={{ /^sim$/i.test(String($('Configuração').first().json.marcarComoLido || '').trim()) }}", rightValue: "", operator: { type: "boolean", operation: "true", singleValue: true } }],
+        combinator: "and",
+      },
+      looseTypeValidation: true,
+      options: {},
+    }),
     no(
       f,
       "Marcar como lido",
       "n8n-nodes-base.gmail",
       2.1,
-      [3520, 400],
+      [3740, 300],
       { operation: "markAsRead", messageId: "={{ $('Preparar e-mail').first().json.email.gmailId }}" },
-      { notes: "Credencial: Gmail da caixa docs@", notesInFlow: true },
+      { notes: "Credencial: Gmail da caixa lida", notesInFlow: true },
     ),
   ];
   return fluxo("Fintria — Caixa de recebimento", nos, {
@@ -468,13 +478,14 @@ return [{ json: { comunicacao: { action: 'communication', to: e.to, from: e.from
     "Preparar e-mail": [[lookup.nomes[0]]],
     ...lookup.ligacoes,
     [lookup.nomes[2]]: [["Remetente bloqueado?"]],
-    "Remetente bloqueado?": [["Marcar como lido"], ["Separar anexos"]],
+    "Remetente bloqueado?": [["Um e-mail por vez"], ["Separar anexos"]],
     "Separar anexos": [["Tem anexos?"]],
     "Tem anexos?": [["Salvar anexo no Drive"], ["Montar comunicação"]],
     "Salvar anexo no Drive": [["Montar comunicação"]],
     "Montar comunicação": [[registrar.nomes[0]]],
     ...registrar.ligacoes,
-    [registrar.nomes[2]]: [["Marcar como lido"]],
+    [registrar.nomes[2]]: [["Marcar como lido?"]],
+    "Marcar como lido?": [["Marcar como lido"], ["Um e-mail por vez"]],
     "Marcar como lido": [["Um e-mail por vez"]],
   });
 }

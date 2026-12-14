@@ -185,6 +185,48 @@ describe("n8n", () => {
     assert.equal(mov.data.item.company, "Clínica Vida Ltda");
   });
 
+  test("caixa geral: empresa pelo remetente (contato, contador, domínio) e o resto ignorado", async () => {
+    const contato = (name, email) => ({ name, role: "", email, phone: "", main: false, notes: "" });
+    const salvar = async (doc, nome, extra) => {
+      const r = await admin.request("/api/companies", { action: "save", id: null, revision: null, company: { ...empresaVazia(), document: doc, legalName: nome, status: "ativa", ...extra } });
+      assert.equal(r.status, 201, r.text);
+      return r.data.company.id;
+    };
+    const contador = { name: "Escritório", firm: "Contábil Ltda", email: "fiscal@contabil.test", phone: "" };
+    const cId = await salvar("45.723.174/0001-10", "Mercado Bom Preço Ltda", { contacts: [contato("Ana", "ana@bompreco.test"), contato("Dono", "dono.mercado@gmail.com")], accountant: contador });
+    const dId = await salvar("04.252.011/0001-10", "Oficina Rápida Ltda", { accountant: contador });
+    let n = 0;
+    const chega = (from, extra = {}) =>
+      n8n({ action: "communication", to: ["wellington@fintria.test"], from, fromName: "", subject: "Documento", text: "Segue.", receivedAt: new Date().toISOString(), messageId: `<geral-${++n}@x>`, attachments: [], ...extra });
+    const como = async (from) => (await n8n({ action: "lookup", to: ["wellington@fintria.test"], from })).data;
+
+    // Contato exato, mesmo mandando para outra caixa.
+    assert.deepEqual(await como("Ana <ANA@bompreco.test>"), { found: true, companyId: cId, company: "Mercado Bom Preço Ltda", driveUrl: "", blocked: false, how: "remetente", ambiguous: false, key: null });
+    let r = await chega("Ana <ana@bompreco.test>");
+    assert.deepEqual([r.status, r.data.status, r.data.companyId, r.data.how], [201, "registrada", cId, "remetente"]);
+    // Outro e-mail do mesmo domínio da empresa.
+    r = await chega("financeiro@bompreco.test");
+    assert.deepEqual([r.data.status, r.data.companyId, r.data.how], ["registrada", cId, "dominio"]);
+    // Gmail: só o endereço exato do contato; o domínio gratuito não vale.
+    assert.equal((await chega("dono.mercado@gmail.com")).data.companyId, cId);
+    assert.equal((await chega("outra.pessoa@gmail.com")).data.status, "ignorada");
+    // Contador de duas empresas: entra sem empresa, para um gestor escolher.
+    r = await chega("fiscal@contabil.test");
+    assert.deepEqual([r.data.status, r.data.companyId], ["registrada", null]);
+    assert.equal((await como("fiscal@contabil.test")).ambiguous, true);
+    assert.ok(dId);
+    // Newsletter e a própria equipe (ex.: avisos do sistema) não entram nem geram aviso.
+    const avisos = doTipo("comunicacao.recebida").length;
+    for (const de of ["Sympla <noreply@sympla.test>", "op@teste.local"]) {
+      assert.equal((await chega(de)).data.status, "ignorada", de);
+      assert.equal((await como(de)).blocked, true, de);
+    }
+    assert.equal(doTipo("comunicacao.recebida").length, avisos);
+    // A equipe encaminhando para a caixa (docs+chave@) continua valendo.
+    r = await chega("op@teste.local", { to: ["docs+clinica-vida-ltda@fintria.test"] });
+    assert.deepEqual([r.data.status, r.data.companyId], ["registrada", bId]);
+  });
+
   test("tratar, bloquear remetente e mudar o endereço", async () => {
     const [item] = (await op.request(`/api/comms?company=${aId}`)).data.items;
     const t = await op.request("/api/comms", { action: "handle", id: item.id, status: "tratada", note: "Boletos agendados." });

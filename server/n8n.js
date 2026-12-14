@@ -49,8 +49,8 @@ export function enderecoRecebimento(env, chave) {
 }
 
 // O e-mail foi mandado para a caixa de recebimento (INBOX_ADDRESS ou INBOX_ADDRESS com +chave)?
-// Só esses entram: se o fluxo estiver lendo uma caixa pessoal, newsletters e os próprios avisos
-// do sistema ficam de fora (evita o laço aviso → e-mail recebido → aviso).
+// Fora dela, o banco só aceita e-mail de remetente de cliente (contato, contador ou domínio de um
+// contato): newsletters e os próprios avisos do sistema ficam de fora (sem laço aviso → e-mail → aviso).
 export function destinoNaCaixa(env, destinatarios) {
   const base = typeof env.INBOX_ADDRESS === "string" ? env.INBOX_ADDRESS.trim().toLowerCase() : "";
   const m = base.match(/^([^@\s+]+)@([^@\s]+\.[^@\s]+)$/);

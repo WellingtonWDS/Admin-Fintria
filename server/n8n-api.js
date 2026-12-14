@@ -1,7 +1,8 @@
 // /api/n8n — chamadas do n8n, sempre assinadas (cabeçalho X-Fintria-Signature, ver server/n8n.js).
 // POST {action:"ping"}                         confere a configuração
-//      {action:"lookup", to, from}             empresa pelo endereço (docs+chave@…) e se o remetente está bloqueado;
-//                                              e-mail que não foi para a caixa (INBOX_ADDRESS) volta como bloqueado
+//      {action:"lookup", to, from}             empresa pelo endereço (docs+chave@…) ou pelo remetente (contato ou
+//                                              contador cadastrado, ou domínio de um contato) e se está bloqueado;
+//                                              e-mail que não é de cliente nem foi para a caixa volta como bloqueado
 //      {action:"communication", to, from, fromName, subject, text, receivedAt, messageId, attachments}
 //                                              registra o e-mail como comunicação pendente
 //      {action:"digest", date?, includeEmpty?} resumo diário por pessoa (atrasadas, do dia, checklist vencido)
@@ -17,7 +18,6 @@ import { enviarParaAparelhos, mensagemLembrete } from "./lembretes.js";
 import { vapidConfigurado } from "./webpush.js";
 
 const LIMITE = 524288;
-const MOTIVO_FORA = "O e-mail não foi enviado para a caixa de recebimento (INBOX_ADDRESS).";
 
 // Chave explícita (chamada manual) vale como caixa; senão, confere os destinatários.
 function destinoDoCorpo(env, body) {
@@ -55,9 +55,8 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
 
       if (body.action === "lookup") {
         const destino = destinoDoCorpo(env, body);
-        if (!destino.naCaixa) return json({ found: false, companyId: null, blocked: true, ignored: MOTIVO_FORA, key: null });
         const chave = destino.chave;
-        const r = await int("int_inbox_lookup", { p_key: chave || "", p_from: String(body.from ?? "").toLowerCase().match(/<([^<>\s]+)>$/)?.[1] || String(body.from ?? "").trim().toLowerCase() });
+        const r = await int("int_inbox_lookup", { p_key: chave || "", p_in_inbox: destino.naCaixa, p_from: String(body.from ?? "").toLowerCase().match(/<([^<>\s]+)>$/)?.[1] || String(body.from ?? "").trim().toLowerCase() });
         return json({ ...r, key: chave });
       }
 
@@ -69,10 +68,9 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
           throw new HttpError(err.message, 400);
         }
         const destino = destinoDoCorpo(env, body);
-        if (!destino.naCaixa) return json({ status: "ignorada", motivo: MOTIVO_FORA });
-        const chave = destino.chave;
         const r = await int("int_inbox_save", {
-          p_key: chave || "",
+          p_key: destino.chave || "",
+          p_in_inbox: destino.naCaixa,
           p_message_id: e.messageId,
           p_to: e.to,
           p_from: e.from,

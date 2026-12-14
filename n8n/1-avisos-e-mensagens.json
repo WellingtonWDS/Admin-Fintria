@@ -125,7 +125,7 @@
           "stripBinary": false
         }
       },
-      "notes": "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) o ID da pasta Recebidos no Drive.",
+      "notes": "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.",
       "notesInFlow": true
     },
     {

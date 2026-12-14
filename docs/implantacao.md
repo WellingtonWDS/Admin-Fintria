@@ -194,7 +194,7 @@ estão prontos para importar na pasta [`n8n/`](../n8n); o passo a passo está em
 Resumo:
 1. Gere a chave com `openssl rand -hex 32` e cadastre como `N8N_SECRET` na Vercel e na
    credencial **Crypto** do n8n.
-2. Crie no n8n as credenciais Gmail (uma para a conta de envio e outra para a caixa `docs@`) e Google Drive.
+2. Crie no n8n as credenciais Gmail (uma para a conta de envio e outra para a caixa que o fluxo 3 lê) e Google Drive.
 3. Importe os 5 arquivos de `n8n/`, escolha as credenciais, ajuste o nó **Configuração** e publique.
 4. Cadastre a Production URL do webhook do fluxo 1 como `N8N_WEBHOOK_URL`, cadastre
    `INBOX_ADDRESS` (ex.: `docs@fintria.com.br`) e refaça o deploy.
@@ -265,6 +265,7 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 | `011_tempo_facil.sql` | Fase 9a — Tempo mais fácil | Lançamento rápido "Quanto levou?" ao concluir uma tarefa (termina agora, ligado à tarefa, sem sobrepor outros registros) e resumo de horas de hoje e da semana com a jornada de referência (carga mensal ÷ 25), da pessoa e, para gestores, da equipe. Só funções novas, sem tabelas. Sem variáveis novas na Vercel |
 | `012_fechar_dia.sql` | Fase 9b — Fechar o dia | Dia da pessoa para a tela "Fechar o dia" (registros, compromissos da Agenda com empresa e tarefas concluídas, com o horário da conclusão) e lançamento de vários períodos de uma vez, tudo ou nada, sem sobrepor e com a tarefa ligada. Só funções novas, sem tabelas. Sem variáveis novas na Vercel |
 | `013_lembretes.sql` | Fase 9c — Lembretes de tempo | Aparelhos inscritos para avisos no navegador (Web Push), preferências de lembrete de cada pessoa (expediente, sem cronômetro, cronômetro longo, fechar o dia no aparelho ou por e-mail) e registro dos lembretes enviados (não repete). **Variáveis novas na Vercel: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT`** (ver passo 6, "Lembretes de tempo") e **fluxo novo no n8n: `n8n/5-lembretes-de-tempo.json`** |
+| `014_remetente_cliente.sql` | Caixa de recebimento pelo remetente | O fluxo 3 pode ler a caixa geral: a empresa sai do endereço `docs+chave@`, do e-mail de um contato ou do contador da ficha, ou do domínio de um contato; o resto (newsletters, e-mails da equipe, avisos do sistema) é ignorado. Só funções. **Aplicar antes de o deploy da Vercel chegar** (o sistema novo chama as funções novas) e reimportar `n8n/3-caixa-de-recebimento.json` |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:

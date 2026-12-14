@@ -7,7 +7,7 @@ pasta [`n8n/`](../n8n):
 |---|---|
 | `1-avisos-e-mensagens.json` | recebe do sistema os avisos da equipe (tarefa atribuída ou reaberta, e-mail de cliente, proposta aceita ou recusada, contrato assinado) e as mensagens para o cliente (link da proposta, link do contrato, código para assinar) e manda os e-mails |
 | `2-resumo-diario.json` | nos dias úteis, às 7h30, pede ao sistema o resumo de cada pessoa (atrasadas, tarefas do dia, checklist vencido, e-mails pendentes) e manda o e-mail |
-| `3-caixa-de-recebimento.json` | lê os e-mails que chegam em `docs+<chave>@fintria.com.br`, salva os anexos na pasta da empresa no Google Drive e registra o e-mail como **comunicação pendente** |
+| `3-caixa-de-recebimento.json` | lê os e-mails da caixa escolhida (pode ser a caixa geral, que recebe cópia das outras), identifica a empresa pelo endereço `docs+<chave>@` ou pelo **remetente**, salva os anexos na pasta da empresa no Google Drive e registra o e-mail como **comunicação pendente**; o que não é de cliente é ignorado |
 | `4-reenviar-avisos.json` | opcional: a cada 15 minutos manda os avisos que ficaram na fila (por exemplo, depois de o n8n ficar fora do ar) |
 | `5-lembretes-de-tempo.json` | nos dias úteis, a cada 15 minutos das 7h às 21h45, pede ao sistema os lembretes de tempo: o sistema envia na hora os avisos no navegador (Web Push) e devolve os e-mails de "fechar o dia" de quem pediu por e-mail, que o fluxo manda pelo Gmail |
 
@@ -50,7 +50,7 @@ Em **Credentials › Add credential**, crie:
 |---|---|---|---|
 | **Crypto** | `Fintria (N8N_SECRET)` | *HMAC Secret*: a mesma chave do `N8N_SECRET` | todos os fluxos |
 | **Gmail OAuth2** | `Gmail de envio` | entrar com a conta que **envia** os e-mails (ex.: `nao-responda@fintria.com.br`) | fluxos 1, 2 e 5 (Send Message) |
-| **Gmail OAuth2** | `Gmail docs@` | entrar com a conta da caixa `docs@` (**nunca** uma caixa pessoal) | fluxo 3 (ler e marcar como lido) |
+| **Gmail OAuth2** | `Gmail caixa` | entrar com a conta da caixa que o fluxo 3 vai ler (a `docs@` ou a caixa geral que recebe cópia das outras) | fluxo 3 (ler) |
 | **Google Drive OAuth2** | `Drive Fintria` | entrar com uma conta que pode gravar nas pastas das empresas | fluxo 3 (anexos) |
 
 **Remetente**: o nó Gmail › Send Message sempre envia **pela conta da credencial** (ele não
@@ -59,11 +59,24 @@ credencial `Gmail de envio`; para trocar depois, crie outra credencial com a out
 selecione-a nos nós de envio. O **nome** que aparece para quem recebe e o endereço de
 **resposta** ficam no nó Configuração (passo 3).
 
-**A caixa do fluxo 3 tem que ser só a `docs@`.** O sistema só registra e-mails enviados para o
-`INBOX_ADDRESS` (ou para ele com `+chave`); o resto (newsletters, e-mails pessoais, os próprios
-avisos do sistema) é ignorado e só marcado como lido, e o gatilho do Gmail ainda pula o que a
-própria conta enviou (`-from:me`). Mesmo assim, ligar o fluxo 3 numa caixa pessoal faz ele marcar
-como lidos todos os seus e-mails.
+**Como o fluxo 3 identifica a empresa** (nessa ordem):
+
+1. pelo endereço `docs+<chave>@` (o cliente mandou para o endereço da empresa);
+2. pelo **remetente**: e-mail de um contato ou do contador cadastrado na ficha da empresa
+   (Empresas › ficha › Contatos e Contador);
+3. pelo **domínio** de um contato (ex.: contato `ana@padaria.com.br` faz qualquer
+   `@padaria.com.br` cair na Padaria). Domínios de e-mail gratuito (Gmail, Hotmail, Outlook,
+   Yahoo, UOL, BOL, iCloud…) e o domínio da própria equipe não contam: neles, só o endereço exato.
+
+Remetente que é de mais de uma empresa (ex.: o mesmo contador) entra **sem empresa**, para um
+gestor escolher. E-mail enviado para o `INBOX_ADDRESS` sem chave e de remetente desconhecido
+também entra sem empresa. **Todo o resto é ignorado** e não gera aviso: newsletters, e-mails
+pessoais, e-mails da própria equipe (salvo quando encaminhados para `docs+<chave>@`) e os avisos
+do próprio sistema. O gatilho do Gmail ainda pula o que a própria conta enviou (`-from:me`).
+
+Por isso o fluxo 3 pode ler a caixa geral da Fintria: o que importa é manter os **e-mails dos
+contatos** de cada cliente na ficha da empresa. Ele não marca nada como lido (a não ser que
+`marcarComoLido` seja `sim`) e lê também os e-mails que você já abriu.
 
 Use uma conta de envio diferente da `docs@`: assim as respostas dos clientes aos avisos não
 voltam para a caixa de recebimento (ou preencha `responderPara` com outro endereço).
@@ -84,7 +97,9 @@ Para cada arquivo da pasta `n8n/`:
      `contato@fintria.com.br`). Vazio = as respostas vão para a própria conta de envio;
    - `pastaRecebidos` (só no fluxo 3): ID da pasta do Drive para anexos de e-mails **sem
      empresa** ou de empresas sem pasta cadastrada. O ID é o final do endereço da pasta:
-     `https://drive.google.com/drive/folders/`**`ESTE-TRECHO`**. Vazio = raiz do Drive.
+     `https://drive.google.com/drive/folders/`**`ESTE-TRECHO`**. Vazio = raiz do Drive;
+   - `marcarComoLido` (só no fluxo 3): `sim` marca como lido no Gmail os e-mails registrados.
+     Padrão `não` (bom para uma caixa que alguém também lê); os ignorados nunca são marcados.
 4. Salve e clique em **Publish** (ou ative o fluxo, conforme a versão).
 
 Depois de publicar o fluxo 1, abra o nó **Sistema chama**, copie a **Production URL** e
@@ -102,9 +117,10 @@ empresa (Empresas › ficha › "Pasta no Google Drive"). O horário do resumo f
   assinatura.
 - **Fluxo 2**: abra o fluxo e clique **Execute workflow**: o resumo sai na hora para quem tem
   algo pendente.
-- **Fluxo 3**: mande um e-mail com anexo para `docs+<chave>@fintria.com.br`. Em até 1 minuto ele
-  aparece em Tarefas › Comunicações, com o anexo salvo na pasta da empresa, e fica como lido
-  no Gmail.
+- **Fluxo 3**: de um e-mail cadastrado como contato de uma empresa, mande um e-mail com anexo para
+  a caixa lida (ou para `docs+<chave>@fintria.com.br`). Em até 1 minuto ele aparece em
+  Tarefas › Comunicações, com o anexo salvo na pasta da empresa. Uma newsletter na mesma caixa
+  não aparece.
 - **Fluxo 5**: abra o fluxo e clique **Execute workflow**. A resposta do nó "Lembretes: enviar"
   mostra quantos lembretes saíram (`reminders`, `pushed`) e se os avisos no navegador estão
   configurados (`pushReady`). Para ver um aviso chegar, use **Minha conta › Lembretes de tempo ›
@@ -197,15 +213,17 @@ testar outro dia: `"date": "2026-12-15"`.
 
 - `{"action":"lookup", "to": [...destinatários], "from": "..."}` →
   `{ "found": true, "companyId": "…", "company": "…", "driveUrl": "…", "blocked": false, "key": "…" }`.
-  A empresa sai da chave em `docs+chave@` (o fluxo olha Para, Cc e o cabeçalho Delivered-To).
-  Se nenhum destinatário for o `INBOX_ADDRESS` (ou ele com `+chave`), volta `"blocked": true`
-  com `ignored` dizendo o motivo, e o fluxo só marca o e-mail como lido.
+  Também vêm `how` (`endereco`, `remetente`, `dominio` ou `caixa`) e `ambiguous` (remetente de
+  mais de uma empresa). A empresa sai da chave em `docs+chave@` (o fluxo olha Para, Cc e o
+  cabeçalho Delivered-To) ou do remetente. E-mail que não é de cliente nem foi para o
+  `INBOX_ADDRESS` volta `"blocked": true` com `ignored` dizendo o motivo, e o fluxo passa reto.
 - `{"action":"communication", to, from, fromName, subject, text, receivedAt, messageId,
   attachments: [{ name, url, size, mimeType }]}` → `status`: `registrada`, `repetida` (o mesmo
-  `messageId` já tinha entrado; reprocessar não duplica), `bloqueada` ou `ignorada` (não foi
-  enviado para a caixa).
+  `messageId` já tinha entrado; reprocessar não duplica), `bloqueada` ou `ignorada` (não é de
+  cliente nem foi enviado para a caixa).
 
-E-mails com endereço sem chave conhecida entram **sem empresa**: aparecem em Tarefas ›
+E-mails sem empresa identificada (remetente de várias empresas, ou enviados à caixa sem chave)
+entram **sem empresa**: aparecem em Tarefas ›
 Comunicações para um gestor definir a empresa. Os anexos precisam ser links `https` (do Drive);
 textos muito longos são cortados; até 50 anexos.
 
