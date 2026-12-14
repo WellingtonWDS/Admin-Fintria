@@ -4,6 +4,7 @@ import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, toast } from "../../dom.js";
 import { formatarDataCurta, hojeBrasil } from "../../shared/tarefas.js";
 import { formatarDuracao, partesBrasil, periodo, validarLancamento } from "../../shared/tempo.js";
+import { atualizarResumo } from "../barra-tempo.js";
 import { atualizarCronometro } from "../cronometro.js";
 import { botaoExportar } from "../exportar.js";
 import { vazio } from "./comum.js";
@@ -380,6 +381,7 @@ export async function renderTempo(ctx) {
       toast(e ? "Registro ajustado." : "Tempo lançado.");
       await carregar();
       atualizarCronometro();
+      atualizarResumo();
     }
   }
 

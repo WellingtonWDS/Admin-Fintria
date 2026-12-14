@@ -1,8 +1,10 @@
 // /api/time — cronômetro e registros de tempo (módulo Tarefas).
 // GET  ?view=current[&ping=1]                                situação do cronômetro (ping = sinal de atividade)
+//      ?view=overview                                         horas de hoje e da semana (gestor: da equipe)
 //      ?view=report&from=AAAA-MM-DD&to=AAAA-MM-DD[&user=][&company=]   registros e totais
 // POST {action:"timer", op:"start"|"switch"|"pause"|"resume"|"stop", company?, routine?, key?}
 //      {action:"save", id?, user?, company, entry:{data, inicio, fim, pausas, observacao}}
+//      {action:"quick", company, minutes, routine?, key?}     "Quanto levou?": tempo que termina agora
 //      {action:"delete", id} | {action:"reviewOk", id}
 //      {action:"settings", maxHours, startOnEnter, perTask}
 import { createDb } from "./db.js";
@@ -32,6 +34,7 @@ export function createTimeHandler({ env, fetchImpl = fetch, now = Date.now }) {
         const p = new URL(request.url).searchParams;
         const view = p.get("view") || "current";
         if (view === "current") return json(await rpc("time_current", { p_ping: p.get("ping") === "1" }));
+        if (view === "overview") return json(await rpc("time_overview"));
         if (view === "report") {
           let de, ate;
           try {
@@ -59,6 +62,17 @@ export function createTimeHandler({ env, fetchImpl = fetch, now = Date.now }) {
           }
         }
         return json(await rpc("time_timer", args));
+      }
+      if (body.action === "quick") {
+        const minutos = Number(body.minutes);
+        if (!Number.isInteger(minutos) || minutos < 1 || minutos > 480) throw new HttpError("Informe de 1 a 480 minutos.", 400);
+        const args = { p_company: uuid(body.company, "Empresa"), p_minutes: minutos, p_routine: null, p_key: null };
+        if (body.routine !== undefined && body.routine !== null) {
+          if (typeof body.routine !== "string" || !ROTINA.test(body.routine) || !isoValida(body.key)) throw new HttpError("Tarefa inválida.", 400);
+          args.p_routine = body.routine;
+          args.p_key = body.key;
+        }
+        return json({ entry: await rpc("time_quick", args) }, 201);
       }
       if (body.action === "save") {
         let l;

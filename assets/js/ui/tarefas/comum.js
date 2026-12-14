@@ -13,6 +13,7 @@ import {
   ocorrencias,
   somarDias,
 } from "../../shared/tarefas.js";
+import { perguntarTempo } from "../barra-tempo.js";
 import { campoSelect, rotulo } from "../campos.js";
 
 export const CORES_PRIORIDADE = { alta: "badge-danger", media: "", baixa: "badge-off" };
@@ -28,8 +29,10 @@ export function linhaTarefa(item, { podeEditar, team, mostrarEmpresa = true, aoM
   cb.addEventListener("change", async () => {
     cb.disabled = true;
     try {
-      if (cb.checked) await acao(item, "complete");
-      else {
+      if (cb.checked) {
+        await acao(item, "complete");
+        perguntarTempo(item);
+      } else {
         const motivo = await pedirMotivo(item);
         if (motivo === undefined) {
           cb.checked = true;
@@ -184,7 +187,10 @@ export async function abrirTarefa(item, { podeEditar, team, aoMudar }) {
               const motivo = await pedirMotivo(item);
               if (motivo === undefined) return;
               await acao(item, "reopen", { reason: motivo });
-            } else await acao(item, "complete", { checks: [...marcados] });
+            } else {
+              await acao(item, "complete", { checks: [...marcados] });
+              queueMicrotask(() => perguntarTempo(item));
+            }
             mudou = true;
             close();
           } catch (e) {

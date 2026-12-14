@@ -4,7 +4,8 @@ import { api, irParaLogin } from "./api.js";
 import { MODULE_ICONS, colocar, confirmarSaida, h, icon, initials, registrarPendencias, toast } from "./dom.js";
 import { renderConta } from "./ui/conta.js";
 import { renderInicio } from "./ui/inicio.js";
-import { indicadorCronometro, iniciarCronometro } from "./ui/cronometro.js";
+import { barraTempo, ligarAtalho } from "./ui/barra-tempo.js";
+import { iniciarCronometro } from "./ui/cronometro.js";
 import { renderModulo } from "./ui/modulo.js";
 import { alternarTema, aoMudarTema, temaEscuro } from "./ui/tema.js";
 import { renderUsuarios } from "./ui/usuarios.js";
@@ -85,7 +86,6 @@ function layout() {
       recolher,
     ),
     nav,
-    bloqueado ? null : indicadorCronometro(),
     h(
       "div",
       { class: "sidebar-foot" },
@@ -98,9 +98,9 @@ function layout() {
     { class: "topbar" },
     h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-label": "Abrir menu", onclick: () => app.classList.toggle("menu-open") }, icon("menu")),
     h("a", { href: "#/inicio", "aria-label": "Início" }, h("img", { class: "topbar-logo logo-claro", src: "/assets/img/fintria-logo.svg", alt: "Fintria" }), h("img", { class: "topbar-logo logo-escuro", src: "/assets/img/fintria-logo-branco.svg", alt: "Fintria" })),
-    bloqueado ? null : indicadorCronometro(true),
+    bloqueado ? null : barraTempo({ compacto: true }),
   );
-  const main = h("main", { class: "main" }, topbar, h("div", { class: "page", id: "page" }));
+  const main = h("main", { class: "main" }, topbar, bloqueado ? null : barraTempo(), h("div", { class: "page", id: "page" }));
   app.append(sidebar, main);
   root.replaceChildren(app);
   sidebar.addEventListener("click", (e) => {
@@ -145,7 +145,7 @@ async function refreshUser() {
   state.expiresAt = data.expiresAt;
   document.title = "Fintria Admin";
   layout();
-  if (!state.user.mustChangePassword) iniciarCronometro(state.user);
+  if (!state.user.mustChangePassword && iniciarCronometro(state.user)) ligarAtalho();
   await render();
 }
 

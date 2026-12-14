@@ -4,6 +4,8 @@
 import { api } from "../api.js";
 import { MODULE_ICONS, h, icon } from "../dom.js";
 import { formatarDataCurta, formatarDataLonga, hojeBrasil, somarDias } from "../shared/tarefas.js";
+import { formatarDuracao } from "../shared/tempo.js";
+import { atualizarResumo } from "./barra-tempo.js";
 
 const LIMITE = 6;
 
@@ -43,6 +45,7 @@ export function renderInicio({ user, page }) {
   const paineis = h("div", { class: "dash-grid" });
   page.append(kpis, paineis, acessoRapido(user));
 
+  if (tem("tarefas")) blocoTempo(kpis, paineis);
   if (tem("tarefas")) blocoTarefas(kpis, paineis);
   if (tem("agenda")) blocoAgenda(kpis, paineis, hoje);
   if (tem("propostas") || tem("contratos")) blocoVendas(kpis, paineis, tem("propostas"), tem("contratos"));
@@ -99,6 +102,75 @@ function linha({ href, titulo, sub, badge }) {
 const mais = (total, mostrados, texto) => (total > mostrados ? h("li", { class: "dash-more" }, `e mais ${total - mostrados} ${texto}`) : null);
 
 // ------------------------------------------------------------------------- blocos ---
+const pct = (seg, meta) => (meta ? Math.min(100, Math.round((seg / meta) * 100)) : 0);
+function barra(seg, meta) {
+  return h("span", { class: "dash-bar" }, h("span", { style: `width:${pct(seg, meta)}%` }));
+}
+
+// Meu tempo (hoje e semana, comparados com a jornada de referência) e, para gestores,
+// a equipe agora: quem está com cronômetro e quanto já registrou hoje.
+async function blocoTempo(kpis, paineis) {
+  const k = kpi(kpis, { rotulo: "Meu tempo hoje", iconName: "clock", href: "#/m/tarefas/tempo" });
+  const p = painel(paineis, { titulo: "Meu tempo", iconName: "clock", href: "#/m/tarefas/tempo", linkTexto: "Ver registros" });
+  const d = await atualizarResumo();
+  if (!d) {
+    k.falhou();
+    return p.erro(new Error("tente recarregar a página"));
+  }
+  const eu = d.people.find((x) => x.me);
+  const metaDia = eu.dailyHours ? eu.dailyHours * 3600 : 0;
+  const metaSemana = metaDia * d.workdaysSoFar;
+  k.definir(formatarDuracao(eu.today), metaDia ? `${pct(eu.today, metaDia)}% da jornada de ${formatarDuracao(metaDia)}` : "Registrado hoje");
+  const linhaMeta = (rotulo, seg, meta) =>
+    h(
+      "li",
+      { class: "dash-meter" },
+      h("div", { class: "row between" }, h("strong", {}, rotulo), h("span", { class: "num" }, meta ? `${formatarDuracao(seg)} de ${formatarDuracao(meta)}` : formatarDuracao(seg))),
+      meta ? barra(seg, meta) : null,
+    );
+  p.lista(
+    [
+      linhaMeta("Hoje", eu.today, metaDia),
+      linhaMeta(d.workdaysSoFar < 5 ? "Semana até hoje" : "Semana", eu.week, metaSemana),
+      h(
+        "li",
+        { class: "dash-more" },
+        eu.running
+          ? `Cronômetro ${eu.running.paused ? "pausado" : "ligado"} em ${eu.running.companyName}.`
+          : metaDia
+            ? `Jornada de referência: ${formatarDuracao(metaDia)} por dia útil (carga mensal ÷ 25). Use o botão Iniciar no topo ou a tecla T.`
+            : "Use o botão Iniciar no topo da tela ou a tecla T para ligar o cronômetro.",
+      ),
+    ],
+    "",
+  );
+  if (!d.canManage) return;
+  const outros = d.people.filter((x) => !x.me);
+  const q = painel(paineis, { titulo: "Equipe agora", iconName: "users", href: "#/m/tarefas/tempo", linkTexto: "Relatório de tempo" });
+  q.lista(
+    outros.map((x) => {
+      const meta = x.dailyHours ? x.dailyHours * 3600 : 0;
+      return h(
+        "li",
+        { class: "dash-meter" },
+        h(
+          "div",
+          { class: "row between nowrap" },
+          h(
+            "div",
+            { class: "dash-item" },
+            h("strong", {}, x.name),
+            h("span", {}, x.running ? `${x.running.paused ? "Pausado" : "Trabalhando"} em ${x.running.companyName}` : "Sem cronômetro ligado"),
+          ),
+          h("span", { class: "num small" }, meta ? `${formatarDuracao(x.today)} / ${formatarDuracao(meta)}` : formatarDuracao(x.today)),
+        ),
+        meta ? barra(x.today, meta) : null,
+      );
+    }),
+    "Ninguém mais da equipe registra horas.",
+  );
+}
+
 async function blocoTarefas(kpis, paineis) {
   const kHoje = kpi(kpis, { rotulo: "Tarefas para hoje", iconName: "check", href: "#/m/tarefas" });
   const kAtraso = kpi(kpis, { rotulo: "Tarefas atrasadas", iconName: "alerta", href: "#/m/tarefas" });

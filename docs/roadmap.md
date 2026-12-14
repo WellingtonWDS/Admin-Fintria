@@ -103,7 +103,22 @@ simulador (002).
   campos; impressão/PDF pelo navegador. O modelo que acompanha o sistema deve ser revisado por
   advogado antes do uso.
 
-Todas as fases planejadas estão concluídas. Próximos passos saem do uso no dia a dia.
+### 🔄 Fase 9 — Tempo mais fácil de registrar (adesão ao cronômetro)
+Objetivo: o registro de tempo sair do próprio trabalho, com o menor esforço possível.
+- ✅ 9a (migração 011): barra de tempo fixa no topo de todas as telas (no celular, botão na
+  barra superior) com iniciar/pausar/trocar/parar e o tempo do dia; seletor rápido com as
+  tarefas de hoje, empresas recentes e busca; atalho tecla T; "Quanto levou?" ao concluir uma
+  tarefa sem cronômetro (5/15/30/60 min ou outro valor, lançado terminando agora e ligado à
+  tarefa); bloco "Meu tempo" no painel inicial (hoje e semana × jornada de referência =
+  carga mensal ÷ 25) e "Equipe agora" para gestores.
+- ⏳ 9b: "Fechar o dia": tela com as horas registradas × jornada e as lacunas, com sugestões
+  prontas (compromissos da Agenda com empresa e horário, tarefas concluídas) para confirmar.
+- ⏳ 9c: sistema instalável (PWA) e notificações do navegador, com poucos avisos úteis
+  (sem cronômetro em horário de trabalho, cronômetro há muito tempo na mesma empresa, fim
+  do dia), mais o lembrete de fim do dia pelo n8n. Exige migração (inscrições de aviso) e
+  chaves novas na Vercel.
+
+Fases 0 a 8 concluídas; a 9 está em andamento. Próximos passos saem do uso no dia a dia.
 
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
