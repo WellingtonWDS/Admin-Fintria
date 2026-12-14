@@ -266,7 +266,7 @@ async function editor({ area }, id) {
 
   colocar(
     area,
-    h("a", { class: "muted small back", href: salvo ? `#/m/propostas/${salvo.id}` : "#/m/propostas" }, "‹ Voltar"),
+    h("a", { class: "muted small back", href: salvo ? `#/m/propostas/${salvo.id}` : "#/m/propostas" }, salvo ? `‹ Proposta nº ${salvo.number}` : "‹ Propostas"),
     h("div", { class: "section-head" }, h("h2", {}, salvo ? `Proposta nº ${salvo.number} (rascunho)` : "Nova proposta")),
     erro.el,
     h(
@@ -280,7 +280,7 @@ async function editor({ area }, id) {
         h(
           "section",
           { class: "card" },
-          h("div", { class: "card-body" }, h("h2", {}, "Textos e validade"), rotulo("Válida até", campoData(validade, { sentido: "futuro" })), rotulo("Apresentação", intro), rotulo("Condições", cond)),
+          h("div", { class: "card-body" }, h("h2", {}, "Textos e validade"), rotulo("Válida até", campoData(validade, { sentido: "futuro", ponta: "fim" })), rotulo("Apresentação", intro), rotulo("Condições", cond)),
         ),
       ),
       h("div", { class: "stack" }, h("h2", { class: "small-title" }, "Planos oferecidos"), blocoPlanos),
@@ -328,7 +328,7 @@ async function detalhe({ area }, id) {
         if (r.emailReady && p.client.email)
           botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => acao({ action: "email", id: p.id }, `Link enviado para ${p.client.email}.`) }, "Enviar por e-mail"));
         botoes.push(h("a", { class: "btn btn-sm", href: link, target: "_blank", rel: "noopener" }, icon("external"), "Ver como o cliente"));
-        botoes.push(h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: () => confirm("Voltar para rascunho? O link atual deixa de funcionar.") && acao({ action: "status", id: p.id, revision: p.revision, status: "rascunho" }) }, "Voltar para rascunho"));
+        botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => confirm("Voltar para rascunho? O link atual deixa de funcionar.") && acao({ action: "status", id: p.id, revision: p.revision, status: "rascunho" }) }, "Voltar para rascunho"));
       }
       if (p.status === "aceita" && r.proposal.canContract)
         botoes.push(
@@ -352,7 +352,7 @@ async function detalhe({ area }, id) {
         );
       botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => acao({ action: "duplicate", id: p.id }, "Cópia criada em rascunho.") }, "Duplicar"));
       if (!["aceita", "cancelada"].includes(p.status))
-        botoes.push(h("button", { class: "btn btn-sm btn-ghost btn-danger", type: "button", onclick: () => confirm("Cancelar esta proposta? O link deixa de funcionar.") && acao({ action: "status", id: p.id, revision: p.revision, status: "cancelada" }, "Proposta cancelada.") }, "Cancelar"));
+        botoes.push(h("button", { class: "btn btn-sm btn-danger", type: "button", onclick: () => confirm("Cancelar esta proposta? O link deixa de funcionar.") && acao({ action: "status", id: p.id, revision: p.revision, status: "cancelada" }, "Proposta cancelada.") }, "Cancelar"));
     }
     botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => window.print() }, "Imprimir / PDF"));
 

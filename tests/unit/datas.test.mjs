@@ -23,16 +23,19 @@ test("campo de uma data", () => {
   const r = Object.fromEntries(ATALHOS_DATA.map(([k]) => [k, dataDoAtalho(k, HOJE)]));
   assert.deepEqual(r, {
     ano_passado: "2025-03-31",
-    mes_passado: "2026-02-28",
+    mes_passado: "2026-02-01",
     sete_atras: "2026-03-24",
     este_mes: "2026-03-01",
     ontem: "2026-03-30",
     hoje: "2026-03-31",
     amanha: "2026-04-01",
     sete_frente: "2026-04-07",
-    mes_que_vem: "2026-04-30",
+    mes_que_vem: "2026-04-01",
     proximo_ano: "2027-03-31",
   });
+  // Campos de fim: último dia do mês.
+  assert.deepEqual(["mes_passado", "este_mes", "mes_que_vem"].map((k) => dataDoAtalho(k, HOJE, "fim")), ["2026-02-28", "2026-03-31", "2026-04-30"]);
+  assert.equal(dataDoAtalho("hoje", HOJE, "fim"), HOJE);
 });
 
 test("filtro de período", () => {

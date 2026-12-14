@@ -1,4 +1,5 @@
 // Módulo Rentabilidade: visão do mês, tendência (12 meses + projeção) e simulador.
+// #/m/rentabilidade[/mes|tendencia|simulador]
 // Os cálculos vêm de /api/profit (assets/js/shared/rentabilidade.js no servidor).
 import { api } from "../../api.js";
 import { colocar, h, toast } from "../../dom.js";
@@ -23,7 +24,9 @@ export async function renderRentabilidade(ctx) {
       return {};
     }
   })();
-  const estado = { mes: sessionStorage.getItem(`${CHAVE}.mes`), admin: !!guardado.admin, inativas: !!guardado.inativas, aba: guardado.aba || "mes" };
+  const [abaRota] = ctx.rota || [];
+  const aba = ABAS.some(([k]) => k === abaRota) ? abaRota : ABAS.some(([k]) => k === guardado.aba) ? guardado.aba : "mes";
+  const estado = { mes: sessionStorage.getItem(`${CHAVE}.mes`), admin: !!guardado.admin, inativas: !!guardado.inativas, aba };
   const guardar = () => {
     localStorage.setItem(CHAVE, JSON.stringify({ admin: estado.admin, inativas: estado.inativas, aba: estado.aba }));
     sessionStorage.setItem(`${CHAVE}.mes`, estado.mes);
@@ -63,20 +66,7 @@ export async function renderRentabilidade(ctx) {
     colocar(
       abas,
       ABAS.map(([k, t]) =>
-        h(
-          "a",
-          {
-            href: "#",
-            "aria-current": k === estado.aba ? "page" : null,
-            onclick: (e) => {
-              e.preventDefault();
-              estado.aba = k;
-              guardar();
-              desenhar();
-            },
-          },
-          t,
-        ),
+        h("a", { href: `#/m/rentabilidade/${k}`, "aria-current": k === estado.aba ? "page" : null }, t),
       ),
     );
     const mudar = (n) => {

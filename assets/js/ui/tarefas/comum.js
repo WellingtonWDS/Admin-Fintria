@@ -182,6 +182,8 @@ export async function abrirTarefa(item, { podeEditar, team, aoMudar }) {
         class: `btn ${feita ? "" : "btn-primary"}`,
         type: "button",
         disabled: !podeEditar,
+        // A janela abre com o foco na ação principal, e não no campo de data.
+        autofocus: true,
         onclick: async () => {
           try {
             if (feita) {

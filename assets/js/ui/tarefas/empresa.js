@@ -4,7 +4,7 @@ import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, toast } from "../../dom.js";
 import { campoData } from "../datas.js";
 import { DIAS_SEMANA, formatarDataCurta, formatarDataLonga, somarDias } from "../../shared/tarefas.js";
-import { cartaoCronometro, iniciarAoEntrar } from "../cronometro.js";
+import { iniciarAoEntrar } from "../cronometro.js";
 import { painelComunicacoes } from "./comunicacoes.js";
 import { abrirTarefa, grupoTarefas, navegadorData, nomePessoa, novaAvulsa, vazio } from "./comum.js";
 
@@ -27,8 +27,8 @@ export async function renderAmbiente(ctx, id, abaInicial) {
   const cabeca = h("div", { class: "section-head" });
   const abas = h("nav", { class: "tabs", "aria-label": "Seções da empresa" });
   const conteudo = h("div", { class: "stack" });
-  const relogio = h("div");
-  colocar(area, h("a", { class: "muted small back", href: "#/m/tarefas/empresas" }, "‹ Painel"), cabeca, relogio, abas, conteudo);
+  // O cronômetro fica na barra de tempo do topo (iniciar, pausar, trocar de tarefa).
+  colocar(area, h("a", { class: "muted small back", href: "#/m/tarefas/empresas" }, "‹ Painel"), cabeca, abas, conteudo);
 
   const erroCarga = (e) => toast(e.message, "error");
 
@@ -293,7 +293,6 @@ export async function renderAmbiente(ctx, id, abaInicial) {
 
   await carregar();
   // Cronômetro: lista as tarefas em aberto do dia para associar o tempo (se configurado).
-  colocar(relogio, cartaoCronometro({ empresa: dados.companies[0], tarefasDoDia: () => (aba === "dia" && dados.items ? dados.items.filter((i) => i.data <= dados.today) : []) }));
   iniciarAoEntrar(id);
 }
 
@@ -376,7 +375,7 @@ function editarItem(company, item, team) {
         erro,
         h("label", { class: "field" }, h("span", {}, "Item"), nome),
         h("label", { class: "field" }, h("span", {}, "Descrição"), descricao),
-        h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Responsável"), responsavel), h("label", { class: "field" }, h("span", {}, "Prazo"), campoData(prazo, { sentido: "futuro" }))),
+        h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Responsável"), responsavel), h("label", { class: "field" }, h("span", {}, "Prazo"), campoData(prazo, { sentido: "futuro", ponta: "fim" }))),
         h("label", { class: "field" }, h("span", {}, "Link (pasta, documento…)"), link),
       ),
       h(

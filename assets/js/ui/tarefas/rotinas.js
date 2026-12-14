@@ -181,7 +181,7 @@ export async function renderRotinas(ctx, id) {
         rotulo("Prioridade", campoSelect({ valor: r.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, aoMudar: (v) => alterar("prioridade", v) })),
         rotulo("Responsável", campoSelect({ valor: r.responsavel || "", opcoes: pessoas, desabilitado: !pode, aoMudar: (v) => alterar("responsavel", v || null) })),
         rotulo(r.repeticao.tipo === "unica" ? "Data" : "Começa em", campoData(inicio)),
-        r.repeticao.tipo === "unica" ? null : rotulo("Termina em", campoData(fim, { sentido: "futuro" }), "Opcional"),
+        r.repeticao.tipo === "unica" ? null : rotulo("Termina em", campoData(fim, { sentido: "futuro", ponta: "fim" }), "Opcional"),
         rotulo("Subitens (checklist da tarefa)", subitens),
         rotulo("Observações / instruções", obs),
       ),

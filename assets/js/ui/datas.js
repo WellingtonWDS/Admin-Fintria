@@ -31,7 +31,7 @@ function teclas(e) {
   } else if (e.key === "Tab") fechar();
 }
 
-function abrir(botao, input, sentido) {
+function abrir(botao, input, sentido, ponta) {
   if (aberto?.botao === botao) return fechar();
   fechar();
   const hoje = hojeBrasil();
@@ -39,7 +39,7 @@ function abrir(botao, input, sentido) {
     "div",
     { class: "date-menu", role: "menu", "aria-label": "Atalhos de data" },
     atalhosPara(sentido).map(([k, rotulo]) => {
-      const dia = dataDoAtalho(k, hoje);
+      const dia = dataDoAtalho(k, hoje, ponta);
       return h(
         "button",
         {
@@ -75,9 +75,10 @@ function abrir(botao, input, sentido) {
 }
 
 // sentido: "passado" | "futuro" | "ambos" (quais atalhos aparecem).
-export function campoData(input, { sentido = "ambos" } = {}) {
+// ponta: nos atalhos de mês, "inicio" (dia 1º) ou "fim" (último dia) do mês.
+export function campoData(input, { sentido = "ambos", ponta = "inicio" } = {}) {
   const botao = h("button", { type: "button", class: "date-btn", title: "Atalhos de data", "aria-label": "Atalhos de data", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("chevron"));
-  botao.addEventListener("click", () => abrir(botao, input, sentido));
+  botao.addEventListener("click", () => abrir(botao, input, sentido, ponta));
   const campo = h("span", { class: "date-field" });
   colocar(campo, input, botao);
   // Acompanha o campo desabilitado (somente leitura).

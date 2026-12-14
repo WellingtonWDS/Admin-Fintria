@@ -35,17 +35,18 @@ export function atalhosPara(sentido = "ambos") {
   return ATALHOS_DATA.filter(([, , s]) => sentido === "ambos" || s === "presente" || s === sentido);
 }
 
-// Um dia (campo de data única).
-export function dataDoAtalho(chave, hoje) {
+// Um dia (campo de data única). Os atalhos de mês usam o mês completo: ponta "inicio" dá o
+// dia 1º e ponta "fim" dá o último dia (para campos como validade, prazo e fim de contrato).
+export function dataDoAtalho(chave, hoje, ponta = "inicio") {
+  if (["mes_passado", "este_mes", "mes_que_vem"].includes(chave)) {
+    const p = periodoDoAtalho(chave, hoje);
+    return ponta === "fim" ? p.ate : p.de;
+  }
   switch (chave) {
     case "ano_passado":
       return somarDias(hoje, -365);
-    case "mes_passado":
-      return somarMeses(hoje, -1);
     case "sete_atras":
       return somarDias(hoje, -7);
-    case "este_mes":
-      return inicioMes(hoje);
     case "ontem":
       return somarDias(hoje, -1);
     case "hoje":
@@ -54,8 +55,6 @@ export function dataDoAtalho(chave, hoje) {
       return somarDias(hoje, 1);
     case "sete_frente":
       return somarDias(hoje, 7);
-    case "mes_que_vem":
-      return somarMeses(hoje, 1);
     case "proximo_ano":
       return somarDias(hoje, 365);
     default:

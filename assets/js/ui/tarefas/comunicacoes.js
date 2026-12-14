@@ -127,7 +127,7 @@ export async function painelComunicacoes(alvo, company) {
 
   function cartaoBloqueados(lista, empresa, titulo, texto) {
     const entrada = h("input", { class: "input grow", maxlength: 254, placeholder: "nome@dominio.com ou @dominio.com", "aria-label": "Remetente a bloquear" });
-    const form = h("form", { class: "row nowrap" }, entrada, h("button", { class: "btn btn-sm", type: "submit" }, "Bloquear"));
+    const form = h("form", { class: "row nowrap" }, entrada, h("button", { class: "btn", type: "submit" }, "Bloquear"));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (await acao({ action: "block", company: empresa, sender: entrada.value, block: true }, "Remetente bloqueado.")) entrada.value = "";

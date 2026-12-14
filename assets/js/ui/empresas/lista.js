@@ -104,8 +104,8 @@ export async function renderLista(ctx) {
       h(
         "div",
         { class: "row" },
-        pode ? h("button", { class: "btn btn-sm", type: "button", onclick: importar }, icon("upload"), "Importar") : null,
-        h("button", { class: "btn btn-sm", type: "button", onclick: exportar }, icon("download"), "Exportar"),
+        pode ? h("button", { class: "btn", type: "button", onclick: importar }, icon("upload"), "Importar") : null,
+        h("button", { class: "btn", type: "button", onclick: exportar }, icon("download"), "Exportar"),
         pode ? h("a", { class: "btn btn-primary", href: "#/m/empresas/nova" }, icon("plus"), "Nova empresa") : null,
       ),
     ),

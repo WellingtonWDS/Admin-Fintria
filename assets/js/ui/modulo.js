@@ -27,8 +27,8 @@ export async function renderModulo(ctx, modulo) {
     h(
       "div",
       { class: "page-head" },
-      h("div", {}, h("h1", {}, modulo.name), h("p", {}, modulo.description)),
-      h("span", { class: "badge" }, `Seu acesso: ${accessLabel(modulo.access)}`),
+      h("div", {}, h("h1", {}, modulo.name), h("p", { class: "page-desc" }, modulo.description)),
+      h("span", { class: "badge page-access" }, `Seu acesso: ${accessLabel(modulo.access)}`),
     ),
   );
   if (modulo.available && MODULOS[modulo.key]) return MODULOS[modulo.key](ctx, modulo);

@@ -131,7 +131,7 @@ export async function renderEditorTabela(ctx, id) {
     h(
       "div",
       { class: "section-head" },
-      h("div", {}, h("a", { href: "#/m/precificacao/tabelas", class: "small" }, "← Tabelas de preço"), titulo),
+      h("div", {}, h("a", { href: "#/m/precificacao/tabelas", class: "muted small back" }, "‹ Tabelas de preço"), titulo),
       h(
         "div",
         { class: "row" },

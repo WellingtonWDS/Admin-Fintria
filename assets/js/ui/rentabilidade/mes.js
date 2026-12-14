@@ -269,8 +269,8 @@ function tabelaEmpresas(dados, recarregar) {
                   h(
                     "td",
                     { class: "actions" },
-                    h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: () => dialogoAvulsas(dados, e, recarregar) }, "Avulsas"),
-                    h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: () => dialogoPrevisto(dados, e, recarregar) }, "Previsto"),
+                    h("button", { class: "btn btn-sm", type: "button", title: "Receitas avulsas da empresa neste mês", onclick: () => dialogoAvulsas(dados, e, recarregar) }, "Avulsas"),
+                    h("button", { class: "btn btn-sm", type: "button", title: "Tempo previsto por mês para a empresa", onclick: () => dialogoPrevisto(dados, e, recarregar) }, "Previsto"),
                   ),
                 ),
               )

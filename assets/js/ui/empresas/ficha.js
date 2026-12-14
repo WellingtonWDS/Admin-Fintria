@@ -115,7 +115,6 @@ export async function renderFicha(ctx, id) {
     },
   });
   registrarPendencias(sujo);
-  if (nova) marcar(true);
   const mudou = () => {
     marcar(true);
     desenharProgresso();
@@ -156,7 +155,7 @@ export async function renderFicha(ctx, id) {
 
   anexar(
     area,
-    h("a", { class: "small", href: "#/m/empresas" }, "← Empresas"),
+    h("a", { class: "muted small back", href: "#/m/empresas" }, "‹ Empresas"),
     h(
       "div",
       { class: "section-head" },
@@ -264,7 +263,7 @@ export async function renderFicha(ctx, id) {
         rotulo("Situação", campoSelect({ valor: e.status, opcoes: SITUACOES, desabilitado: dis, aoMudar: (v) => ((e.status = v), mudou()) })),
         rotulo("Prioridade", campoSelect({ valor: e.priority, opcoes: PRIORIDADES, desabilitado: dis, aoMudar: (v) => ((e.priority = v), mudou()) })),
         rotulo("Cliente desde", campoData(dataCampo(e, "clientSince"), { sentido: "passado" })),
-        rotulo("Fim do contrato", campoData(dataCampo(e, "contractEnd"), { sentido: "futuro" }), "Vazio = prazo indeterminado."),
+        rotulo("Fim do contrato", campoData(dataCampo(e, "contractEnd"), { sentido: "futuro", ponta: "fim" }), "Vazio = prazo indeterminado."),
         dados.canEdit ? rotulo("Tabela de preço", tabelaSel, "Usada para comparar o tempo previsto com o real.") : null,
         dados.canEdit ? rotulo("Plano contratado", planoSel) : null,
       ),

@@ -349,7 +349,7 @@ async function editor({ area }, id) {
 
   colocar(
     area,
-    h("a", { class: "muted small back", href: salvo ? `#/m/contratos/${salvo.id}` : "#/m/contratos" }, "‹ Voltar"),
+    h("a", { class: "muted small back", href: salvo ? `#/m/contratos/${salvo.id}` : "#/m/contratos" }, salvo ? `‹ Contrato nº ${salvo.number}` : "‹ Contratos"),
     h(
       "div",
       { class: "section-head" },
@@ -415,14 +415,14 @@ async function detalhe({ area }, id) {
         if (r.emailReady) botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => acao({ action: "email", id: c.id }, `Link enviado para ${c.signer.email}.`) }, "Enviar por e-mail"));
         botoes.push(h("a", { class: "btn btn-sm", href: link, target: "_blank", rel: "noopener" }, icon("external"), "Ver como o cliente"));
         botoes.push(
-          h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: () => confirm("Voltar para rascunho? O link atual deixa de funcionar.") && acao({ action: "status", id: c.id, revision: c.revision, status: "rascunho" }) }, "Voltar para rascunho"),
+          h("button", { class: "btn btn-sm", type: "button", onclick: () => confirm("Voltar para rascunho? O link atual deixa de funcionar.") && acao({ action: "status", id: c.id, revision: c.revision, status: "rascunho" }) }, "Voltar para rascunho"),
         );
       }
       if (c.status !== "assinado" && c.status !== "cancelado")
         botoes.push(
           h(
             "button",
-            { class: "btn btn-sm btn-ghost btn-danger", type: "button", onclick: () => confirm("Cancelar este contrato? O link deixa de funcionar.") && acao({ action: "status", id: c.id, revision: c.revision, status: "cancelado" }, "Contrato cancelado.") },
+            { class: "btn btn-sm btn-danger", type: "button", onclick: () => confirm("Cancelar este contrato? O link deixa de funcionar.") && acao({ action: "status", id: c.id, revision: c.revision, status: "cancelado" }, "Contrato cancelado.") },
             "Cancelar",
           ),
         );

@@ -1,7 +1,8 @@
 // Peças de interface comuns aos módulos (barra de salvar, indicadores, caixa de erro).
 import { formatDateTime, h } from "../dom.js";
 
-// Barra fixa com o estado das alterações e os botões de salvar/descartar.
+// Barra com o estado das alterações e os botões de salvar/descartar. Fica fixa no rodapé só
+// enquanto há alteração por salvar.
 export function barraSalvar({ podeEditar, aoSalvar, aoDescartar, info }) {
   const estado = h("span", { class: "save-state" });
   const salvar = h("button", { class: "btn btn-primary", type: "button" }, "Salvar");
@@ -12,6 +13,8 @@ export function barraSalvar({ podeEditar, aoSalvar, aoDescartar, info }) {
     sujo = v;
     estado.textContent = !podeEditar ? "Somente leitura" : v ? "Alterações não salvas" : "Tudo salvo";
     estado.className = `save-state ${v ? "dirty" : ""}`;
+    // Sem alteração, a barra deixa de ficar fixa: vai para o fim da página e não cobre o formulário.
+    barra.classList.toggle("limpa", !v);
     salvar.disabled = !v;
     descartar.disabled = !v;
   };
