@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lerRemetente, validarEmailRecebido, ErroComunicacao } from "../../assets/js/shared/comunicacoes.js";
-import { assinar, conferirAssinatura, chaveDoEndereco, enderecoRecebimento, motivoRecusa, n8nConfigurado } from "../../server/n8n.js";
+import { assinar, conferirAssinatura, destinoNaCaixa, enderecoRecebimento, motivoRecusa, n8nConfigurado } from "../../server/n8n.js";
 
 const SEGREDO = "a".repeat(64);
 
@@ -66,9 +66,15 @@ test("endereço de recebimento e chave da empresa", () => {
   assert.equal(enderecoRecebimento(env, "padaria"), "docs+padaria@fintria.com.br");
   assert.equal(enderecoRecebimento({}, "padaria"), null);
   assert.equal(enderecoRecebimento(env, ""), null);
-  assert.equal(chaveDoEndereco("Fintria <docs+Padaria-Pao@fintria.com.br>, x@y.com"), "padaria-pao");
-  assert.equal(chaveDoEndereco(["x@y.com", "docs+clinica@fintria.com.br"]), "clinica");
-  assert.equal(chaveDoEndereco("docs@fintria.com.br"), null);
+  const caixa = { INBOX_ADDRESS: " Docs@Fintria.com.br " };
+  assert.deepEqual(destinoNaCaixa(caixa, "Fintria <docs+Padaria-Pao@fintria.com.br>, x@y.com"), { naCaixa: true, chave: "padaria-pao" });
+  assert.deepEqual(destinoNaCaixa(caixa, ["x@y.com", "docs+clinica@fintria.com.br"]), { naCaixa: true, chave: "clinica" });
+  assert.deepEqual(destinoNaCaixa(caixa, "docs@fintria.com.br"), { naCaixa: true, chave: null });
+  // Fora da caixa: caixa pessoal, outro domínio, "+chave" de outro endereço, sem INBOX_ADDRESS.
+  assert.deepEqual(destinoNaCaixa(caixa, ["pessoa@fintria.com.br"]), { naCaixa: false, chave: null });
+  assert.deepEqual(destinoNaCaixa(caixa, "docs+padaria@outro.com.br, docs@fintria.com.br.evil.test"), { naCaixa: false, chave: null });
+  assert.deepEqual(destinoNaCaixa(caixa, "vendas+promo@fintria.com.br"), { naCaixa: false, chave: null });
+  assert.deepEqual(destinoNaCaixa({}, "docs@fintria.com.br"), { naCaixa: false, chave: null });
   assert.equal(n8nConfigurado({ N8N_SECRET: "curto" }), false);
   assert.equal(n8nConfigurado({ N8N_SECRET: SEGREDO }), true);
 });

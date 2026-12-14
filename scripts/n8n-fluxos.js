@@ -407,13 +407,15 @@ return [{ json: { comunicacao: { action: 'communication', to: e.to, from: e.from
       "n8n-nodes-base.gmailTrigger",
       1.2,
       [0, 300],
-      { pollTimes: { item: [{ mode: "everyMinute" }] }, simple: false, filters: { readStatus: "unread" }, options: { downloadAttachments: true } },
-      { notes: "Credencial: Gmail da caixa docs@", notesInFlow: true },
+      { pollTimes: { item: [{ mode: "everyMinute" }] }, simple: false, filters: { readStatus: "unread", q: "-from:me" }, options: { downloadAttachments: true } },
+      // -from:me: o que a própria conta enviou (inclusive avisos do sistema) não entra.
+      { notes: "Credencial: Gmail da caixa docs@ (só a caixa docs@, nunca uma caixa pessoal)", notesInFlow: true },
     ),
     configuracao(f, [220, 300], [["sistema", SISTEMA], ["pastaRecebidos", ""]], true),
     no(f, "Um e-mail por vez", "n8n-nodes-base.splitInBatches", 3, [440, 300], { options: {} }),
     no(f, "Preparar e-mail", "n8n-nodes-base.code", 2, [660, 300], { mode: "runOnceForEachItem", language: "javaScript", jsCode: preparar }),
     ...lookup.nos,
+    // "blocked" também vem true quando o e-mail não foi para a caixa (INBOX_ADDRESS): é só marcado como lido.
     no(f, "Remetente bloqueado?", "n8n-nodes-base.if", 2.2, [1540, 300], {
       conditions: {
         options: { caseSensitive: true, leftValue: "", typeValidation: "loose", version: 2 },

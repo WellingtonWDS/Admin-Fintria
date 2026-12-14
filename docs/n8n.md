@@ -50,7 +50,7 @@ Em **Credentials › Add credential**, crie:
 |---|---|---|---|
 | **Crypto** | `Fintria (N8N_SECRET)` | *HMAC Secret*: a mesma chave do `N8N_SECRET` | todos os fluxos |
 | **Gmail OAuth2** | `Gmail de envio` | entrar com a conta que **envia** os e-mails (ex.: `nao-responda@fintria.com.br`) | fluxos 1, 2 e 5 (Send Message) |
-| **Gmail OAuth2** | `Gmail docs@` | entrar com a conta da caixa `docs@` | fluxo 3 (ler e marcar como lido) |
+| **Gmail OAuth2** | `Gmail docs@` | entrar com a conta da caixa `docs@` (**nunca** uma caixa pessoal) | fluxo 3 (ler e marcar como lido) |
 | **Google Drive OAuth2** | `Drive Fintria` | entrar com uma conta que pode gravar nas pastas das empresas | fluxo 3 (anexos) |
 
 **Remetente**: o nó Gmail › Send Message sempre envia **pela conta da credencial** (ele não
@@ -58,6 +58,12 @@ tem campo de "From" nem de alias). Para escolher o e-mail remetente, escolha a c
 credencial `Gmail de envio`; para trocar depois, crie outra credencial com a outra conta e
 selecione-a nos nós de envio. O **nome** que aparece para quem recebe e o endereço de
 **resposta** ficam no nó Configuração (passo 3).
+
+**A caixa do fluxo 3 tem que ser só a `docs@`.** O sistema só registra e-mails enviados para o
+`INBOX_ADDRESS` (ou para ele com `+chave`); o resto (newsletters, e-mails pessoais, os próprios
+avisos do sistema) é ignorado e só marcado como lido, e o gatilho do Gmail ainda pula o que a
+própria conta enviou (`-from:me`). Mesmo assim, ligar o fluxo 3 numa caixa pessoal faz ele marcar
+como lidos todos os seus e-mails.
 
 Use uma conta de envio diferente da `docs@`: assim as respostas dos clientes aos avisos não
 voltam para a caixa de recebimento (ou preencha `responderPara` com outro endereço).
@@ -192,9 +198,12 @@ testar outro dia: `"date": "2026-12-15"`.
 - `{"action":"lookup", "to": [...destinatários], "from": "..."}` →
   `{ "found": true, "companyId": "…", "company": "…", "driveUrl": "…", "blocked": false, "key": "…" }`.
   A empresa sai da chave em `docs+chave@` (o fluxo olha Para, Cc e o cabeçalho Delivered-To).
+  Se nenhum destinatário for o `INBOX_ADDRESS` (ou ele com `+chave`), volta `"blocked": true`
+  com `ignored` dizendo o motivo, e o fluxo só marca o e-mail como lido.
 - `{"action":"communication", to, from, fromName, subject, text, receivedAt, messageId,
   attachments: [{ name, url, size, mimeType }]}` → `status`: `registrada`, `repetida` (o mesmo
-  `messageId` já tinha entrado; reprocessar não duplica) ou `bloqueada`.
+  `messageId` já tinha entrado; reprocessar não duplica), `bloqueada` ou `ignorada` (não foi
+  enviado para a caixa).
 
 E-mails com endereço sem chave conhecida entram **sem empresa**: aparecem em Tarefas ›
 Comunicações para um gestor definir a empresa. Os anexos precisam ser links `https` (do Drive);

@@ -20,13 +20,14 @@
         },
         "simple": false,
         "filters": {
-          "readStatus": "unread"
+          "readStatus": "unread",
+          "q": "-from:me"
         },
         "options": {
           "downloadAttachments": true
         }
       },
-      "notes": "Credencial: Gmail da caixa docs@",
+      "notes": "Credencial: Gmail da caixa docs@ (só a caixa docs@, nunca uma caixa pessoal)",
       "notesInFlow": true
     },
     {

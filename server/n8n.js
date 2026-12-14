@@ -48,14 +48,25 @@ export function enderecoRecebimento(env, chave) {
   return m && chave ? `${m[1]}+${chave}@${m[2]}` : null;
 }
 
-// Chave da empresa a partir dos destinatários ("docs+chave@…", com ou sem nome).
-export function chaveDoEndereco(destinatarios) {
-  const lista = Array.isArray(destinatarios) ? destinatarios : String(destinatarios ?? "").split(/[,;]/);
-  for (const d of lista) {
-    const m = String(d).toLowerCase().match(/[^\s<"',;]+\+([a-z0-9][a-z0-9-]{0,39})@[^\s>"',;]+/);
-    if (m) return m[1];
+// O e-mail foi mandado para a caixa de recebimento (INBOX_ADDRESS ou INBOX_ADDRESS com +chave)?
+// Só esses entram: se o fluxo estiver lendo uma caixa pessoal, newsletters e os próprios avisos
+// do sistema ficam de fora (evita o laço aviso → e-mail recebido → aviso).
+export function destinoNaCaixa(env, destinatarios) {
+  const base = typeof env.INBOX_ADDRESS === "string" ? env.INBOX_ADDRESS.trim().toLowerCase() : "";
+  const m = base.match(/^([^@\s+]+)@([^@\s]+\.[^@\s]+)$/);
+  if (!m) return { naCaixa: false, chave: null };
+  const texto = (Array.isArray(destinatarios) ? destinatarios.join(",") : String(destinatarios ?? "")).toLowerCase();
+  let naCaixa = false;
+  let chave = null;
+  for (const [end] of texto.matchAll(/[^\s<>"',;:]+@[^\s<>"',;]+/g)) {
+    if (end === base) naCaixa = true;
+    const k = end.startsWith(m[1] + "+") && end.endsWith("@" + m[2]) ? end.slice(m[1].length + 1, -(m[2].length + 1)) : null;
+    if (k && /^[a-z0-9][a-z0-9-]{0,39}$/.test(k)) {
+      naCaixa = true;
+      chave ??= k;
+    }
   }
-  return null;
+  return { naCaixa, chave };
 }
 
 // Endereço do webhook: https; http só para 127.0.0.1 nos testes locais.

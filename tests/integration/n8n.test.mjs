@@ -163,6 +163,15 @@ describe("n8n", () => {
     assert.equal(lista.data.items[0].attachments[0].name, "boleto.pdf");
     assert.equal(lista.data.pending, 1);
 
+    // Não foi para a caixa (newsletter numa caixa pessoal, o próprio aviso do sistema): não entra.
+    const fora = await n8n({ action: "lookup", to: ["pessoa@fintria.test"], from: "Sympla <noreply@sympla.test>" });
+    assert.deepEqual([fora.status, fora.data.found, fora.data.blocked, !!fora.data.ignored], [200, false, true, true]);
+    const avisosAntes = doTipo("comunicacao.recebida").length;
+    const ig = await n8n({ ...email, to: ["pessoa@fintria.test"], messageId: "<aviso@x>", subject: "E-mail recebido (empresa não identificada): Oferta" });
+    assert.deepEqual([ig.status, ig.data.status], [200, "ignorada"]);
+    assert.equal(db.psql("SELECT count(*) FROM adm_private.communications WHERE message_id = '<aviso@x>';"), "0");
+    assert.equal(doTipo("comunicacao.recebida").length, avisosAntes);
+
     // Sem chave conhecida: fica sem empresa, visível só para gestores, que a levam à empresa certa.
     const s = await n8n({ ...email, to: "docs@fintria.test", messageId: "<msg-2@x>", from: "contador@escritorio.test", subject: "Guias" });
     assert.equal(s.data.status, "registrada");
