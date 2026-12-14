@@ -154,6 +154,10 @@ test("montarContrato troca os campos e mantém os desconhecidos visíveis", () =
   );
   assert.equal(campos["contrato.prazo"], "1 mês, renovável automaticamente por iguais períodos");
   assert.equal(campos["valor.implantacao"], "não há");
+  assert.equal(campos["projeto.prazo"], "1 mês");
+  assert.equal(sem(campos["projeto.valor"]), "R$ 1.500,00");
+  assert.equal(campos["projeto.valor_extenso"], "mil e quinhentos reais");
+  assert.equal(camposDoContrato({ numero: 7, ...c, terms: { ...c.terms, termMonths: 0 } }, contratada, "2026-12-11")["projeto.prazo"], "o prazo do cronograma do Anexo de Projeto");
   assert.deepEqual(camposDesconhecidos("{{cliente.nome}} {{ x.y }} {{x.y}}"), ["x.y"]);
   assert.throws(() => validarModelo({ name: "M", body: "{{foo}}" }), /desconhecidos/);
   assert.equal(validarModelo({ name: " M ", body: "{{cliente.nome}}" }).name, "M");

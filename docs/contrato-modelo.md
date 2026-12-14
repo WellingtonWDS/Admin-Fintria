@@ -16,10 +16,11 @@ preparado para outros serviços.
   escopo, exclusões, rotina e prazos, movimentação de recursos e implantação.
 - **Proposta comercial aceita:** define plano, volumes de referência e preço (cláusula 1.1).
 
-**Para um novo serviço (por exemplo, Precificação):** em Contratos → Modelos, duplique o texto, mantenha
-a Parte I **sem alterações** e troque só o resumo e a Parte II pelo anexo do novo serviço. Assim, as
-Condições Gerais continuam iguais em todos os contratos. Um cliente que já tem contrato pode receber
-o novo serviço por aditivo (cláusula 1.3).
+**Para um novo serviço mensal:** em Contratos → Modelos, duplique o texto, mantenha a Parte I **sem
+alterações** e troque só o resumo e a Parte II pelo anexo do novo serviço. Assim, as Condições Gerais
+continuam iguais em todos os contratos. Um cliente que já tem contrato pode receber o novo serviço por
+aditivo (cláusula 1.3). **Para um serviço com começo, meio e fim** (projeto), use o modelo de projeto
+(abaixo).
 
 ## O que mudou em relação ao contrato de exemplo
 
@@ -44,6 +45,37 @@ outros ativos" pode estar sujeito à Lei 9.613/1998 (art. 9º, parágrafo único
 ao advogado para confirmar se o BPO da Fintria se enquadra nesse dispositivo e quais deveres decorrem disso
 (cadastro, registros e comunicação ao COAF).
 
+## Modelo de projeto (migração 017)
+
+O modelo **"Projeto (ex.: Precificação) — Condições Gerais e Anexo de Projeto"** é para serviços com
+escopo, entregas e prazo definidos, que terminam com a entrega final. A Parte I traz as Condições Gerais
+de Projetos (cláusulas 1 a 17), e a Parte II traz o anexo do projeto de Precificação (P1 a P5). Para outro
+projeto, como implantação de rotina ou consultoria, mantenha a Parte I e troque só o resumo e a Parte II.
+
+Diferenças em relação ao contrato mensal:
+
+- **Preço:** valor total fixo (`{{projeto.valor}}`), sem mensalidade. O pagamento padrão é 50% na
+  assinatura e 50% na entrega final. Outra divisão é escrita nas Observações do contrato (8.2). Não há
+  reajuste, a não ser que o projeto passe de 12 meses por motivo que não seja atraso da Fintria (8.3).
+- **Prazo:** `{{projeto.prazo}}` sai do campo "Prazo (meses)" do contrato, sem renovação. Com 0 meses,
+  o texto remete ao cronograma do anexo. O contrato termina com a aceitação da entrega final (4.4).
+- **Aceitação das entregas:** o cliente tem 5 dias úteis para aprovar ou apontar ajustes, com até 2
+  rodadas de ajustes. Sem resposta, a entrega é considerada aceita (5.3). Como o silêncio só vale quando
+  as circunstâncias autorizam (CC art. 111), isso está escrito como acordo expresso entre as partes.
+  Peça ao advogado para conferir.
+- **Atraso do cliente:** prorroga os prazos. Com 30 dias parado, a Fintria pode concluir a etapa com o
+  que tem ou encerrar o contrato (4.2 e 4.3).
+- **Desistência:** o cliente paga as etapas concluídas e a etapa em andamento, pelos percentuais do anexo
+  (30% / 40% / 30%). O que foi pago por etapas não iniciadas é devolvido (9.1).
+- **Mudança de escopo:** só com aprovação por escrito do novo valor e do novo prazo (7).
+- **Entregas:** o cliente usa livremente o resultado após o pagamento integral. Métodos e
+  planilhas-modelo continuam da Fintria, e o cliente recebe uma licença de uso interno (11).
+- **Responsabilidade:** limitada ao valor total do projeto, exceto em caso de dolo ou culpa grave (10.3).
+
+**Atenção no sistema:** hoje, ao assinar qualquer contrato, o sistema ativa a empresa e grava o valor do
+contrato como **mensalidade** dela. Num contrato de projeto, isso está errado: o valor é único. Até o
+sistema tratar contratos de projeto de forma própria, confira a ficha da empresa depois da assinatura.
+
 ## Contratação eletrônica
 
 Entre empresas privadas, vale o art. 10, § 2º, da MP 2.200-2/2001: as partes podem admitir outro meio
@@ -63,7 +95,9 @@ Os valores abaixo foram escolhidos como ponto de partida e podem ser trocados no
 4. Prazo de 48 horas para avisar o cliente sobre um incidente com dados (10.4).
 5. Prazos da rotina: documentos 2 dias úteis antes do vencimento; relatórios até o 10º dia útil (A3).
 6. Se haverá garantia pessoal (fiador). Se houver, fazer um termo separado.
-7. Foro: deve ter relação com o domicílio de uma das partes ou com o local da obrigação (CPC art. 63,
+7. No modelo de projeto: divisão do pagamento (50/50), percentuais das etapas, prazo de 5 dias úteis
+   para aprovar entregas, 2 rodadas de ajustes e suspensão após 15 dias de atraso.
+8. Foro: deve ter relação com o domicílio de uma das partes ou com o local da obrigação (CPC art. 63,
    § 1º, com a redação da Lei 14.879/2024). Preencha em Contratos → Dados da contratada.
 
 ## Para o advogado conferir

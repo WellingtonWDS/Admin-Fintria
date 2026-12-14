@@ -156,6 +156,9 @@ export const CAMPOS = [
   ["valor.mensal_extenso", "Mensalidade por extenso"],
   ["valor.implantacao", "Valor de implantação (R$)"],
   ["valor.implantacao_extenso", "Valor de implantação por extenso"],
+  ["projeto.valor", "Valor total do projeto (R$) — o preço do contrato de projeto"],
+  ["projeto.valor_extenso", "Valor total do projeto por extenso"],
+  ["projeto.prazo", "Prazo do projeto (ex.: 3 meses), sem renovação"],
   ["data.hoje", "Data do envio, por extenso"],
 ];
 const CHAVES = new Set(CAMPOS.map(([k]) => k));
@@ -218,6 +221,10 @@ export function camposDoContrato({ numero, client, signer, terms }, contratada, 
     "valor.mensal_extenso": terms.monthly ? valorPorExtenso(terms.monthly) : "",
     "valor.implantacao": terms.setupFee ? formatarMoeda(terms.setupFee) : "não há",
     "valor.implantacao_extenso": terms.setupFee ? valorPorExtenso(terms.setupFee) : "",
+    // Contrato de projeto: o preço único fica no mesmo campo da mensalidade (terms.monthly).
+    "projeto.valor": terms.monthly ? formatarMoeda(terms.monthly) : "",
+    "projeto.valor_extenso": terms.monthly ? valorPorExtenso(terms.monthly) : "",
+    "projeto.prazo": terms.termMonths ? `${terms.termMonths} ${terms.termMonths === 1 ? "mês" : "meses"}` : "o prazo do cronograma do Anexo de Projeto",
     "data.hoje": dataPorExtenso(hoje),
   };
 }
