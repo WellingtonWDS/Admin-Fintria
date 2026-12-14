@@ -6,6 +6,7 @@
 import { api } from "../../api.js";
 import { anexar, colocar, h, icon, registrarPendencias, toast } from "../../dom.js";
 import { campoData } from "../datas.js";
+import { etapas } from "../etapas.js";
 import { formatarHoras, formatarMoeda, formatarNumero, validarCustos, validarTabela } from "../../shared/precificacao.js";
 import { SITUACOES_PROPOSTA, montarOferta, propostaVazia } from "../../shared/propostas.js";
 import { hojeBrasil } from "../../shared/tarefas.js";
@@ -269,22 +270,26 @@ async function editor({ area }, id) {
     h("a", { class: "muted small back", href: salvo ? `#/m/propostas/${salvo.id}` : "#/m/propostas" }, salvo ? `‹ Proposta nº ${salvo.number}` : "‹ Propostas"),
     h("div", { class: "section-head" }, h("h2", {}, salvo ? `Proposta nº ${salvo.number} (rascunho)` : "Nova proposta")),
     erro.el,
-    h(
-      "div",
-      { class: "split split-sim" },
-      h(
-        "div",
-        { class: "stack" },
-        h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Cliente"), blocoCliente)),
-        h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Diagnóstico"), rotulo("Tabela de preço", tabelaSel), blocoDiag)),
-        h(
-          "section",
-          { class: "card" },
-          h("div", { class: "card-body" }, h("h2", {}, "Textos e validade"), rotulo("Válida até", campoData(validade, { sentido: "futuro", ponta: "fim" })), rotulo("Apresentação", intro), rotulo("Condições", cond)),
+    etapas([
+      { titulo: "Cliente", el: h("section", { class: "card form-wide" }, h("div", { class: "card-body" }, h("h2", {}, "Cliente"), blocoCliente)) },
+      {
+        titulo: "Diagnóstico e planos",
+        el: h(
+          "div",
+          { class: "split split-sim" },
+          h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Diagnóstico"), rotulo("Tabela de preço", tabelaSel), blocoDiag)),
+          h("div", { class: "stack" }, h("h2", { class: "small-title" }, "Planos oferecidos"), blocoPlanos),
         ),
-      ),
-      h("div", { class: "stack" }, h("h2", { class: "small-title" }, "Planos oferecidos"), blocoPlanos),
-    ),
+      },
+      {
+        titulo: "Textos e validade",
+        el: h(
+          "section",
+          { class: "card form-wide" },
+          h("div", { class: "card-body" }, h("h2", {}, "Textos e validade"), rotulo("Válida até", campoData(validade, { sentido: "futuro", ponta: "fim" })), rotulo("Apresentação", intro), rotulo("Condições", cond), h("p", { class: "muted small" }, "Depois de salvar, a proposta abre com o link do cliente e a opção de enviar.")),
+        ),
+      },
+    ]).el,
     barra.barra,
   );
   montar();

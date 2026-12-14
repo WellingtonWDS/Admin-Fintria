@@ -366,9 +366,10 @@ body:has(.save-bar) .toast-area { bottom: 96px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .tabs::-webkit-scrollbar { height: 4px; }
 .tabs::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 4px; }
-.tabs a { padding: 10px 14px; text-decoration: none; color: var(--ink-2); font-weight: 560; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
-.tabs a:hover { color: var(--ink); }
-.tabs a[aria-current="page"] { color: var(--brand-700); border-bottom-color: var(--brand-700); }
+.tabs a, .tabs button { padding: 10px 14px; text-decoration: none; color: var(--ink-2); font-weight: 560; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tabs a:hover, .tabs button:hover { color: var(--ink); }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; font: inherit; font-weight: 560; cursor: pointer; }
+.tabs a[aria-current="page"], .tabs button[aria-current="page"] { color: var(--brand-700); border-bottom-color: var(--brand-700); }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 20px 20px 12px; flex-wrap: wrap; }
 .card-foot { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); }
 .subcard { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px; display: grid; gap: 10px; background: var(--surface-2); }
@@ -973,6 +974,15 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
 .offer-edit.off { opacity: 0.65; }
 .offer-edit .card-body { gap: 10px; }
 .split-models { grid-template-columns: 280px minmax(0, 1fr); }
+/* Modelos de contrato: lista em cima; texto e prévia lado a lado. */
+.models-bar { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+.models-bar > .card { flex: 1 1 auto; }
+.models-bar .list { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 0; list-style: none; }
+.models-bar .list-btn { width: auto; }
+.model-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.model-split .mono { min-height: 60vh; }
+.model-preview { position: sticky; top: 68px; max-height: calc(100vh - 90px); overflow-y: auto; display: grid; gap: 8px; align-content: start; }
+@media (max-width: 1100px) { .model-split { grid-template-columns: 1fr; } .model-preview { position: static; max-height: none; } }
 .split-models > * { min-width: 0; }
 .list { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
 .list-btn { display: grid; gap: 2px; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); cursor: pointer; font: inherit; }
@@ -1076,3 +1086,44 @@ dialog:has(.dialog-wide) { width: min(760px, calc(100vw - 32px)); }
   .rot-row.sem-check { grid-template-columns: minmax(0, 1fr) auto; }
   .rot-row.sem-check > .row { grid-column: 1 / -1; }
 }
+
+/* Formulário em etapas ----------------------------------------------------------------- */
+.steps-wrap { display: grid; gap: 16px; scroll-margin-top: 70px; }
+.steps-wrap > [hidden] { display: none !important; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; counter-reset: passo; }
+.steps li { flex: 1 1 180px; }
+.steps button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); font-weight: 560; }
+.steps button:hover { border-color: var(--brand-600); }
+.steps button:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }
+.steps-num { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 0.8rem; font-weight: 650;
+  background: var(--surface-2); border: 1px solid var(--line-2); color: var(--ink-2); }
+.steps-num svg { width: 14px; height: 14px; }
+.steps li.atual button { border-color: var(--fintria-secundaria); color: var(--ink); box-shadow: inset 0 -3px 0 var(--fintria-secundaria); }
+.steps li.atual .steps-num { background: var(--fintria-secundaria); border-color: var(--fintria-secundaria); color: #fff; }
+.steps li.feito .steps-num { background: var(--brand-50); border-color: var(--brand-100); color: var(--brand-700); }
+.steps-nav { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.steps-nav .btn-primary { margin-left: auto; }
+.form-wide { max-width: 860px; }
+@media (max-width: 640px) {
+  /* Celular: etapas numa linha; só a atual mostra o título. */
+  .steps { flex-wrap: nowrap; }
+  .steps li { flex: 0 0 auto; }
+  .steps li.atual { flex: 1 1 auto; min-width: 0; }
+  .steps li:not(.atual) .steps-titulo { display: none; }
+  .steps button { padding: 8px 10px; }
+  .steps-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.badge-link { cursor: pointer; font: inherit; font-size: 0.75rem; font-weight: 600; }
+.badge-link:hover { border-color: var(--brand-600); }
+
+/* Agenda: tarefas do dia agrupadas -------------------------------------------------------- */
+.ag-task-group { display: grid; gap: 2px; min-width: 0; }
+.ag-task-group > summary { list-style: none; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.ag-task-group > summary::-webkit-details-marker { display: none; }
+.ag-task-group > summary svg { width: 12px; height: 12px; flex: none; }
+.ag-task-group[open] > summary { outline: 1px solid var(--line-2); }
+.ag-task-items { display: grid; gap: 2px; padding-left: 6px; border-left: 2px solid var(--line-2); }
+.ag-count { margin-left: auto; font-size: 0.7rem; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
+.ag-count.atraso { color: var(--danger); }

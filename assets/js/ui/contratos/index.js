@@ -8,6 +8,7 @@
 import { api } from "../../api.js";
 import { anexar, colocar, h, icon, registrarPendencias, toast } from "../../dom.js";
 import { campoData } from "../datas.js";
+import { etapas } from "../etapas.js";
 import { formatarMoeda, validarTabela } from "../../shared/precificacao.js";
 import {
   CAMPOS,
@@ -357,18 +358,19 @@ async function editor({ area }, id) {
       salvo?.proposalId ? h("a", { class: "small", href: `#/m/propostas/${salvo.proposalId}` }, `Da proposta nº ${salvo.proposalNumber}`) : null,
     ),
     erro.el,
-    h(
-      "div",
-      { class: "split split-sim" },
-      h(
-        "div",
-        { class: "stack" },
-        h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Cliente"), blocoCliente)),
-        h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Condições"), blocoTermos)),
-        h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Modelo"), rotulo("Modelo do contrato", modeloSel, h("a", { href: "#/m/contratos/modelos" }, "Ver modelos")))),
-      ),
-      h("div", { class: "stack" }, h("h2", { class: "small-title" }, "Prévia"), previa),
-    ),
+    etapas([
+      { titulo: "Cliente e assinatura", el: h("section", { class: "card form-wide" }, h("div", { class: "card-body" }, h("h2", {}, "Cliente"), blocoCliente)) },
+      {
+        titulo: "Plano e condições",
+        el: h(
+          "div",
+          { class: "stack form-wide" },
+          h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Condições"), blocoTermos)),
+          h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Modelo"), rotulo("Modelo do contrato", modeloSel, h("a", { href: "#/m/contratos/modelos" }, "Ver modelos")))),
+        ),
+      },
+      { titulo: "Revisar", el: h("div", { class: "stack" }, h("h2", { class: "small-title" }, "Prévia do contrato"), previa), aoEntrar: () => desenharPrevia() },
+    ]).el,
     barra,
   );
   montar();
@@ -495,7 +497,7 @@ async function detalhe({ area }, id) {
 // ------------------------------------------------------------------------- modelos ---
 async function modelos({ area }) {
   const setup = await api("/api/contracts?setup=1");
-  const lista = h("div", { class: "stack" });
+  const lista = h("div", { class: "models-bar" });
   const editorArea = h("div", { class: "stack" });
 
   function desenharLista(selecionado) {
@@ -603,24 +605,36 @@ async function modelos({ area }) {
             h("label", { class: "switch" }, h("input", { type: "checkbox", checked: m.active, disabled: !setup.canEdit, onchange: (e) => ((m.active = e.target.checked), marcar(true)) }), "Ativo (aparece ao criar contratos)"),
           ),
           h("p", { class: "hint" }, "Linhas que começam com “# ” viram títulos; com “- ”, itens de lista; uma linha em branco separa parágrafos. Os campos entre chaves são trocados pelos dados do contrato."),
-          rotulo("Texto", texto),
-          avisos,
-          setup.canEdit
-            ? h(
-                "details",
-                {},
-                h("summary", {}, "Inserir campo"),
-                h(
-                  "div",
-                  { class: "chips" },
-                  CAMPOS.map(([k, d]) => h("button", { class: "btn btn-sm btn-ghost", type: "button", title: d, onclick: () => inserir(k) }, `{{${k}}}`)),
-                ),
-              )
-            : null,
         ),
       ),
-      h("h2", { class: "small-title" }, "Prévia com dados de exemplo"),
-      previa,
+      // Texto e prévia lado a lado: a prévia acompanha a rolagem.
+      h(
+        "div",
+        { class: "model-split" },
+        h(
+          "section",
+          { class: "card" },
+          h(
+            "div",
+            { class: "card-body stack-sm" },
+            rotulo("Texto", texto),
+            avisos,
+            setup.canEdit
+              ? h(
+                  "details",
+                  {},
+                  h("summary", {}, "Inserir campo"),
+                  h(
+                    "div",
+                    { class: "chips" },
+                    CAMPOS.map(([k, d]) => h("button", { class: "btn btn-sm btn-ghost", type: "button", title: d, onclick: () => inserir(k) }, `{{${k}}}`)),
+                  ),
+                )
+              : null,
+          ),
+        ),
+        h("div", { class: "model-preview" }, h("h2", { class: "small-title" }, "Prévia com dados de exemplo"), previa),
+      ),
       barra,
     );
     desenharPrevia();
@@ -629,7 +643,8 @@ async function modelos({ area }) {
   colocar(
     area,
     h("p", { class: "muted small" }, "O modelo que acompanha o sistema é um ponto de partida: revise o texto com o advogado antes de usar."),
-    h("div", { class: "split split-models" }, lista, editorArea),
+    lista,
+    editorArea,
   );
   if (setup.templates.length) abrir(setup.templates[0]);
   else desenharLista(null);

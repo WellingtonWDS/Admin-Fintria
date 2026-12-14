@@ -314,8 +314,27 @@ export async function renderAgenda(ctx) {
   // Compromissos e eventos do Google juntos, por horário; tarefas no fim.
   const chipsDoDia = (x, d) => [
     ...[...x.eventos, ...x.google].sort((a, b) => (a.allDay === b.allDay ? (a.start < b.start ? -1 : a.start > b.start ? 1 : 0) : a.allDay ? -1 : 1)).map((ev) => (ev.sync ? chipEvento(ev, d) : chipGoogle(ev, d))),
-    ...x.tarefas.map(chipTarefa),
+    ...grupoTarefas(x.tarefas),
   ];
+  // Muitas tarefas no mesmo dia viram um resumo ("6 tarefas · 2 atrasadas") que abre a lista.
+  function grupoTarefas(tarefas) {
+    if (tarefas.length <= 2) return tarefas.map(chipTarefa);
+    const atrasadas = tarefas.filter((t) => t.situacao === "atrasada").length;
+    const feitas = tarefas.filter((t) => t.situacao === "feita").length;
+    const grupo = h(
+      "details",
+      { class: `ag-task-group${atrasadas ? " tem-atraso" : ""}`, onclick: (e) => e.stopPropagation() },
+      h(
+        "summary",
+        { class: "ag-chip ag-task", title: "Mostrar as tarefas do dia" },
+        icon("check"),
+        `${tarefas.length} tarefas`,
+        atrasadas ? h("span", { class: "ag-count atraso" }, `${atrasadas} atrasada${atrasadas > 1 ? "s" : ""}`) : feitas ? h("span", { class: "ag-count" }, `${feitas} feita${feitas > 1 ? "s" : ""}`) : null,
+      ),
+      h("div", { class: "ag-task-items" }, tarefas.map(chipTarefa)),
+    );
+    return [grupo];
+  }
   function chipGoogle(g, dia) {
     return h(
       "button",
@@ -411,7 +430,7 @@ export async function renderAgenda(ctx) {
         { class: `ag-allday${d === dados.today ? " today" : ""}` },
         dados.holidays[d] ? h("span", { class: "cal-holiday" }, dados.holidays[d]) : null,
         x.eventos.filter((ev) => noTopoDoDia(ev, d)).map((ev) => chipEvento(ev, d)),
-        x.tarefas.map(chipTarefa),
+        grupoTarefas(x.tarefas),
         x.google.filter((g) => noTopoDoDia(g, d)).map((g) => chipGoogle(g, d)),
       );
     });

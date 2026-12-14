@@ -53,6 +53,15 @@ const ROTULOS_CAMPOS = {
 const largo = (el) => (el.classList.add("span-2"), el);
 const ACOES = { "company.create": "Cadastro", "company.update": "Alteração", "company.delete": "Exclusão", "company.restore": "Restauração" };
 
+const ABAS_FICHA = [
+  ["cadastro", "Cadastro"],
+  ["equipe", "Equipe e mensalidade"],
+  ["contatos", "Contatos"],
+  ["endereco", "Endereço"],
+  ["faturamento", "Faturamento e links"],
+];
+const ABA_DO_ITEM = { mensalidade: "equipe", regime: "cadastro", faturamento: "faturamento", equipe: "equipe", contato: "contatos", drive: "faturamento" };
+
 // Empresa vinda da API → formato editável (o mesmo que validarEmpresa recebe).
 function paraEdicao(c) {
   const v = empresaVazia();
@@ -121,6 +130,7 @@ export async function renderFicha(ctx, id) {
   };
   const refazer = () => (mudou(), desenhar());
   const dis = !pode;
+  let aba = "cadastro";
 
   // Atalhos de campo ligados ao estado.
   const txt = (obj, k, attrs = {}) => campoTexto({ valor: obj[k], desabilitado: dis, aoMudar: (v) => ((obj[k] = v), mudou()), ...attrs });
@@ -179,7 +189,14 @@ export async function renderFicha(ctx, id) {
         { class: "card progress-card" },
         h("div", { class: "row between" }, h("strong", {}, "Implantação"), h("span", { class: "muted small" }, `${p.feitos} de ${p.total}`)),
         h("div", { class: "progress" }, h("span", { style: `width:${Math.round((p.feitos / p.total) * 100)}%` })),
-        h("div", { class: "chips" }, p.itens.map((i) => h("span", { class: `badge ${i.feito ? "badge-ok" : ""}` }, i.feito ? "✓ " : "", i.rotulo))),
+        // Cada item leva para a aba onde ele se resolve.
+        h(
+          "div",
+          { class: "chips" },
+          p.itens.map((i) =>
+            h("button", { type: "button", class: `badge badge-link ${i.feito ? "badge-ok" : ""}`, title: "Ir para a aba", onclick: () => irPara(ABA_DO_ITEM[i.chave] || "cadastro") }, i.feito ? "✓ " : "", i.rotulo),
+          ),
+        ),
       ),
     );
   }
@@ -480,8 +497,27 @@ export async function renderFicha(ctx, id) {
     );
   }
 
+  // Abas da ficha (os dados ficam todos na memória: trocar de aba não perde nada).
+  function irPara(k) {
+    aba = k;
+    desenhar();
+    // Só rola quando as abas saíram da tela (abaixo da barra de tempo do topo).
+    const topo = corpo.getBoundingClientRect().top;
+    if (topo < 60 || topo > innerHeight) window.scrollBy({ top: topo - 72, behavior: "smooth" });
+  }
   function desenhar() {
-    colocar(corpo, secaoDados(), secaoAtendimento(), secaoEquipe(), secaoMensalidade(), secaoContatos(), secaoContador(), secaoEndereco(), secaoFaturamento());
+    const secoes = {
+      cadastro: () => [secaoDados(), secaoAtendimento()],
+      equipe: () => [secaoEquipe(), secaoMensalidade()],
+      contatos: () => [secaoContatos(), secaoContador()],
+      endereco: () => [secaoEndereco()],
+      faturamento: () => [secaoFaturamento()],
+    };
+    colocar(
+      corpo,
+      h("nav", { class: "tabs", role: "tablist", "aria-label": "Partes da ficha" }, ABAS_FICHA.map(([k, t]) => h("button", { type: "button", role: "tab", "aria-selected": String(k === aba), "aria-current": k === aba ? "page" : null, onclick: () => irPara(k) }, t))),
+      ...secoes[aba](),
+    );
     desenharProgresso();
   }
 
