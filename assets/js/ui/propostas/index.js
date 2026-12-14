@@ -13,11 +13,7 @@ import { hojeBrasil } from "../../shared/tarefas.js";
 import { campoNumero, campoSelect, rotulo } from "../campos.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
 import { dataBr, dataHoraBr, documentoProposta } from "../documentos.js";
-<<<<<<< Updated upstream
-import { camposDiagnostico, faixaPrecos } from "../precificacao/simulador.js";
-=======
-import { avisosDoCalculo, camposDiagnostico } from "../precificacao/simulador.js";
->>>>>>> Stashed changes
+import { avisosDoCalculo, camposDiagnostico, faixaPrecos } from "../precificacao/simulador.js";
 import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
 
 export async function renderPropostas(ctx) {
