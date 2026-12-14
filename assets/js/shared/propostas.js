@@ -182,6 +182,7 @@ export function montarOferta(custos, tabela, proposta) {
       horaVenda: r.hora.horaVenda,
       custoHora: r.hora.custoHora,
       pendentes: r.pendentes,
+      foraDasFaixas: r.foraDasFaixas,
     },
   };
 }

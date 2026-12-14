@@ -161,11 +161,27 @@ const SITUACAO = {
   "sem-horas": ["badge-off", "Sem tempo cadastrado"],
 };
 
+// Avisos do cálculo: perguntas sem resposta e respostas acima da última faixa (nenhuma soma no preço).
+export function avisosDoCalculo(pendentes = [], fora = []) {
+  return [
+    fora.length
+      ? h(
+          "div",
+          { class: "alert alert-warn", role: "alert" },
+          h("strong", {}, `${fora.length} ${fora.length === 1 ? "resposta está fora das faixas (não soma" : "respostas estão fora das faixas (não somam"} no preço)`),
+          h("ul", {}, fora.map((x) => h("li", {}, x))),
+          h("p", { class: "small" }, 'Na tabela de preço, deixe em branco o limite da última faixa para ela valer como "ou mais".'),
+        )
+      : null,
+    pendentes.length
+      ? h("details", { class: "alert alert-warn" }, h("summary", {}, `${pendentes.length} ${pendentes.length === 1 ? "pergunta sem resposta (não soma" : "perguntas sem resposta (não somam"} no preço)`), h("ul", {}, pendentes.map((p) => h("li", {}, p))))
+      : null,
+  ];
+}
+
 function mostrarResultado(area, r) {
   colocar(area, 
-    r.pendentes.length
-      ? h("details", { class: "alert alert-warn" }, h("summary", {}, `${r.pendentes.length} ${r.pendentes.length === 1 ? "pergunta sem resposta" : "perguntas sem resposta"} (não somam no preço)`), h("ul", {}, r.pendentes.map((p) => h("li", {}, p))))
-      : null,
+    ...avisosDoCalculo(r.pendentes, r.foraDasFaixas),
     h(
       "div",
       { class: "plan-grid" },

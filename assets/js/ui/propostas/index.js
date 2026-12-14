@@ -13,7 +13,11 @@ import { hojeBrasil } from "../../shared/tarefas.js";
 import { campoNumero, campoSelect, rotulo } from "../campos.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
 import { dataBr, dataHoraBr, documentoProposta } from "../documentos.js";
+<<<<<<< Updated upstream
 import { camposDiagnostico, faixaPrecos } from "../precificacao/simulador.js";
+=======
+import { avisosDoCalculo, camposDiagnostico } from "../precificacao/simulador.js";
+>>>>>>> Stashed changes
 import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
 
 export async function renderPropostas(ctx) {
@@ -190,7 +194,7 @@ async function editor({ area }, id) {
     atualizarFaixa();
     colocar(
       blocoPlanos,
-      pend.length ? h("details", { class: "alert alert-warn" }, h("summary", {}, `${pend.length} ${pend.length === 1 ? "pergunta sem resposta" : "perguntas sem resposta"} (não somam no preço)`), h("ul", {}, pend.map((x) => h("li", {}, x)))) : null,
+      ...avisosDoCalculo(pend, oferta.internal.foraDasFaixas),
       tabela.planos.map((plano, i) => {
         const pub = oferta.public.planos[i];
         const int = oferta.internal.planos[i];

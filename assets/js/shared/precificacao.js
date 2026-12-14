@@ -55,6 +55,12 @@ export function calcularHora(c) {
 }
 
 const ordenarFaixas = (faixas) => [...faixas].sort((a, b) => (a.ate ?? Infinity) - (b.ate ?? Infinity));
+// Faixas sem a última aberta ("ou mais"): valores acima do último limite não somam nada.
+export function limiteFinal(faixas) {
+  if (!Array.isArray(faixas) || !faixas.length || faixas.some((f) => f.ate === null || f.ate === undefined)) return null;
+  return Math.max(...faixas.map((f) => Number(f.ate)));
+}
+
 export function faixaDe(faixas, valor) {
   return ordenarFaixas(faixas).find((f) => f.ate === null || valor <= f.ate) || null;
 }
@@ -69,6 +75,8 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
   const hora = calcularHora(custos);
   const comuns = [];
   const pendentes = [];
+  // Respostas acima da última faixa (quando ela não é "ou mais"): também não somam no preço.
+  const foraDasFaixas = [];
 
   const regime = tabela.regimes.find((r) => r.id === respostas.regimeId);
   if (!regime) pendentes.push("Regime tributário");
@@ -76,6 +84,7 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
   else {
     const f = faixaDe(regime.faixas, respostas.faturamento);
     if (f) comuns.push({ tipo: "regime", descricao: `${regime.nome}: ${descreverFaixa(regime.faixas, f, "moeda")}`, minutos: f.minutos, valor: f.valor });
+    else foraDasFaixas.push(`Faturamento (${regime.nome}): ${formatarMoeda(respostas.faturamento)} está acima da última faixa (até ${formatarMoeda(limiteFinal(regime.faixas))})`);
   }
 
   const porCriterio = tabela.criterios.map((c) => {
@@ -88,7 +97,10 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
       const n = Number(resp);
       if (!Number.isFinite(n) || n < 0) return { criterio: c, linha: null };
       const f = faixaDe(c.faixas, n);
-      if (!f) return { criterio: c, linha: null };
+      if (!f) {
+        foraDasFaixas.push(`${c.pergunta}: ${formatarNumero(n)} está acima da última faixa (até ${formatarNumero(limiteFinal(c.faixas))})`);
+        return { criterio: c, linha: null };
+      }
       const mult = f.porUnidade ? n : 1;
       return {
         criterio: c,
@@ -141,7 +153,7 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
   });
 
   const avulsos = extrasAvulsos.map((e) => ({ descricao: e.nome, minutos: e.minutos, valor: e.valor, preco: precoDe(e.minutos, e.valor) }));
-  return { hora, planos, avulsos, totalAvulsos: soma(avulsos, (a) => a.preco), pendentes };
+  return { hora, planos, avulsos, totalAvulsos: soma(avulsos, (a) => a.preco), pendentes, foraDasFaixas };
 }
 
 // Texto da faixa: "até 100", "de 101 a 350", "601 ou mais" (ou em reais para o faturamento).

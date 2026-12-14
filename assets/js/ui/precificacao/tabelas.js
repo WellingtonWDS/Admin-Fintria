@@ -7,6 +7,8 @@ import {
   calcularHora,
   descreverFaixa,
   formatarHoras,
+  formatarNumero,
+  limiteFinal,
   novoId,
   opcoesSimNao,
   validarCustos,
@@ -290,7 +292,18 @@ export async function renderEditorTabela(ctx, id) {
 
   function tabelaFaixas(faixas, { formato, unidade, porUnidade }) {
     const corpoF = h("tbody");
+    // Aviso quando a última faixa tem limite: o que passar dele não soma nada no preço.
+    const aviso = h("p", { class: "alert alert-warn small", role: "status", hidden: true });
+    const atualizarAviso = () => {
+      const lim = limiteFinal(faixas);
+      aviso.hidden = lim === null || !Number.isFinite(lim);
+      if (!aviso.hidden) {
+        const fmt = formato === "moeda" ? moeda(lim) : formatarNumero(lim);
+        aviso.textContent = `A última faixa vai até ${fmt}: ${formato === "moeda" ? "faturamento" : "resposta"} acima disso não soma nada no preço. Deixe em branco o limite da última faixa para ela valer como "ou mais".`;
+      }
+    };
     const desenharF = () => {
+      atualizarAviso();
       colocar(corpoF, 
         ...faixas.map((f) => {
           const desc = h("td", { class: "muted small" });
@@ -313,6 +326,7 @@ export async function renderEditorTabela(ctx, id) {
             h("td", { class: "actions" }, pode && faixas.length > 1 ? h("button", { class: "btn btn-ghost btn-sm", type: "button", title: "Remover faixa", onclick: () => (faixas.splice(faixas.indexOf(f), 1), mudou(), desenharF()) }, "✕") : null),
           );
           function atualizarTodas() {
+            atualizarAviso();
             corpoF.querySelectorAll("tr").forEach((tr, i) => {
               try {
                 tr.children[1].textContent = descreverFaixa(faixas, faixas[i], formato);
@@ -349,6 +363,7 @@ export async function renderEditorTabela(ctx, id) {
           corpoF,
         ),
       ),
+      aviso,
       pode ? h("div", {}, h("button", { class: "btn btn-sm", type: "button", onclick: () => (faixas.push({ ate: null, ...(porUnidade ? { porUnidade: false } : {}), minutos: 0, valor: 0 }), mudou(), desenharF()) }, icon("plus"), "Adicionar faixa")) : null,
     );
   }

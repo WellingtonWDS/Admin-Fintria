@@ -6,6 +6,7 @@ import {
   calcularPlanos,
   descreverFaixa,
   formatarHoras,
+  limiteFinal,
   opcoesSimNao,
   validarCustos,
   validarTabela,
@@ -91,6 +92,20 @@ test("faixas: limite inclusivo e por unidade", () => {
   assert.equal(lanc.minutos, 101);
   perto(lanc.valor, 50.5);
   assert.deepEqual(r.pendentes, ["Convênios públicos?", "Frequência de pagamentos"]);
+});
+
+test("resposta acima da última faixa (sem \"ou mais\") não soma e vira aviso", () => {
+  const t = validarTabela({
+    ...tabela,
+    criterios: [{ id: "contas", tipo: "numero", pergunta: "Contas correntes", ajuda: "", unidade: "", planos: [], faixas: [{ ate: 1, minutos: 0, valor: 0 }, { ate: 3, minutos: 0, valor: 50 }, { ate: 4, minutos: 0, valor: 100 }] }],
+  });
+  assert.equal(limiteFinal(t.criterios[0].faixas), 4);
+  assert.equal(limiteFinal([{ ate: 4 }, { ate: null }]), null);
+  const base = calcularPlanos(custos, t, { regimeId: "imunes", faturamento: 100000, criterios: {} });
+  const fora = calcularPlanos(custos, t, { regimeId: "imunes", faturamento: 100000, criterios: { contas: 5 } });
+  assert.deepEqual(fora.foraDasFaixas, ["Contas correntes: 5 está acima da última faixa (até 4)"]);
+  assert.equal(fora.planos[0].preco, base.planos[0].preco);
+  assert.deepEqual(calcularPlanos(custos, t, { regimeId: "imunes", faturamento: 100000, criterios: { contas: 4 } }).foraDasFaixas, []);
 });
 
 test("sem respostas, o preço é só o do plano", () => {
