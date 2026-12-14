@@ -44,7 +44,7 @@
         "includeOtherFields": false,
         "options": {}
       },
-      "notes": "Ajuste aqui: endereço do sistema, remetente e (na caixa) o ID da pasta Recebidos no Drive.",
+      "notes": "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) o ID da pasta Recebidos no Drive.",
       "notesInFlow": true
     },
     {

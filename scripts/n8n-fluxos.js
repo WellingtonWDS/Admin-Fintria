@@ -1,13 +1,14 @@
 // Gera os fluxos do n8n (pasta n8n/) para importar em Workflows › Import from File.
 // Uso: node scripts/n8n-fluxos.js
 // Os fluxos não levam chaves nem credenciais: depois de importar, escolha as credenciais em
-// cada nó marcado (Crypto, SMTP, Gmail, Google Drive). Passo a passo em docs/n8n.md.
+// cada nó marcado (Crypto, Gmail, Google Drive). Passo a passo em docs/n8n.md.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 const PASTA = new URL("../n8n/", import.meta.url);
 const SISTEMA = "https://admin.fintria.com.br";
-const REMETENTE = "Fintria <nao-responda@fintria.com.br>";
+// O node Gmail envia pela conta da credencial escolhida nele; aqui só o nome exibido.
+const REMETENTE_NOME = "Fintria";
 
 // IDs estáveis (o n8n aceita qualquer texto único por nó).
 const uid = (s) => {
@@ -56,7 +57,7 @@ const configuracao = (f, pos, campos, manter = false) =>
       includeOtherFields: manter,
       options: manter ? { stripBinary: false } : {},
     },
-    { notes: "Ajuste aqui: endereço do sistema, remetente e (na caixa) o ID da pasta Recebidos no Drive.", notesInFlow: true },
+    { notes: "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) o ID da pasta Recebidos no Drive.", notesInFlow: true },
   );
 
 // Bloco de 3 nós que chama o sistema: monta {t, body}, assina e envia.
@@ -101,24 +102,41 @@ function chamada(f, prefixo, x, y, corpoExpr) {
   };
 }
 
+// Gmail › Send Message. Ele aceita HTML ou texto (não os dois): vai em HTML, que já tem tudo.
+// O endereço do remetente é o da conta Gmail da credencial; o nome vem da Configuração.
 const enviarEmail = (f, name, pos) =>
   no(
     f,
     name,
-    "n8n-nodes-base.emailSend",
-    2.1,
+    "n8n-nodes-base.gmail",
+    2.2,
     pos,
     {
-      fromEmail: "={{ $('Configuração').first().json.remetente }}",
-      toEmail: "={{ $json.para }}",
+      resource: "message",
+      operation: "send",
+      sendTo: "={{ $json.para }}",
       subject: "={{ $json.assunto }}",
-      emailFormat: "both",
-      text: "={{ $json.texto }}",
-      html: "={{ $json.html }}",
-      options: { appendAttribution: false },
+      emailType: "html",
+      message: "={{ $json.html }}",
+      options: {
+        appendAttribution: false,
+        senderName: "={{ $('Configuração').first().json.remetenteNome }}",
+        replyTo: "={{ $('Configuração').first().json.responderPara }}",
+      },
     },
-    { notes: "Credencial: SMTP", notesInFlow: true, retryOnFail: true, maxTries: 2, waitBetweenTries: 2000 },
+    {
+      notes: "Credencial: Gmail de envio (a conta dela é o remetente)",
+      notesInFlow: true,
+      retryOnFail: true,
+      maxTries: 2,
+      waitBetweenTries: 2000,
+    },
   );
+
+const CAMPOS_ENVIO = [
+  ["remetenteNome", REMETENTE_NOME],
+  ["responderPara", ""],
+];
 
 // Funções comuns dos e-mails (entram no início de cada nó Code).
 const PECAS_EMAIL = String.raw`
@@ -126,17 +144,19 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const moeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 const dataHora = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
-const botao = (url, txt) => (url ? '<p style="margin:28px 0 8px"><a href="' + esc(url) + '" style="background:#145250;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block">' + esc(txt) + '</a></p>' : '');
+const COR = { primaria: '#081e3f', secundaria: '#215dc1', fundo: '#eef3fc', borda: '#d7e4f8', texto: '#1b2a41', suave: '#5b6b82' };
+const LOGO = String($('Configuração').first().json.sistema || '').replace(/\/$/, '') + '/assets/img/fintria-logo-email.png';
+const botao = (url, txt) => (url ? '<p style="margin:28px 0 8px"><a href="' + esc(url) + '" style="background:' + COR.secundaria + ';color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block">' + esc(txt) + '</a></p>' : '');
 const p = (html) => '<p style="margin:0 0 14px;line-height:1.55">' + html + '</p>';
 const layout = (titulo, corpo, rodape) =>
-  '<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f1f4f4;font-family:Arial,Helvetica,sans-serif;color:#1d2b2b">' +
+  '<!doctype html><html lang="pt-BR"><body style="margin:0;background:' + COR.fundo + ';font-family:Arial,Helvetica,sans-serif;color:' + COR.texto + '">' +
   '<div style="max-width:560px;margin:0 auto;padding:24px 16px">' +
-  '<div style="font-size:18px;font-weight:700;color:#145250;margin:0 0 16px">Fintria</div>' +
-  '<div style="background:#ffffff;border:1px solid #dfe6e6;border-radius:12px;padding:24px">' +
-  '<h1 style="font-size:19px;margin:0 0 16px;line-height:1.3">' + esc(titulo) + '</h1>' + corpo + '</div>' +
-  '<p style="font-size:12px;color:#6b7b7b;margin:16px 4px 0;line-height:1.5">' + (rodape || 'Mensagem automática do Fintria Admin.') + '</p>' +
+  '<div style="background:' + COR.primaria + ';border-radius:12px 12px 0 0;padding:20px 24px">' +
+  '<img src="' + esc(LOGO) + '" width="160" height="18" alt="Fintria" style="display:block;border:0;color:#ffffff;font-size:18px;font-weight:700">' + '</div>' +
+  '<div style="background:#ffffff;border:1px solid ' + COR.borda + ';border-top:0;border-radius:0 0 12px 12px;padding:24px">' +
+  '<h1 style="font-size:19px;margin:0 0 16px;line-height:1.3;color:' + COR.primaria + '">' + esc(titulo) + '</h1>' + corpo + '</div>' +
+  '<p style="font-size:12px;color:' + COR.suave + ';margin:16px 4px 0;line-height:1.5">' + (rodape || 'Mensagem automática do Fintria Admin.') + '</p>' +
   '</div></body></html>';
-const texto = (html) => html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|h1|li|div)>/gi, '\n').replace(/<li[^>]*>/gi, '• ').replace(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/gi, '$2: $1').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, '\n\n').trim();
 `;
 
 // ===================================================================== 1. Avisos ===
@@ -189,7 +209,7 @@ switch (b.type) {
     destino = 'cliente';
     titulo = 'Seu código para assinar o contrato nº ' + d.number;
     corpo = p(ola) + p('Use o código abaixo para confirmar a assinatura do contrato nº ' + esc(d.number) + (d.contractor ? ' com <b>' + esc(d.contractor) + '</b>' : '') + '.') +
-      '<p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:20px 0;color:#145250">' + esc(d.code) + '</p>' +
+      '<p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:20px 0;color:' + COR.primaria + '">' + esc(d.code) + '</p>' +
       p('Ele vale por ' + esc(d.validMinutes || 10) + ' minutos. Não passe este código para ninguém.');
     rodape = 'Se você não pediu este código, ignore este e-mail: nada será assinado sem ele.';
     break;
@@ -212,7 +232,7 @@ switch (b.type) {
 }
 if (!r.email) destino = 'ignorar';
 const html = destino === 'ignorar' ? '' : layout(titulo, corpo, rodape);
-return { json: { destino, tipo: b.type || '', id: b.id ?? null, para: r.name ? r.name.replace(/[<>",]/g, '') + ' <' + r.email + '>' : r.email, assunto: titulo, html, texto: html ? texto(html) : '' } };
+return { json: { destino, tipo: b.type || '', id: b.id ?? null, para: r.name ? r.name.replace(/[<>",]/g, '') + ' <' + r.email + '>' : r.email, assunto: titulo, html } };
 `;
   const assinaturaHeader = "String($json.headers['x-fintria-signature'] || '')";
   const nos = [
@@ -248,7 +268,7 @@ return { json: { destino, tipo: b.type || '', id: b.id ?? null, para: r.name ? r
       options: {},
     }),
     no(f, "Recusar (401)", "n8n-nodes-base.respondToWebhook", 1.1, [660, 480], { respondWith: "json", responseBody: '={ "ok": false, "error": "assinatura inválida" }', options: { responseCode: 401 } }),
-    configuracao(f, [660, 200], [["remetente", REMETENTE]], true),
+    configuracao(f, [660, 200], [["sistema", SISTEMA], ...CAMPOS_ENVIO], true),
     no(f, "Montar e-mail", "n8n-nodes-base.code", 2, [880, 200], { mode: "runOnceForEachItem", language: "javaScript", jsCode: codigo }),
     no(f, "Para quem?", "n8n-nodes-base.switch", 3.2, [1100, 200], { mode: "expression", numberOutputs: 3, output: "={{ $json.destino === 'cliente' ? 0 : $json.destino === 'equipe' ? 1 : 2 }}" }, {
       notes: "Saída 1: cliente · 2: equipe · 3: tipo desconhecido",
@@ -288,7 +308,7 @@ const cfg = $('Configuração').first().json;
 const link = /^https?:\/\//.test(r.link || '') ? r.link : cfg.sistema.replace(/\/$/, '') + '/#/m/tarefas';
 const prioridade = { alta: ' · prioridade alta' };
 const lista = (titulo, itens, linha) =>
-  itens.length ? '<h2 style="font-size:15px;margin:20px 0 8px;color:#145250">' + esc(titulo) + ' (' + itens.length + ')</h2><ul style="margin:0;padding-left:20px;line-height:1.6">' + itens.map((i) => '<li>' + linha(i) + '</li>').join('') + '</ul>' : '';
+  itens.length ? '<h2 style="font-size:15px;margin:20px 0 8px;color:' + COR.primaria + '">' + esc(titulo) + ' (' + itens.length + ')</h2><ul style="margin:0;padding-left:20px;line-height:1.6">' + itens.map((i) => '<li>' + linha(i) + '</li>').join('') + '</ul>' : '';
 return (r.people || []).filter((x) => x.email).map((x) => {
   const t = x.totals || {};
   const partes = [];
@@ -306,12 +326,12 @@ return (r.people || []).filter((x) => x.email).map((x) => {
     lista('E-mails de clientes para tratar', x.communications || [], (i) => '<b>' + esc(i.company) + '</b>: ' + i.count) +
     botao(link, 'Abrir Tarefas');
   const html = layout(titulo, corpo, 'Você recebe este resumo nos dias úteis. Para parar, desligue "Resumo diário" em Minha conta.');
-  return { json: { para: x.name ? String(x.name).replace(/[<>",]/g, '') + ' <' + x.email + '>' : x.email, assunto: titulo, html, texto: texto(html) } };
+  return { json: { para: x.name ? String(x.name).replace(/[<>",]/g, '') + ' <' + x.email + '>' : x.email, assunto: titulo, html } };
 });
 `;
   const nos = [
     no(f, "Dias úteis, 7h30", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 300], { rule: { interval: [{ field: "cronExpression", expression: "30 7 * * 1-5" }] } }),
-    configuracao(f, [220, 300], [["sistema", SISTEMA], ["remetente", REMETENTE]]),
+    configuracao(f, [220, 300], [["sistema", SISTEMA], ...CAMPOS_ENVIO]),
     ...c.nos,
     no(f, "Montar e-mails", "n8n-nodes-base.code", 2, [1100, 300], { mode: "runOnceForAllItems", language: "javaScript", jsCode: codigo }),
     enviarEmail(f, "Enviar resumo", [1320, 300]),

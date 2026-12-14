@@ -191,7 +191,7 @@ estão prontos para importar na pasta [`n8n/`](../n8n); o passo a passo está em
 Resumo:
 1. Gere a chave com `openssl rand -hex 32` e cadastre como `N8N_SECRET` na Vercel e na
    credencial **Crypto** do n8n.
-2. Crie no n8n as credenciais SMTP, Gmail (caixa `docs@`) e Google Drive.
+2. Crie no n8n as credenciais Gmail (uma para a conta de envio e outra para a caixa `docs@`) e Google Drive.
 3. Importe os 4 arquivos de `n8n/`, escolha as credenciais, ajuste o nó **Configuração** e publique.
 4. Cadastre a Production URL do webhook do fluxo 1 como `N8N_WEBHOOK_URL`, cadastre
    `INBOX_ADDRESS` (ex.: `docs@fintria.com.br`) e refaça o deploy.
