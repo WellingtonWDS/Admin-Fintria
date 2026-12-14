@@ -189,6 +189,28 @@ test("validação ordena as faixas e aceita números em texto", () => {
   assert.equal(v.extras[0].valor, 309.9);
 });
 
+test("preço mínimo pela hora mínima e análise de um preço digitado", async () => {
+  const { analisarPreco } = await import("../../assets/js/shared/precificacao.js");
+  const hora = calcularHora(custos);
+  const r = calcularPlanos(custos, tabela, { regimeId: "imunes", faturamento: 1000, criterios: { lanc: 10, conv: "nao", freq: "m" }, extras: [] });
+  const exe = r.planos[1];
+  const bruto = (exe.minutos / 60) * hora.horaMinima + exe.valorFixo;
+  assert.equal(exe.precoMinimo, arredondar(bruto, 10));
+  assert.ok(exe.precoMinimo <= exe.preco);
+  assert.equal(exe.minimo.situacao, "ok");
+  // Margem no mínimo ≈ margem de segurança aplicada sobre o custo: 1 − 1 ÷ 1,2.
+  assert.ok(exe.minimo.margemPct < exe.margemPct);
+  // A análise do preço calculado bate com o próprio plano.
+  const a = analisarPreco(hora, exe, exe.preco);
+  perto(a.margemPct, exe.margemPct);
+  perto(a.horaEfetiva, exe.horaEfetiva);
+  // Abaixo do mínimo: alerta e margem menor.
+  const b = analisarPreco(hora, exe, exe.precoMinimo - 50);
+  assert.equal(b.situacao, "abaixo");
+  assert.ok(b.margemPct < exe.minimo.margemPct);
+  perto(b.lucro, (exe.precoMinimo - 50) * hora.fatorImposto - exe.custo);
+});
+
 test("implantação: tempo e valor do plano, critérios da implantação e % da mensalidade", () => {
   const hv = calcularHora(custos).horaVenda;
   const d = structuredClone(tabela);

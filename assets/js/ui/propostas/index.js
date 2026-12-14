@@ -221,9 +221,13 @@ async function editor({ area }, id) {
             barra.marcar(true);
             atualizarFaixa();
             mostrarImplCalculada();
-            situacao.replaceWith((situacao = badge(montarOferta(custos, tabela, { ...p, offers: [{ planId: plano.id, price: v }] }).internal.planos[0])));
+            const novo = montarOferta(custos, tabela, { ...p, offers: [{ planId: plano.id, price: v }] }).internal.planos[0];
+            situacao.replaceWith((situacao = badge(novo)));
+            margemOferecida.textContent = textoMargem(novo);
           },
         });
+        const textoMargem = (x) => `Vazio = preço calculado. Margem neste preço: ${formatarNumero(x.margemPct, 1)}%.`;
+        const margemOferecida = h("span", {}, textoMargem(int));
         const implCalculada = h("span");
         const mostrarImplCalculada = () => {
           const o = p.offers.find((x) => x.planId === plano.id);
@@ -253,8 +257,8 @@ async function editor({ area }, id) {
             h(
               "div",
               { class: "two" },
-              h("div", { class: "stack-sm" }, h("span", { class: "muted small" }, "Preço calculado"), h("div", { class: "price" }, formatarMoeda(int.precoCalculado), h("small", {}, sufixoPreco(tabela.modalidade))), h("span", { class: "hint" }, `${formatarHoras(int.minutos)} ${porPeriodo(tabela.modalidade)} · margem ${formatarNumero(int.margemPct, 1)}%`)),
-              rotulo("Preço oferecido (R$)", ajuste, "Vazio = preço calculado."),
+              h("div", { class: "stack-sm" }, h("span", { class: "muted small" }, "Preço calculado"), h("div", { class: "price" }, formatarMoeda(int.precoCalculado), h("small", {}, sufixoPreco(tabela.modalidade))), h("span", { class: "hint" }, `${formatarHoras(int.minutos)} ${porPeriodo(tabela.modalidade)}`), int.minutos > 0 ? h("span", { class: "hint", title: "Tempo × hora mínima + valores fixos" }, `Mínimo ${formatarMoeda(int.precoMinimo)} · margem ${formatarNumero(int.margemMinimaPct, 1)}%`) : null),
+              rotulo("Preço oferecido (R$)", ajuste, margemOferecida),
             ),
             tabela.modalidade === "projeto" ? null : h("div", { class: "two" }, rotulo("Implantação oferecida (R$)", ajusteImpl, implCalculada), h("span", { class: "hint" }, `Tempo da implantação: ${formatarHoras(int.implantacaoMinutos)}`)),
             situacao,

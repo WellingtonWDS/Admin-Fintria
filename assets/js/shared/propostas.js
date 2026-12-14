@@ -1,7 +1,7 @@
 // Propostas comerciais: validação dos dados e cálculo dos preços oferecidos.
 // Comum ao navegador (cálculo ao vivo) e ao servidor (recalcula antes de gravar e ao enviar).
 import { REGIMES, TIPOS, cnpjValido, cpfValido, normalizarDocumento } from "./empresas.js";
-import { calcularPlanos, precoImplantacao } from "./precificacao.js";
+import { analisarPreco, calcularPlanos, precoImplantacao } from "./precificacao.js";
 import { isoValida, somarDias } from "./tarefas.js";
 
 export const SITUACOES_PROPOSTA = [
@@ -153,8 +153,7 @@ export function montarOferta(custos, tabela, proposta) {
   const interno = [];
   for (const { o, p } of ofertas) {
     const preco = o.price ?? p.preco;
-    const receitaLiquida = preco * r.hora.fatorImposto;
-    const horaEfetiva = p.minutos > 0 ? (preco - p.valorFixo) / (p.minutos / 60) : null;
+    const analise = analisarPreco(r.hora, p, preco);
     // A parte em % da mensalidade acompanha o preço oferecido.
     const implCalculada = precoImplantacao(p.implantacao, preco, tabela.arredondarPara).preco;
     const implantacao = o.setupPrice ?? implCalculada;
@@ -174,9 +173,11 @@ export function montarOferta(custos, tabela, proposta) {
       ajustado: o.price !== null && o.price !== p.preco,
       minutos: p.minutos,
       custo: p.custo,
-      margemPct: receitaLiquida > 0 ? ((receitaLiquida - p.custo) / receitaLiquida) * 100 : 0,
-      horaEfetiva,
-      situacao: p.minutos === 0 ? "sem-horas" : horaEfetiva + 0.005 < r.hora.horaMinima ? "abaixo" : "ok",
+      margemPct: analise.margemPct,
+      horaEfetiva: analise.horaEfetiva,
+      situacao: analise.situacao,
+      precoMinimo: p.precoMinimo,
+      margemMinimaPct: p.minimo.margemPct,
       implantacaoCalculada: implCalculada,
       implantacaoAjustada: o.setupPrice !== null && o.setupPrice !== undefined && o.setupPrice !== implCalculada,
       implantacaoMinutos: p.implantacao.minutos,

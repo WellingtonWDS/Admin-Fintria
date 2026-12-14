@@ -163,8 +163,9 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
     const precoCalculado = precoDe(minutos, valorFixo);
     const preco = arredondar(precoCalculado, tabela.arredondarPara);
     const custo = (minutos / 60) * hora.custoHora;
-    const receitaLiquida = preco * hora.fatorImposto;
-    const horaEfetiva = minutos > 0 ? (preco - valorFixo) / (minutos / 60) : null;
+    const analise = analisarPreco(hora, { minutos, valorFixo, custo }, preco);
+    // Menor preço aceitável: tempo × hora mínima + valores fixos (arredondado como o preço).
+    const precoMinimo = arredondar((minutos / 60) * hora.horaMinima + valorFixo, tabela.arredondarPara);
     const imp = p.implantacao || implantacaoVazia();
     const linhasImpl = [
       ...(imp.minutos || imp.valor ? [{ tipo: "base", descricao: "Implantação do plano", minutos: imp.minutos, valor: imp.valor }] : []),
@@ -189,15 +190,32 @@ export function calcularPlanos(custos, tabela, respostas = {}) {
       precoCalculado,
       preco,
       custo,
-      lucro: receitaLiquida - custo,
-      margemPct: receitaLiquida > 0 ? ((receitaLiquida - custo) / receitaLiquida) * 100 : 0,
-      horaEfetiva,
-      situacao: minutos === 0 ? "sem-horas" : horaEfetiva + 0.005 < hora.horaMinima ? "abaixo" : "ok",
+      lucro: analise.lucro,
+      margemPct: analise.margemPct,
+      horaEfetiva: analise.horaEfetiva,
+      situacao: analise.situacao,
+      precoMinimo,
+      minimo: analisarPreco(hora, { minutos, valorFixo, custo }, precoMinimo),
     };
   });
 
   const avulsos = extrasAvulsos.map((e) => ({ descricao: e.nome, minutos: e.minutos, valor: e.valor, preco: precoDe(e.minutos, e.valor) }));
   return { hora, planos, avulsos, totalAvulsos: soma(avulsos, (a) => a.preco), pendentes, foraDasFaixas };
+}
+
+// Resultado de um preço para um plano calculado ({ minutos, valorFixo, custo }): o calculado,
+// o mínimo ou um valor digitado. Margem = (preço sem imposto − custo do tempo) ÷ preço sem imposto.
+export function analisarPreco(hora, plano, preco) {
+  const p = Number(preco) || 0;
+  const receitaLiquida = p * hora.fatorImposto;
+  const horaEfetiva = plano.minutos > 0 ? (p - plano.valorFixo) / (plano.minutos / 60) : null;
+  return {
+    preco: p,
+    lucro: receitaLiquida - plano.custo,
+    margemPct: receitaLiquida > 0 ? ((receitaLiquida - plano.custo) / receitaLiquida) * 100 : 0,
+    horaEfetiva,
+    situacao: plano.minutos === 0 ? "sem-horas" : horaEfetiva + 0.005 < hora.horaMinima ? "abaixo" : "ok",
+  };
 }
 
 // Preço da implantação para uma mensalidade (a calculada ou a oferecida na proposta).

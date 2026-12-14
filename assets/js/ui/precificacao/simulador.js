@@ -3,7 +3,7 @@
 // Não grava nada: as propostas para clientes ficarão no módulo Propostas.
 import { api } from "../../api.js";
 import { anexar, colocar, h } from "../../dom.js";
-import { calcularPlanos, formatarHoras, formatarNumero, sufixoPreco, validarCustos, validarTabela } from "../../shared/precificacao.js";
+import { analisarPreco, calcularPlanos, formatarHoras, formatarNumero, sufixoPreco, validarCustos, validarTabela } from "../../shared/precificacao.js";
 import { campoNumero, campoSelect, rotulo } from "../campos.js";
 import { moeda } from "./comum.js";
 
@@ -62,10 +62,13 @@ export async function renderSimulador(ctx) {
       return;
     }
     const respostas = { regimeId: tabela.regimes[0]?.id, faturamento: null, criterios: {}, extras: [] };
+    // Preços digitados no card de cada plano (só nesta simulação; somem ao trocar de tabela).
+    const manuais = {};
     const atualizar = () => {
       const r = calcularPlanos(custos, tabela, respostas);
-      mostrarResultado(resultado, r, tabela.modalidade);
-      faixaPrecos(faixa, r.planos.map((p) => ({ nome: p.plano.nome, preco: p.preco, recomendado: p.plano.recomendado })));
+      const pintarFaixa = () => faixaPrecos(faixa, r.planos.map((p) => ({ nome: p.plano.nome, preco: manuais[p.plano.id] ?? p.preco, recomendado: p.plano.recomendado })));
+      mostrarResultado(resultado, r, tabela.modalidade, manuais, pintarFaixa);
+      pintarFaixa();
     };
     const campos = camposDiagnostico(tabela, respostas, atualizar);
     colocar(formulario, ...campos);
@@ -179,7 +182,7 @@ export function avisosDoCalculo(pendentes = [], fora = []) {
   ];
 }
 
-function mostrarResultado(area, r, modalidade = "mensal") {
+function mostrarResultado(area, r, modalidade = "mensal", manuais = {}, aoMudarPreco = () => {}) {
   const projeto = modalidade === "projeto";
   colocar(area, 
     ...avisosDoCalculo(r.pendentes, r.foraDasFaixas),
@@ -187,7 +190,41 @@ function mostrarResultado(area, r, modalidade = "mensal") {
       "div",
       { class: "plan-grid" },
       r.planos.map((p) => {
-        const [classe, texto] = SITUACAO[p.situacao];
+        // Partes que mudam quando um preço é digitado (sem redesenhar o card, para não perder o foco).
+        const precoEl = h("div", { class: "price" });
+        const efetivaEl = h("dd");
+        const margemEl = h("dd");
+        const lucroEl = h("dd");
+        const badgeEl = h("span");
+        const pintar = () => {
+          const manual = manuais[p.plano.id] ?? null;
+          const a = manual === null ? p : analisarPreco(r.hora, p, manual);
+          const [classe, texto] = SITUACAO[a.situacao];
+          colocar(
+            precoEl,
+            moeda(manual ?? p.preco),
+            h("small", {}, sufixoPreco(modalidade)),
+            manual !== null ? h("span", { class: "hint" }, `Valor digitado. Calculado: ${moeda(p.preco)}`) : null,
+          );
+          efetivaEl.textContent = a.horaEfetiva === null ? "—" : moeda(a.horaEfetiva);
+          margemEl.textContent = `${formatarNumero(a.margemPct, 1)}%`;
+          lucroEl.textContent = moeda(a.lucro);
+          badgeEl.className = `badge ${classe}`;
+          badgeEl.textContent = texto;
+        };
+        pintar();
+        const outroPreco = campoNumero({
+          valor: manuais[p.plano.id] ?? null,
+          nulo: true,
+          placeholder: formatarNumero(p.preco, 2),
+          "aria-label": `Simular outro preço para o plano ${p.plano.nome}`,
+          aoMudar: (v) => {
+            if (v === null) delete manuais[p.plano.id];
+            else manuais[p.plano.id] = v;
+            pintar();
+            aoMudarPreco();
+          },
+        });
         return h(
           "article",
           { class: `card plan-card${p.plano.recomendado ? " recommended" : ""}` },
@@ -195,20 +232,30 @@ function mostrarResultado(area, r, modalidade = "mensal") {
             "div",
             { class: "card-body" },
             h("div", { class: "row between" }, h("h3", {}, p.plano.nome), p.plano.recomendado ? h("span", { class: "badge badge-brand" }, "Recomendado") : null),
-            h("div", { class: "price" }, moeda(p.preco), h("small", {}, sufixoPreco(modalidade))),
+            precoEl,
+            p.minutos > 0
+              ? h(
+                  "p",
+                  { class: "price-min", title: "Preço mínimo: tempo × hora mínima + valores fixos. Abaixo dele, o plano fica abaixo da margem de segurança." },
+                  `Mínimo ${moeda(p.precoMinimo)} · margem ${formatarNumero(p.minimo.margemPct, 1)}%`,
+                )
+              : null,
             h(
               "dl",
               { class: "kv kv-compact" },
               h("dt", {}, projeto ? "Tempo do projeto" : "Tempo por mês"),
               h("dd", {}, formatarHoras(p.minutos)),
               h("dt", {}, "Hora efetiva"),
-              h("dd", {}, p.horaEfetiva === null ? "—" : moeda(p.horaEfetiva)),
+              efetivaEl,
               h("dt", {}, "Custo estimado"),
               h("dd", {}, moeda(p.custo)),
               h("dt", {}, "Margem"),
-              h("dd", {}, `${formatarNumero(p.margemPct, 1)}%`),
+              margemEl,
+              h("dt", {}, "Lucro estimado"),
+              lucroEl,
             ),
-            h("span", { class: `badge ${classe}` }, texto),
+            badgeEl,
+            rotulo("Simular outro preço (R$)", outroPreco, "Só para análise interna. Vazio = preço calculado."),
             projeto ? null : composicaoImplantacao(p.implantacao),
             h(
               "details",

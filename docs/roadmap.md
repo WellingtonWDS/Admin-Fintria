@@ -159,6 +159,12 @@ Objetivo: cobrir o 13º e o 1/3 de férias da equipe sem honorário extra no fim
 - Em projeto, o preço aparece "pelo projeto" (não "/mês") no simulador, na proposta, na página
   do cliente e no aceite; a implantação fica oculta.
 
+### ✅ Preço mínimo e preço digitado no simulador (sem migração)
+- Card de cada plano (simulador e editor de propostas, só para a equipe): "Mínimo R$ X ·
+  margem Y%", com o preço pela hora mínima.
+- Simulador: campo "Simular outro preço" por plano, que atualiza hora efetiva, margem, lucro
+  e o alerta de hora mínima; na proposta, a margem acompanha o preço oferecido.
+
 Todas as fases planejadas (0 a 9) estão concluídas. Próximos passos saem do uso no dia a dia.
 
 ### 💤 Fora do escopo por enquanto
