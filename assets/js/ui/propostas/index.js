@@ -13,7 +13,7 @@ import { hojeBrasil } from "../../shared/tarefas.js";
 import { campoNumero, campoSelect, rotulo } from "../campos.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
 import { dataBr, dataHoraBr, documentoProposta } from "../documentos.js";
-import { camposDiagnostico } from "../precificacao/simulador.js";
+import { camposDiagnostico, faixaPrecos } from "../precificacao/simulador.js";
 import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
 
 export async function renderPropostas(ctx) {
@@ -130,6 +130,7 @@ async function editor({ area }, id) {
   const blocoCliente = h("div", { class: "stack-sm" });
   const blocoDiag = h("div", { class: "stack-sm" });
   const blocoPlanos = h("div", { class: "stack" });
+  const faixa = h("div", { class: "price-strip", "aria-live": "polite" });
   const barra = barraSalvar({ podeEditar: true, aoSalvar: salvar, aoDescartar: () => ((p = clonar(inicial)), montar()), info: salvo ? infoAtualizacao(salvo.updatedBy, salvo.updatedAt) : "Proposta nova" });
   const mudou = () => {
     barra.marcar(true);
@@ -175,10 +176,18 @@ async function editor({ area }, id) {
     carregarTabela();
   }
 
+  // Faixa de preços (fixa no topo em telas estreitas): só os planos oferecidos, com o preço oferecido.
+  function atualizarFaixa() {
+    if (!tabela) return;
+    const oferta = montarOferta(custos, tabela, p);
+    faixaPrecos(faixa, oferta.public.planos.map((x) => ({ nome: x.nome, preco: x.preco, recomendado: x.recomendado })));
+  }
+
   function calcular() {
     if (!tabela) return;
     const oferta = montarOferta(custos, tabela, { ...p, offers: tabela.planos.map((x) => ({ planId: x.id, price: p.offers.find((o) => o.planId === x.id)?.price ?? null })) });
     const pend = oferta.internal.pendentes;
+    atualizarFaixa();
     colocar(
       blocoPlanos,
       pend.length ? h("details", { class: "alert alert-warn" }, h("summary", {}, `${pend.length} ${pend.length === 1 ? "pergunta sem resposta" : "perguntas sem resposta"} (não somam no preço)`), h("ul", {}, pend.map((x) => h("li", {}, x)))) : null,
@@ -204,13 +213,14 @@ async function editor({ area }, id) {
             const o = p.offers.find((x) => x.planId === plano.id);
             if (o) o.price = v;
             barra.marcar(true);
+            atualizarFaixa();
             situacao.replaceWith((situacao = badge(montarOferta(custos, tabela, { ...p, offers: [{ planId: plano.id, price: v }] }).internal.planos[0])));
           },
         });
         let situacao = badge(int);
         return h(
           "div",
-          { class: `card offer-edit${oferecido ? "" : " off"}` },
+          { class: `card offer-edit${oferecido ? "" : " off"}${plano.recomendado ? " recommended" : ""}` },
           h(
             "div",
             { class: "card-body" },
@@ -277,8 +287,9 @@ async function editor({ area }, id) {
         el: h(
           "div",
           { class: "split split-sim" },
+          faixa,
           h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Diagnóstico"), rotulo("Tabela de preço", tabelaSel), blocoDiag)),
-          h("div", { class: "stack" }, h("h2", { class: "small-title" }, "Planos oferecidos"), blocoPlanos),
+          h("div", { class: "stack sim-sticky" }, h("h2", { class: "small-title" }, "Planos oferecidos"), blocoPlanos),
         ),
       },
       {

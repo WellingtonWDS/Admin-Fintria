@@ -24,7 +24,10 @@ export async function renderSimulador(ctx) {
   const pedida = ctx.rota?.[1];
   let tabelaId = ativas.some((t) => t.id === pedida) ? pedida : ativas[0].id;
   const formulario = h("div", { class: "stack" });
-  const resultado = h("div", { class: "stack" });
+  // Coluna dos planos fixa na tela (computador) e faixa de preços fixa (telas estreitas):
+  // o preço muda à vista enquanto as perguntas rolam.
+  const resultado = h("div", { class: "stack sim-sticky" });
+  const faixa = h("div", { class: "price-strip", "aria-live": "polite" });
   const seletor = campoSelect({
     valor: tabelaId,
     opcoes: ativas.map((t) => [t.id, t.name]),
@@ -36,6 +39,7 @@ export async function renderSimulador(ctx) {
   });
 
   anexar(area, 
+    faixa,
     h(
       "div",
       { class: "split split-sim" },
@@ -58,7 +62,11 @@ export async function renderSimulador(ctx) {
       return;
     }
     const respostas = { regimeId: tabela.regimes[0]?.id, faturamento: null, criterios: {}, extras: [] };
-    const atualizar = () => mostrarResultado(resultado, calcularPlanos(custos, tabela, respostas));
+    const atualizar = () => {
+      const r = calcularPlanos(custos, tabela, respostas);
+      mostrarResultado(resultado, r);
+      faixaPrecos(faixa, r.planos.map((p) => ({ nome: p.plano.nome, preco: p.preco, recomendado: p.plano.recomendado })));
+    };
     const campos = camposDiagnostico(tabela, respostas, atualizar);
     colocar(formulario, ...campos);
     atualizar();
@@ -137,6 +145,14 @@ export function camposDiagnostico(tabela, respostas, atualizar) {
     campos.push(h("div", { class: "field" }, h("span", {}, "Serviços extras"), tabela.extras.length > 8 ? busca : null, lista));
   }
   return campos;
+}
+
+// Faixa com o preço de cada plano (fixa no topo em telas estreitas).
+export function faixaPrecos(el, planos) {
+  colocar(
+    el,
+    planos.map((p) => h("div", { class: `price-strip-item${p.recomendado ? " rec" : ""}` }, h("span", {}, p.nome), h("strong", {}, moeda(p.preco)))),
+  );
 }
 
 const SITUACAO = {

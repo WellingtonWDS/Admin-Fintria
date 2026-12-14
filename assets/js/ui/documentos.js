@@ -42,22 +42,29 @@ export function documentoProposta(d, { acao, destaque } = {}) {
     h("h2", { class: "doc-h2" }, oferta.planos.length > 1 ? "Planos" : "Plano"),
     h(
       "div",
-      { class: "offer-grid" },
-      oferta.planos.map((p) =>
-        h(
+      { class: `offer-grid${oferta.planos.some((p) => p.recomendado) ? " tem-destaque" : ""}` },
+      ordemDeVitrine(oferta.planos).map(({ p, anterior }) => {
+        // "Tudo do plano anterior, mais:" quando este plano contém todos os serviços dele.
+        const nomesAnt = new Set((anterior?.servicos || []).map((x) => x.nome));
+        const nomes = new Set(p.servicos.map((x) => x.nome));
+        const herda = anterior && nomesAnt.size && [...nomesAnt].every((n) => nomes.has(n)) && p.servicos.length > nomesAnt.size;
+        const lista = herda ? p.servicos.filter((x) => !nomesAnt.has(x.nome)) : p.servicos;
+        return h(
           "section",
           { class: `offer-card${p.recomendado ? " recommended" : ""}${destaque === p.id ? " chosen" : ""}` },
-          h("div", { class: "row between" }, h("h3", {}, p.nome), destaque === p.id ? h("span", { class: "badge badge-ok" }, "Escolhido") : p.recomendado ? h("span", { class: "badge badge-brand" }, "Recomendado") : null),
+          p.recomendado ? h("div", { class: "offer-ribbon" }, destaque === p.id ? "Escolhido" : "Recomendado para você") : null,
+          h("div", { class: "offer-top" }, h("h3", {}, p.nome), destaque === p.id && !p.recomendado ? h("span", { class: "badge badge-ok" }, "Escolhido") : null),
           h("div", { class: "price" }, formatarMoeda(p.preco), h("small", {}, "/mês")),
+          herda ? h("p", { class: "offer-inherit" }, `Tudo do ${anterior.nome}, mais:`) : null,
           h(
             "ul",
             { class: "offer-list" },
-            p.servicos.map((s) => h("li", {}, h("span", {}, s.nome), s.descricao ? h("small", {}, s.descricao) : null)),
+            lista.map((x) => h("li", {}, h("span", {}, x.nome), x.descricao ? h("small", {}, x.descricao) : null)),
             p.extras?.map((e) => h("li", {}, h("span", {}, e))),
           ),
           acao ? acao(p) : null,
-        ),
-      ),
+        );
+      }),
     ),
     oferta.avulsos?.length
       ? h(
@@ -74,6 +81,17 @@ export function documentoProposta(d, { acao, destaque } = {}) {
       : null,
     d.conditions ? h("section", { class: "doc-block" }, h("h2", { class: "doc-h2" }, "Condições"), paragrafos(d.conditions)) : null,
   );
+}
+
+// Ordem de vitrine: com 3 planos ou mais, o recomendado vai para o centro (onde o olho pousa
+// primeiro). "anterior" é o plano que vem antes na tabela (para o "Tudo do X, mais:").
+function ordemDeVitrine(planos) {
+  const itens = planos.map((p, i) => ({ p, anterior: planos[i - 1] || null }));
+  const rec = itens.findIndex((x) => x.p.recomendado);
+  if (planos.length < 3 || rec < 0) return itens;
+  const [destacado] = itens.splice(rec, 1);
+  itens.splice(Math.floor(itens.length / 2), 0, destacado);
+  return itens;
 }
 
 // Texto do contrato em blocos, com o código de verificação e, se houver, o registro do aceite.

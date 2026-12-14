@@ -47,7 +47,8 @@ async function proposta() {
     situacao,
     documentoProposta(p, {
       destaque: p.status === "aceita" ? p.decision.planId : null,
-      acao: aberta ? (plano) => h("button", { class: "btn btn-primary btn-block no-print", type: "button", onclick: () => aceitar(p, plano) }, "Escolher este plano") : null,
+      // Botão cheio só no plano recomendado; nos outros, contorno (o destaque conduz a escolha).
+      acao: aberta ? (plano) => h("button", { class: `btn ${plano.recomendado ? "btn-primary" : ""} btn-block no-print`, type: "button", onclick: () => aceitar(p, plano) }, plano.recomendado ? "Quero este plano" : "Escolher este plano") : null,
     }),
     aberta
       ? h(
