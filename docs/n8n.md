@@ -1,6 +1,6 @@
 # Integração com o n8n
 
-O n8n faz três trabalhos para o Fintria Admin, e os fluxos já estão prontos para importar na
+O n8n faz estes trabalhos para o Fintria Admin, e os fluxos já estão prontos para importar na
 pasta [`n8n/`](../n8n):
 
 | Arquivo | O que faz |
@@ -9,6 +9,7 @@ pasta [`n8n/`](../n8n):
 | `2-resumo-diario.json` | nos dias úteis, às 7h30, pede ao sistema o resumo de cada pessoa (atrasadas, tarefas do dia, checklist vencido, e-mails pendentes) e manda o e-mail |
 | `3-caixa-de-recebimento.json` | lê os e-mails que chegam em `docs+<chave>@fintria.com.br`, salva os anexos na pasta da empresa no Google Drive e registra o e-mail como **comunicação pendente** |
 | `4-reenviar-avisos.json` | opcional: a cada 15 minutos manda os avisos que ficaram na fila (por exemplo, depois de o n8n ficar fora do ar) |
+| `5-lembretes-de-tempo.json` | nos dias úteis, a cada 15 minutos das 7h às 21h45, pede ao sistema os lembretes de tempo: o sistema envia na hora os avisos no navegador (Web Push) e devolve os e-mails de "fechar o dia" de quem pediu por e-mail, que o fluxo manda pelo Gmail |
 
 Tudo o que passa entre o n8n e o sistema é **assinado** com a chave `N8N_SECRET`. Sem assinatura
 válida, os dois lados recusam a mensagem. Os arquivos **não têm chaves nem senhas**: elas ficam
@@ -48,7 +49,7 @@ Em **Credentials › Add credential**, crie:
 | Credencial (tipo no n8n) | Nome sugerido | O que preencher | Usada em |
 |---|---|---|---|
 | **Crypto** | `Fintria (N8N_SECRET)` | *HMAC Secret*: a mesma chave do `N8N_SECRET` | todos os fluxos |
-| **Gmail OAuth2** | `Gmail de envio` | entrar com a conta que **envia** os e-mails (ex.: `nao-responda@fintria.com.br`) | fluxos 1 e 2 (Send Message) |
+| **Gmail OAuth2** | `Gmail de envio` | entrar com a conta que **envia** os e-mails (ex.: `nao-responda@fintria.com.br`) | fluxos 1, 2 e 5 (Send Message) |
 | **Gmail OAuth2** | `Gmail docs@` | entrar com a conta da caixa `docs@` | fluxo 3 (ler e marcar como lido) |
 | **Google Drive OAuth2** | `Drive Fintria` | entrar com uma conta que pode gravar nas pastas das empresas | fluxo 3 (anexos) |
 
@@ -71,9 +72,9 @@ Para cada arquivo da pasta `n8n/`:
    próprio nó diz qual).
 3. Abra o nó **Configuração** e ajuste:
    - `sistema`: endereço do Fintria Admin (padrão `https://admin.fintria.com.br`);
-   - `remetenteNome` (fluxos 1 e 2): nome que aparece como remetente (padrão `Fintria`). O
+   - `remetenteNome` (fluxos 1, 2 e 5): nome que aparece como remetente (padrão `Fintria`). O
      e-mail do remetente é o da conta da credencial `Gmail de envio`;
-   - `responderPara` (fluxos 1 e 2): opcional, endereço que recebe as respostas (ex.:
+   - `responderPara` (fluxos 1, 2 e 5): opcional, endereço que recebe as respostas (ex.:
      `contato@fintria.com.br`). Vazio = as respostas vão para a própria conta de envio;
    - `pastaRecebidos` (só no fluxo 3): ID da pasta do Drive para anexos de e-mails **sem
      empresa** ou de empresas sem pasta cadastrada. O ID é o final do endereço da pasta:
@@ -98,6 +99,10 @@ empresa (Empresas › ficha › "Pasta no Google Drive"). O horário do resumo f
 - **Fluxo 3**: mande um e-mail com anexo para `docs+<chave>@fintria.com.br`. Em até 1 minuto ele
   aparece em Tarefas › Comunicações, com o anexo salvo na pasta da empresa, e fica como lido
   no Gmail.
+- **Fluxo 5**: abra o fluxo e clique **Execute workflow**. A resposta do nó "Lembretes: enviar"
+  mostra quantos lembretes saíram (`reminders`, `pushed`) e se os avisos no navegador estão
+  configurados (`pushReady`). Para ver um aviso chegar, use **Minha conta › Lembretes de tempo ›
+  Enviar aviso de teste**.
 - Assinatura recusada (401) = a chave da credencial Crypto é diferente do `N8N_SECRET`, ou o
   relógio do servidor do n8n está errado.
 
@@ -194,6 +199,22 @@ testar outro dia: `"date": "2026-12-15"`.
 E-mails com endereço sem chave conhecida entram **sem empresa**: aparecem em Tarefas ›
 Comunicações para um gestor definir a empresa. Os anexos precisam ser links `https` (do Drive);
 textos muito longos são cortados; até 50 anexos.
+
+### Lembretes de tempo (`reminders`)
+
+O fluxo 5 chama `{ "action": "reminders" }` a cada 15 minutos. O sistema confere se é dia útil
+(fins de semana e feriados da configuração de Tarefas), escolhe quem deve receber cada lembrete
+e registra o envio para não repetir:
+
+| Lembrete | Quando | Quantas vezes |
+|---|---|---|
+| Sem cronômetro | no expediente da pessoa, se ela entrou no sistema hoje e nada está sendo contado há X minutos (padrão 30) | até 2 por dia, com 90 min de intervalo |
+| Cronômetro longo | cronômetro ligado sem pausa há mais de N horas (padrão 3) | 1 por cronômetro |
+| Fechar o dia | até 2 h depois do fim do expediente, com menos de 90% da jornada registrada | 1 por dia |
+
+Os avisos no navegador saem direto do sistema (Web Push, chaves `VAPID_*` na Vercel). A resposta
+traz `emails`: `[{ to, name, date, registered, daily, link }]` (segundos), um por pessoa que ligou
+"Fechar o dia (por e-mail)" em Minha conta; o nó **Montar e-mails** transforma em mensagem.
 
 ### Outras chamadas
 

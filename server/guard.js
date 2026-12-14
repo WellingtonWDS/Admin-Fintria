@@ -5,7 +5,8 @@ import { configured, readSession } from "./session.js";
 
 // cliente.html: proposta e contrato para o cliente; os dados só saem pela /api/public, com o
 // código secreto do link.
-const PUBLICAS = new Set(["/login.html", "/cliente.html", "/favicon.ico", "/favicon.svg"]);
+// sw.js e manifest.webmanifest: aviso no navegador e instalação como aplicativo (sem dados).
+const PUBLICAS = new Set(["/login.html", "/cliente.html", "/favicon.ico", "/favicon.svg", "/sw.js", "/manifest.webmanifest"]);
 
 export function publicPath(path) {
   // Código e estilos não contêm dados (o repositório é público); os dados só saem pela API.

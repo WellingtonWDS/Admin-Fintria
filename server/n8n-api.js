@@ -5,11 +5,15 @@
 //                                              registra o e-mail como comunicação pendente
 //      {action:"digest", date?, includeEmpty?} resumo diário por pessoa (atrasadas, do dia, checklist vencido)
 //      {action:"flush"}                        envia os avisos que ficaram na fila
+//      {action:"reminders"}                    lembretes de tempo devidos agora: envia os avisos no navegador
+//                                              e devolve os e-mails de "fechar o dia" para o n8n enviar
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json } from "./http.js";
 import { CABECALHO, chaveDoEndereco, conferirAssinatura, enderecoRecebimento, enviarAvisos, n8nConfigurado } from "./n8n.js";
 import { montarResumo, validarEmailRecebido } from "../assets/js/shared/comunicacoes.js";
-import { hojeBrasil, isoValida } from "../assets/js/shared/tarefas.js";
+import { criarCalendario, hojeBrasil, isoValida } from "../assets/js/shared/tarefas.js";
+import { enviarParaAparelhos, mensagemLembrete } from "./lembretes.js";
+import { vapidConfigurado } from "./webpush.js";
 
 const LIMITE = 524288;
 
@@ -77,6 +81,29 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
       }
 
       if (body.action === "flush") return json(await enviarAvisos(deps, 50));
+
+      if (body.action === "reminders") {
+        const cfg = await int("int_reminders_config");
+        const util = criarCalendario(cfg.config || {}).util(cfg.today);
+        const r = await int("int_reminders_take", { p_business_day: util });
+        const push = vapidConfigurado(env);
+        const resultados = [];
+        let enviados = 0;
+        await Promise.all(
+          r.items.map(async (item) => {
+            if (!push || !item.push.length) return;
+            const res = await enviarParaAparelhos(item.push, mensagemLembrete(item), env, { fetchImpl, now });
+            resultados.push(...res);
+            if (res.some((x) => x.ok)) enviados++;
+          }),
+        );
+        if (resultados.length) await int("int_push_results", { p_results: resultados.map(({ id, ok, gone }) => ({ id, ok, gone })) });
+        const origem = (env.APP_ORIGIN || "").replace(/\/$/, "");
+        const emails = r.items
+          .filter((i) => i.email && i.emailTo)
+          .map((i) => ({ to: i.emailTo, name: i.name, kind: i.kind, date: i.data.date, registered: i.data.registered, daily: i.data.daily, link: `${origem}/#/m/tarefas/fechar` }));
+        return json({ date: r.today, businessDay: util, pushReady: push, reminders: r.items.length, pushed: enviados, failed: resultados.filter((x) => !x.ok).length, emails });
+      }
       throw new HttpError("Ação inválida.", 400);
     } catch (error) {
       return errorResponse(error);

@@ -1,0 +1,263 @@
+{
+  "name": "Fintria — Lembretes de tempo",
+  "nodes": [
+    {
+      "id": "b49a8063-f387-4d6c-87e6-6412e13b6623",
+      "name": "A cada 15 min (dias úteis)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/15 7-21 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "db3d836a-fde2-49a7-85a1-561db6b63646",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "45ac36b4-8fdc-452a-8595-463c012f56d5",
+              "name": "sistema",
+              "value": "https://admin.fintria.com.br",
+              "type": "string"
+            },
+            {
+              "id": "f2b360bc-f497-4c99-8cea-3322b8acba66",
+              "name": "remetenteNome",
+              "value": "Fintria",
+              "type": "string"
+            },
+            {
+              "id": "272aaf4b-5a3d-4735-863b-b09cf8bef01c",
+              "name": "responderPara",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) o ID da pasta Recebidos no Drive.",
+      "notesInFlow": true
+    },
+    {
+      "id": "03cfad41-95fb-46b0-8626-0d894d08c19c",
+      "name": "Lembretes: montar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4d2f79f7-8dc9-46e0-86d4-75edc2943627",
+              "name": "t",
+              "value": "={{ String(Math.floor(Date.now() / 1000)) }}",
+              "type": "string"
+            },
+            {
+              "id": "a33df973-4fd6-4552-8864-d34a6abbd72f",
+              "name": "body",
+              "value": "={{ JSON.stringify({ action: \"reminders\" }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "481cccc9-fbf1-44fc-82a8-8e69622e114a",
+      "name": "Lembretes: assinar",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.t }}.{{ $json.body }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "notes": "Credencial: Fintria (N8N_SECRET)",
+      "notesInFlow": true
+    },
+    {
+      "id": "3c871764-f46f-401e-88dc-7e89b6c0c1af",
+      "name": "Lembretes: enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.sistema.replace(/\\/$/, '') }}/api/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Fintria-Signature",
+              "value": "=t={{ $json.t }},v1={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "79111579-7864-4df5-8f24-66b089b3d64d",
+      "name": "Montar e-mails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Um e-mail por pessoa que pediu o lembrete de fechar o dia por e-mail.\n\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst moeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\nconst dataBr = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');\nconst dataHora = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');\nconst COR = { primaria: '#081e3f', secundaria: '#215dc1', fundo: '#eef3fc', borda: '#d7e4f8', texto: '#1b2a41', suave: '#5b6b82' };\nconst LOGO = String($('Configuração').first().json.sistema || '').replace(/\\/$/, '') + '/assets/img/fintria-logo-email.png';\nconst botao = (url, txt) => (url ? '<p style=\"margin:28px 0 8px\"><a href=\"' + esc(url) + '\" style=\"background:' + COR.secundaria + ';color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block\">' + esc(txt) + '</a></p>' : '');\nconst p = (html) => '<p style=\"margin:0 0 14px;line-height:1.55\">' + html + '</p>';\nconst layout = (titulo, corpo, rodape) =>\n  '<!doctype html><html lang=\"pt-BR\"><body style=\"margin:0;background:' + COR.fundo + ';font-family:Arial,Helvetica,sans-serif;color:' + COR.texto + '\">' +\n  '<div style=\"max-width:560px;margin:0 auto;padding:24px 16px\">' +\n  '<div style=\"background:' + COR.primaria + ';border-radius:12px 12px 0 0;padding:20px 24px\">' +\n  '<img src=\"' + esc(LOGO) + '\" width=\"160\" height=\"18\" alt=\"Fintria\" style=\"display:block;border:0;color:#ffffff;font-size:18px;font-weight:700\">' + '</div>' +\n  '<div style=\"background:#ffffff;border:1px solid ' + COR.borda + ';border-top:0;border-radius:0 0 12px 12px;padding:24px\">' +\n  '<h1 style=\"font-size:19px;margin:0 0 16px;line-height:1.3;color:' + COR.primaria + '\">' + esc(titulo) + '</h1>' + corpo + '</div>' +\n  '<p style=\"font-size:12px;color:' + COR.suave + ';margin:16px 4px 0;line-height:1.5\">' + (rodape || 'Mensagem automática do Fintria Admin.') + '</p>' +\n  '</div></body></html>';\n\nconst r = $input.first().json;\nconst cfg = $('Configuração').first().json;\nconst horas = (s) => { const m = Math.round(Number(s || 0) / 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };\nreturn (r.emails || []).filter((x) => x.to).map((x) => {\n  const link = /^https?:\\/\\//.test(x.link || '') ? x.link : cfg.sistema.replace(/\\/$/, '') + '/#/m/tarefas/fechar';\n  const titulo = 'Fechar o dia: ' + horas(x.registered) + ' de ' + horas(x.daily) + ' registradas';\n  const corpo =\n    p('Olá, ' + esc(String(x.name || '').split(' ')[0]) + '!') +\n    p('Hoje (' + dataBr(x.date) + ') você registrou <b>' + horas(x.registered) + '</b> de uma jornada de referência de <b>' + horas(x.daily) + '</b>.') +\n    p('Na tela \"Fechar o dia\" já estão as sugestões da sua Agenda e das tarefas que você concluiu: é só conferir e lançar.') +\n    botao(link, 'Fechar o dia');\n  const html = layout(titulo, corpo, 'Você recebe este lembrete porque ligou \"Fechar o dia (por e-mail)\" em Minha conta › Lembretes de tempo.');\n  return { json: { para: x.name ? String(x.name).replace(/[<>\",]/g, '') + ' <' + x.to + '>' : x.to, assunto: titulo, html } };\n});\n"
+      }
+    },
+    {
+      "id": "5cc78b99-cc18-4a44-8c9c-0f38f843d304",
+      "name": "Enviar lembrete",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.para }}",
+        "subject": "={{ $json.assunto }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Configuração').first().json.remetenteNome }}",
+          "replyTo": "={{ $('Configuração').first().json.responderPara }}"
+        }
+      },
+      "notes": "Credencial: Gmail de envio (a conta dela é o remetente)",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "A cada 15 min (dias úteis)": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Lembretes: montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lembretes: montar": {
+      "main": [
+        [
+          {
+            "node": "Lembretes: assinar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lembretes: assinar": {
+      "main": [
+        [
+          {
+            "node": "Lembretes: enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lembretes: enviar": {
+      "main": [
+        [
+          {
+            "node": "Montar e-mails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar e-mails": {
+      "main": [
+        [
+          {
+            "node": "Enviar lembrete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

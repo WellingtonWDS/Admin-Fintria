@@ -261,6 +261,17 @@ details.alert ul { margin: 8px 0 0; padding-left: 20px; }
 .dash-item span { font-size: 0.8125rem; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dash-more { padding: 10px 20px; font-size: 0.8125rem; color: var(--ink-3); }
 .dash-cta { padding: 10px 20px; }
+.dash-invite { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 20px; background: var(--brand-50); }
+.dash-invite[hidden] { display: none; }
+.dash-invite > div:first-child { display: grid; gap: 2px; min-width: 200px; flex: 1; }
+.push-state { display: flex; align-items: center; gap: 10px; }
+.push-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--off-bg); color: var(--off-ink); }
+.push-dot svg { width: 16px; height: 16px; }
+.push-dot.ok { background: var(--ok-bg); color: var(--ok); }
+.push-dot.warn { background: var(--warn-bg); color: var(--warn); }
+.push-dot.danger { background: var(--danger-bg); color: var(--danger); }
+.push-hours .input.tempo { max-width: 130px; min-width: 112px; }
+.input.inline-select { display: inline-block; width: auto; height: 30px; padding: 0 26px 0 8px; margin-left: 4px; font-size: 0.875rem; }
 .dash-meter { display: grid; gap: 6px; padding: 12px 20px; }
 .dash-meter .num { font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
 .dash-bar { display: block; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }

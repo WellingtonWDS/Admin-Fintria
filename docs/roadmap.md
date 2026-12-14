@@ -103,7 +103,7 @@ simulador (002).
   campos; impressão/PDF pelo navegador. O modelo que acompanha o sistema deve ser revisado por
   advogado antes do uso.
 
-### 🔄 Fase 9 — Tempo mais fácil de registrar (adesão ao cronômetro)
+### ✅ Fase 9 — Tempo mais fácil de registrar (adesão ao cronômetro, migrações 011 a 013)
 Objetivo: o registro de tempo sair do próprio trabalho, com o menor esforço possível.
 - ✅ 9a (migração 011): barra de tempo fixa no topo de todas as telas (no celular, botão na
   barra superior) com iniciar/pausar/trocar/parar e o tempo do dia; seletor rápido com as
@@ -117,12 +117,13 @@ Objetivo: o registro de tempo sair do próprio trabalho, com o menor esforço po
   tarefas concluídas sem tempo (15 min terminando na conclusão) e lacunas de 15 min ou mais
   (desmarcadas: podem ser pausa); período avulso. Até 62 dias para trás. No painel inicial,
   aviso pela manhã quando o último dia útil ficou com tempo faltando ou sugestões pendentes.
-- ⏳ 9c: sistema instalável (PWA) e notificações do navegador, com poucos avisos úteis
-  (sem cronômetro em horário de trabalho, cronômetro há muito tempo na mesma empresa, fim
-  do dia), mais o lembrete de fim do dia pelo n8n. Exige migração (inscrições de aviso) e
-  chaves novas na Vercel.
+- ✅ 9c (migração 013): sistema instalável (PWA: manifesto, ícones, service worker só para
+  avisos, sem cache) e lembretes de tempo no navegador (Web Push com VAPID, sem biblioteca
+  externa): sem cronômetro no expediente (até 2/dia), cronômetro ligado há N horas (1 por
+  cronômetro) e fechar o dia (1/dia, também por e-mail). O n8n chama a cada 15 min (fluxo 5);
+  cada pessoa ativa por aparelho e ajusta expediente e limites em Minha conta.
 
-Fases 0 a 8 concluídas; a 9 está em andamento. Próximos passos saem do uso no dia a dia.
+Todas as fases planejadas (0 a 9) estão concluídas. Próximos passos saem do uso no dia a dia.
 
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),

@@ -121,6 +121,9 @@ acesso de um admin que esqueceu a senha.
    | `N8N_SECRET` | chave compartilhada com o n8n: `openssl rand -hex 32` (ver "n8n" abaixo) |
    | `N8N_WEBHOOK_URL` | Production URL do webhook do fluxo `n8n/1-avisos-e-mensagens.json` (https) |
    | `INBOX_ADDRESS` | caixa de recebimento, ex.: `docs@fintria.com.br` |
+   | `VAPID_PUBLIC_KEY` | chave pública dos avisos no navegador: `npm run vapid` (ver "Lembretes de tempo" abaixo) |
+   | `VAPID_PRIVATE_KEY` | chave privada gerada junto com a pública |
+   | `VAPID_SUBJECT` | contato do remetente dos avisos, ex.: `mailto:contato@fintria.com.br` |
 
 3. **Settings → Domains**: adicione `admin.fintria.com.br`. No DNS do domínio, crie o registro
    que a Vercel indicar (normalmente `CNAME admin → cname.vercel-dns.com`).
@@ -192,12 +195,31 @@ Resumo:
 1. Gere a chave com `openssl rand -hex 32` e cadastre como `N8N_SECRET` na Vercel e na
    credencial **Crypto** do n8n.
 2. Crie no n8n as credenciais Gmail (uma para a conta de envio e outra para a caixa `docs@`) e Google Drive.
-3. Importe os 4 arquivos de `n8n/`, escolha as credenciais, ajuste o nó **Configuração** e publique.
+3. Importe os 5 arquivos de `n8n/`, escolha as credenciais, ajuste o nó **Configuração** e publique.
 4. Cadastre a Production URL do webhook do fluxo 1 como `N8N_WEBHOOK_URL`, cadastre
    `INBOX_ADDRESS` (ex.: `docs@fintria.com.br`) e refaça o deploy.
 
 Sem essas variáveis, o resto do sistema funciona: os avisos esperam na fila por até 3 dias e a
 tela de Comunicações mostra que a caixa ainda não está configurada.
+
+### Lembretes de tempo: avisos no navegador (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) 🔐
+
+O sistema avisa no computador ou no celular quando o cronômetro está desligado no expediente,
+ligado há muito tempo ou na hora de fechar o dia (Web Push, sem serviço pago). Quem decide e
+envia é o próprio sistema; quem chama a cada 15 minutos é o fluxo `n8n/5-lembretes-de-tempo.json`.
+
+1. Num computador com o projeto, rode `npm run vapid`. Ele mostra `VAPID_PUBLIC_KEY` e
+   `VAPID_PRIVATE_KEY`: cadastre as duas na Vercel, mais `VAPID_SUBJECT` com um e-mail de contato
+   (`mailto:...`). Gere **uma vez só**: se trocar as chaves, todos precisam ativar os avisos de novo.
+2. Refaça o deploy.
+3. No n8n, importe `n8n/5-lembretes-de-tempo.json`, escolha as credenciais (Crypto e Gmail de
+   envio), ajuste o nó **Configuração** e publique (passo a passo em [`docs/n8n.md`](n8n.md)).
+4. Cada pessoa ativa os avisos em **Minha conta › Lembretes de tempo** (ou no convite do painel
+   "Meu tempo"), em cada aparelho. No iPhone/iPad os avisos só funcionam com o Fintria
+   instalado na Tela de Início (Compartilhar › Adicionar à Tela de Início, iOS 16.4 ou mais novo).
+
+Sem as chaves VAPID, o resto funciona e a tela da conta avisa que os avisos não estão
+configurados; o lembrete por e-mail continua funcionando pelo fluxo 5.
 
 Toda a API é **uma só função** da Vercel (`api/index.js`): o plano Hobby aceita no máximo 12, e o
 `vercel.json` reescreve cada `/api/<rota>` para ela. Rotas novas entram só em `server/routes.js`;
@@ -229,6 +251,7 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 | `010_propostas.sql` | Fase 8 — Propostas e Contratos | Propostas com diagnóstico, planos e preços congelados no envio, link para o cliente escolher o plano ou recusar; contratos com modelos, dados da contratada, link para assinar com código por e-mail (n8n), registro do aceite (nome, CPF, e-mail, IP, navegador, data/hora e hash do texto); assinatura cria ou ativa a empresa com a mensalidade. Página pública `cliente.html`. **Sem variáveis novas**: o código e os e-mails ao cliente usam `N8N_SECRET` e `N8N_WEBHOOK_URL` (ver `docs/n8n.md`, "Mensagens para o cliente") |
 | `011_tempo_facil.sql` | Fase 9a — Tempo mais fácil | Lançamento rápido "Quanto levou?" ao concluir uma tarefa (termina agora, ligado à tarefa, sem sobrepor outros registros) e resumo de horas de hoje e da semana com a jornada de referência (carga mensal ÷ 25), da pessoa e, para gestores, da equipe. Só funções novas, sem tabelas. Sem variáveis novas na Vercel |
 | `012_fechar_dia.sql` | Fase 9b — Fechar o dia | Dia da pessoa para a tela "Fechar o dia" (registros, compromissos da Agenda com empresa e tarefas concluídas, com o horário da conclusão) e lançamento de vários períodos de uma vez, tudo ou nada, sem sobrepor e com a tarefa ligada. Só funções novas, sem tabelas. Sem variáveis novas na Vercel |
+| `013_lembretes.sql` | Fase 9c — Lembretes de tempo | Aparelhos inscritos para avisos no navegador (Web Push), preferências de lembrete de cada pessoa (expediente, sem cronômetro, cronômetro longo, fechar o dia no aparelho ou por e-mail) e registro dos lembretes enviados (não repete). **Variáveis novas na Vercel: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT`** (ver passo 6, "Lembretes de tempo") e **fluxo novo no n8n: `n8n/5-lembretes-de-tempo.json`** |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:

@@ -14,6 +14,7 @@ const TYPES = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".woff2": "font/woff2",
@@ -54,7 +55,7 @@ export function createDevServer({ root = projectRoot, env = process.env, now = D
       if (pathname.startsWith("/assets/fonts/"))
         file = resolve(root, "node_modules/@fontsource-variable/inter/files", pathname.split("/").pop());
       const permitido =
-        ["/", "/index.html", "/login.html", "/cliente.html", "/favicon.svg"].includes(pathname) || pathname.startsWith("/assets/");
+        ["/", "/index.html", "/login.html", "/cliente.html", "/favicon.svg", "/sw.js", "/manifest.webmanifest"].includes(pathname) || pathname.startsWith("/assets/");
       if (!permitido || pathname.split("/").some((p) => p.startsWith(".")) || !file.startsWith(resolve(root) + sep))
         return res.writeHead(404).end("Not found");
       if (!(await stat(file).catch(() => null))?.isFile()) return res.writeHead(404).end("Not found");

@@ -488,6 +488,45 @@ function fluxoReenviar() {
   ], { "A cada 15 minutos": [["Configuração"]], Configuração: [[c.nomes[0]]], ...c.ligacoes });
 }
 
+// ====================================================== 5. Lembretes de tempo ===
+// A cada 15 minutos nos dias úteis: o sistema envia os avisos no navegador (Web Push) e
+// devolve os e-mails de "fechar o dia" de quem pediu esse lembrete por e-mail.
+function fluxoLembretes() {
+  const f = "lembretes";
+  const c = chamada(f, "Lembretes", 440, 300, '{ action: "reminders" }');
+  const codigo = String.raw`// Um e-mail por pessoa que pediu o lembrete de fechar o dia por e-mail.
+${PECAS_EMAIL}
+const r = $input.first().json;
+const cfg = $('Configuração').first().json;
+const horas = (s) => { const m = Math.round(Number(s || 0) / 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+return (r.emails || []).filter((x) => x.to).map((x) => {
+  const link = /^https?:\/\//.test(x.link || '') ? x.link : cfg.sistema.replace(/\/$/, '') + '/#/m/tarefas/fechar';
+  const titulo = 'Fechar o dia: ' + horas(x.registered) + ' de ' + horas(x.daily) + ' registradas';
+  const corpo =
+    p('Olá, ' + esc(String(x.name || '').split(' ')[0]) + '!') +
+    p('Hoje (' + dataBr(x.date) + ') você registrou <b>' + horas(x.registered) + '</b> de uma jornada de referência de <b>' + horas(x.daily) + '</b>.') +
+    p('Na tela "Fechar o dia" já estão as sugestões da sua Agenda e das tarefas que você concluiu: é só conferir e lançar.') +
+    botao(link, 'Fechar o dia');
+  const html = layout(titulo, corpo, 'Você recebe este lembrete porque ligou "Fechar o dia (por e-mail)" em Minha conta › Lembretes de tempo.');
+  return { json: { para: x.name ? String(x.name).replace(/[<>",]/g, '') + ' <' + x.to + '>' : x.to, assunto: titulo, html } };
+});
+`;
+  const nos = [
+    no(f, "A cada 15 min (dias úteis)", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 300], { rule: { interval: [{ field: "cronExpression", expression: "*/15 7-21 * * 1-5" }] } }),
+    configuracao(f, [220, 300], [["sistema", SISTEMA], ...CAMPOS_ENVIO]),
+    ...c.nos,
+    no(f, "Montar e-mails", "n8n-nodes-base.code", 2, [1100, 300], { mode: "runOnceForAllItems", language: "javaScript", jsCode: codigo }),
+    enviarEmail(f, "Enviar lembrete", [1320, 300]),
+  ];
+  return fluxo("Fintria — Lembretes de tempo", nos, {
+    "A cada 15 min (dias úteis)": [["Configuração"]],
+    Configuração: [[c.nomes[0]]],
+    ...c.ligacoes,
+    [c.nomes[2]]: [["Montar e-mails"]],
+    "Montar e-mails": [["Enviar lembrete"]],
+  });
+}
+
 // Nome do arquivo → texto do JSON (também usado pelo teste que confere se n8n/ está em dia).
 export function gerarFluxos() {
   const fluxos = {
@@ -495,6 +534,7 @@ export function gerarFluxos() {
     "2-resumo-diario.json": fluxoResumo(),
     "3-caixa-de-recebimento.json": fluxoCaixa(),
     "4-reenviar-avisos.json": fluxoReenviar(),
+    "5-lembretes-de-tempo.json": fluxoLembretes(),
   };
   return Object.fromEntries(Object.entries(fluxos).map(([nome, f]) => [nome, `${JSON.stringify(f, null, 2)}\n`]));
 }

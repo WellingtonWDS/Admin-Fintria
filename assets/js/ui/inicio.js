@@ -2,9 +2,10 @@
 // Cada bloco só aparece para quem tem o módulo liberado e carrega sozinho: se um falhar,
 // os outros continuam funcionando.
 import { api } from "../api.js";
-import { MODULE_ICONS, h, icon } from "../dom.js";
+import { MODULE_ICONS, colocar, h, icon, toast } from "../dom.js";
 import { formatarDataCurta, formatarDataLonga, hojeBrasil, somarDias } from "../shared/tarefas.js";
 import { formatarDuracao, sugerirFechamento } from "../shared/tempo.js";
+import { ativarAvisos, situacaoAvisos } from "./avisos.js";
 import { atualizarResumo } from "./barra-tempo.js";
 import { atualizarCronometro, cronometro } from "./cronometro.js";
 
@@ -143,6 +144,7 @@ async function blocoTempo(kpis, paineis) {
             : "Use o botão Iniciar no topo da tela ou a tecla T para ligar o cronômetro.",
       ),
       h("li", { class: "dash-cta" }, h("div", {}, h("a", { class: "dash-link", href: "#/m/tarefas/fechar" }, "Fechar o dia de hoje", icon("seta")))),
+      conviteAvisos(),
     ],
     "",
   );
@@ -336,6 +338,44 @@ async function blocoEmpresas(kpis) {
   } catch {
     k.falhou();
   }
+}
+
+// Convite para ativar os lembretes neste aparelho, enquanto a pessoa não decidiu.
+const CHAVE_CONVITE = "fintria.convite-avisos";
+function conviteAvisos() {
+  try {
+    if (localStorage.getItem(CHAVE_CONVITE)) return null;
+  } catch {}
+  const li = h("li", { class: "dash-invite", hidden: true });
+  const fechar = () => {
+    li.remove();
+    try {
+      localStorage.setItem(CHAVE_CONVITE, "1");
+    } catch {}
+  };
+  situacaoAvisos().then(async (s) => {
+    if (s !== "inativo" || Notification.permission !== "default") return;
+    li.hidden = false;
+    const ativar = h("button", { class: "btn btn-sm btn-primary", type: "button" }, icon("clock"), "Ativar lembretes");
+    ativar.addEventListener("click", async () => {
+      ativar.disabled = true;
+      try {
+        const { publicKey } = await api("/api/account?view=reminders");
+        await ativarAvisos(publicKey);
+        toast("Lembretes ativados neste aparelho. Ajuste os horários em Minha conta.");
+        fechar();
+      } catch (e) {
+        toast(e.message, "error");
+        ativar.disabled = false;
+      }
+    });
+    colocar(
+      li,
+      h("div", {}, h("strong", {}, "Receba lembretes neste aparelho"), h("span", { class: "muted small" }, "Quando o cronômetro ficar desligado no expediente, ligado por muito tempo ou na hora de fechar o dia.")),
+      h("div", { class: "row nowrap" }, ativar, h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: fechar }, "Agora não")),
+    );
+  });
+  return li;
 }
 
 // Pela manhã: se o último dia útil ficou com tempo faltando ou com sugestões para lançar,

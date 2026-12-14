@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
 await rm(dist, { recursive: true, force: true });
 await mkdir(join(dist, "assets/fonts"), { recursive: true });
-for (const f of ["index.html", "login.html", "cliente.html", "favicon.svg"]) await cp(join(root, f), join(dist, f));
+for (const f of ["index.html", "login.html", "cliente.html", "favicon.svg", "sw.js", "manifest.webmanifest"]) await cp(join(root, f), join(dist, f));
 await cp(join(root, "assets/css"), join(dist, "assets/css"), { recursive: true });
 await cp(join(root, "assets/img"), join(dist, "assets/img"), { recursive: true });
 await cp(join(root, "assets/boot"), join(dist, "assets/boot"), { recursive: true });

@@ -2,6 +2,7 @@
 // e troca as páginas pelo endereço (#/inicio, #/usuarios, #/conta, #/m/<módulo>).
 import { api, irParaLogin } from "./api.js";
 import { MODULE_ICONS, colocar, confirmarSaida, h, icon, initials, registrarPendencias, toast } from "./dom.js";
+import { iniciarAvisos } from "./ui/avisos.js";
 import { renderConta } from "./ui/conta.js";
 import { renderInicio } from "./ui/inicio.js";
 import { barraTempo, ligarAtalho } from "./ui/barra-tempo.js";
@@ -173,4 +174,5 @@ async function iniciar() {
   }, 30000);
 }
 
+iniciarAvisos();
 iniciar();

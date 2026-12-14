@@ -1,6 +1,7 @@
 import { api } from "../api.js";
-import { anexar, h, toast } from "../dom.js";
+import { anexar, colocar, h, icon, toast } from "../dom.js";
 import { validarSenha } from "../shared/senha.js";
+import { aoMudarInstalacao, ativarAvisos, desativarAvisos, ehIphone, instalado, instalar, podeInstalar, situacaoAvisos } from "./avisos.js";
 import { TEMAS, aoMudarTema, escolherTema, temaEscolhido } from "./tema.js";
 
 export function renderConta({ user, page, refreshUser }) {
@@ -63,6 +64,7 @@ export function renderConta({ user, page, refreshUser }) {
       ),
     ),
     aparencia(),
+    user.mustChangePassword ? null : lembretes(user),
     user.mustChangePassword ? null : avisos(),
     h("div", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Trocar senha"), h("p", { class: "muted small" }, "Ao trocar, as suas sessões abertas em outros aparelhos são encerradas."), form)),
   );
@@ -125,6 +127,133 @@ function avisos() {
       { class: "card-body stack-sm" },
       h("h2", {}, "Avisos por e-mail"),
       opcoes.map(([k, t, d]) => h("label", { class: "switch" }, caixas[k], h("span", { class: "stack-sm" }, h("span", {}, t), h("span", { class: "muted small" }, d)))),
+    ),
+  );
+}
+
+// Lembretes de tempo: avisos neste aparelho (Web Push), quando avisar e instalar o aplicativo.
+function lembretes(user) {
+  const temTarefas = user.modules.some((m) => m.key === "tarefas" && m.available);
+  const situacao = h("div", { class: "push-state" });
+  const acoes = h("div", { class: "row" });
+  const instalarBox = h("div", { class: "stack-sm" });
+  const form = h("div", { class: "stack-sm" });
+  let dados = null;
+
+  const TEXTOS = {
+    ativo: ["ok", "check", "Avisos ativados neste aparelho."],
+    inativo: ["", "alerta", "Avisos desligados neste aparelho."],
+    bloqueado: ["danger", "lock", "Os avisos estão bloqueados no navegador. Libere em Configurações do site › Notificações e volte aqui."],
+    instalar: ["warn", "alerta", "No iPhone e no iPad, os avisos só funcionam com o Fintria instalado: toque em Compartilhar › Adicionar à Tela de Início e abra por lá."],
+    "sem-suporte": ["warn", "alerta", "Este navegador não recebe avisos. Use Chrome, Edge, Firefox ou Safari atualizados."],
+  };
+  async function desenharSituacao() {
+    const s = await situacaoAvisos();
+    const [tom, ic, txt] = TEXTOS[s];
+    colocar(situacao, h("span", { class: `push-dot ${tom}` }, icon(ic)), h("span", {}, txt));
+    const botao = (texto, classe, fn) =>
+      h("button", { class: `btn ${classe}`, type: "button", onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        try {
+          await fn();
+        } catch (ex) {
+          toast(ex.message, "error");
+        }
+        await carregar();
+      } }, texto);
+    colocar(
+      acoes,
+      s === "inativo" ? botao("Ativar avisos neste aparelho", "btn-primary", async () => {
+        await ativarAvisos(dados?.publicKey);
+        toast("Avisos ativados.");
+      }) : null,
+      s === "ativo" ? botao("Enviar aviso de teste", "", async () => {
+        const r = await api("/api/account", { action: "pushTest" });
+        toast(r.sent ? "Aviso enviado. Ele deve aparecer em alguns segundos." : "Não foi possível entregar o aviso.", r.sent ? "info" : "error");
+      }) : null,
+      s === "ativo" ? botao("Desativar neste aparelho", "btn-ghost", async () => {
+        await desativarAvisos();
+        toast("Avisos desativados neste aparelho.");
+      }) : null,
+    );
+    const n = dados?.devices.length || 0;
+    if (n) acoes.append(h("span", { class: "muted small" }, n === 1 ? "1 aparelho recebe seus avisos." : `${n} aparelhos recebem seus avisos.`));
+  }
+  function desenharInstalar() {
+    colocar(
+      instalarBox,
+      h("strong", {}, "Instalar o aplicativo"),
+      instalado()
+        ? h("p", { class: "muted small" }, "Você está usando o Fintria instalado neste aparelho.")
+        : podeInstalar()
+          ? h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => instalar() }, icon("download"), "Instalar o Fintria"), h("span", { class: "muted small" }, "Abre em janela própria, com ícone na barra de tarefas ou na tela inicial."))
+          : h("p", { class: "muted small" }, ehIphone() ? "No iPhone: Compartilhar › Adicionar à Tela de Início." : "No Chrome ou no Edge: menu ⋮ › Instalar Fintria Admin (ou o ícone de instalar na barra de endereço)."),
+    );
+  }
+  aoMudarInstalacao(desenharInstalar);
+
+  function desenharForm() {
+    const p = dados.prefs;
+    const caixa = (k) => h("input", { type: "checkbox", checked: p[k] });
+    const c = { idle: caixa("idle"), longRunning: caixa("longRunning"), dayEnd: caixa("dayEnd"), dayEndEmail: caixa("dayEndEmail") };
+    const sel = (valores, atual, rotulo) => {
+      const s = h("select", { class: "input inline-select", "aria-label": rotulo }, valores.map(([v, t]) => h("option", { value: v }, t)));
+      s.value = String(atual);
+      return s;
+    };
+    const ociosos = sel([[15, "15 min"], [30, "30 min"], [45, "45 min"], [60, "1 hora"], [90, "1h30"], [120, "2 horas"]], p.idleMinutes, "Tempo sem cronômetro");
+    const horas = sel([1, 2, 3, 4, 5, 6].map((x) => [x, `${x} h`]), p.longHours, "Horas de cronômetro ligado");
+    const ini = h("input", { class: "input tempo", type: "time", value: p.workStart, min: "05:00", max: "12:00", "aria-label": "Início do expediente" });
+    const fim = h("input", { class: "input tempo", type: "time", value: p.workEnd, min: "12:00", max: "22:00", "aria-label": "Fim do expediente" });
+    const linha = (cb, titulo, descricao) => h("label", { class: "switch" }, cb, h("span", { class: "stack-sm" }, h("span", {}, titulo), h("span", { class: "muted small" }, descricao)));
+    const salvar = async () => {
+      try {
+        const r = await api("/api/account", { action: "reminders", prefs: {
+          idle: c.idle.checked, longRunning: c.longRunning.checked, dayEnd: c.dayEnd.checked, dayEndEmail: c.dayEndEmail.checked,
+          workStart: ini.value, workEnd: fim.value, idleMinutes: Number(ociosos.value), longHours: Number(horas.value),
+        } });
+        dados.prefs = r.prefs;
+        toast("Preferências salvas.");
+      } catch (e) {
+        toast(e.message, "error");
+      }
+    };
+    for (const x of [...Object.values(c), ociosos, horas, ini, fim]) x.addEventListener("change", salvar);
+    colocar(
+      form,
+      h("strong", {}, "Quando avisar"),
+      h("div", { class: "row push-hours" }, h("span", { class: "muted small" }, "Seu expediente:"), ini, h("span", { class: "muted" }, "às"), fim, h("span", { class: "muted small" }, "(dias úteis)")),
+      linha(c.idle, h("span", {}, "Sem cronômetro por ", ociosos), "No expediente, se você entrou no sistema hoje e nada está sendo contado. No máximo 2 vezes por dia."),
+      linha(c.longRunning, h("span", {}, "Cronômetro ligado há mais de ", horas), "Para conferir se você ainda está na mesma empresa (uma vez por cronômetro)."),
+      linha(c.dayEnd, "Fechar o dia (no aparelho)", "Depois do fim do expediente, se faltar tempo para a jornada."),
+      linha(c.dayEndEmail, "Fechar o dia (por e-mail)", "O mesmo lembrete, por e-mail, para quem prefere não ativar avisos no aparelho."),
+    );
+  }
+
+  async function carregar() {
+    try {
+      dados = await api("/api/account?view=reminders");
+    } catch (e) {
+      colocar(situacao, h("span", { class: "muted small" }, e.message));
+      return;
+    }
+    if (!dados.publicKey) colocar(acoes, h("p", { class: "muted small" }, "Os avisos no navegador ainda não foram configurados no servidor (chaves VAPID). Avise o administrador."));
+    else await desenharSituacao();
+    desenharForm();
+  }
+  desenharInstalar();
+  if (!temTarefas) return null;
+  carregar();
+  return h(
+    "div",
+    { class: "card", id: "lembretes" },
+    h(
+      "div",
+      { class: "card-body stack" },
+      h("div", {}, h("h2", {}, "Lembretes de tempo"), h("p", { class: "muted small" }, "Avisos curtos no computador ou no celular para não esquecer o cronômetro e fechar o dia.")),
+      h("div", { class: "stack-sm" }, situacao, acoes),
+      form,
+      instalarBox,
     ),
   );
 }
