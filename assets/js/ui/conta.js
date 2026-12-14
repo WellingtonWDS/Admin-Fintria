@@ -167,15 +167,24 @@ function lembretes(user) {
         await ativarAvisos(dados?.publicKey);
         toast("Avisos ativados.");
       }) : null,
-      s === "ativo" ? botao("Enviar aviso de teste", "", async () => {
-        const r = await api("/api/account", { action: "pushTest" });
-        toast(r.sent ? "Aviso enviado. Ele deve aparecer em alguns segundos." : "Não foi possível entregar o aviso.", r.sent ? "info" : "error");
-      }) : null,
+      (() => {
+        // Sempre visível; só funciona com os avisos ativados neste aparelho.
+        const b = botao("Enviar aviso de teste", "", async () => {
+          const r = await api("/api/account", { action: "pushTest" });
+          toast(r.sent ? "Aviso enviado. Ele deve aparecer em alguns segundos." : "Não foi possível entregar o aviso.", r.sent ? "info" : "error");
+        });
+        if (s !== "ativo") {
+          b.disabled = true;
+          b.title = "Ative os avisos neste aparelho primeiro";
+        }
+        return b;
+      })(),
       s === "ativo" ? botao("Desativar neste aparelho", "btn-ghost", async () => {
         await desativarAvisos();
         toast("Avisos desativados neste aparelho.");
       }) : null,
     );
+    if (s === "inativo") acoes.append(h("span", { class: "muted small" }, "Primeiro ative; o navegador vai perguntar se pode mostrar notificações: responda Permitir."));
     const n = dados?.devices.length || 0;
     if (n) acoes.append(h("span", { class: "muted small" }, n === 1 ? "1 aparelho recebe seus avisos." : `${n} aparelhos recebem seus avisos.`));
   }
