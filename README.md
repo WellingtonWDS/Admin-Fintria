@@ -24,7 +24,9 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
 - **Tarefas** (migração 004): rotinas por empresa (diária, semanal, quinzenal, mensal por dia fixo,
   n-ésimo dia útil, último dia ou último dia útil, trimestral, semestral, anual) e tarefas avulsas;
   feriados nacionais calculados + cadastrados; concluir, reabrir com motivo, antecipar/adiar;
-  "Minhas tarefas" com atrasadas e "Finalizar todas"; ambiente da empresa com calendário do mês;
+  abas Hoje · Empresas · Tempo · Relatórios · Configurações; "Hoje" separa as tarefas por empresa e
+  junta as atrasadas da mesma rotina numa linha; empresa com abas Tarefas, Rotinas, Checklist,
+  E-mails e Calendário;
   checklist de implantação copiado do padrão para cada empresa nova. Configurações (regras,
   feriados, tarefas padrão, checklist padrão) só para administradores e gestores.
 - **Tempo e painel** (migração 005): cronômetro por empresa (iniciar ao entrar, pausar, trocar de

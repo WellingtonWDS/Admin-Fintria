@@ -130,7 +130,7 @@ export async function renderResumo(ctx) {
     tempoMes: (c) => h("td", { class: "num-col" }, c.timeMonth ? formatarDuracao(c.timeMonth) : "—"),
     media: (c) => h("td", { class: "num-col" }, c.timeAvgMonth ? formatarDuracao(c.timeAvgMonth) : "—"),
     trabalhando: (c) => h("td", {}, c.working.length ? h("span", { class: "chips" }, c.working.map((n) => h("span", { class: "badge badge-ok" }, h("span", { class: "timer-dot" }), n))) : h("span", { class: "muted" }, "—")),
-    rotinas: (c) => h("td", { class: "num-col" }, c.routines ? String(c.routines) : h("a", { href: `#/m/tarefas/rotinas/${c.id}` }, dados.canEdit ? "Configurar" : "0")),
+    rotinas: (c) => h("td", { class: "num-col" }, c.routines ? String(c.routines) : h("a", { href: `#/m/tarefas/empresa/${c.id}/rotinas` }, dados.canEdit ? "Configurar" : "0")),
   };
   const titulos = Object.fromEntries(COLUNAS);
   const numericas = new Set(["hoje", "atrasadas", "tempoHoje", "tempoMes", "media", "rotinas"]);

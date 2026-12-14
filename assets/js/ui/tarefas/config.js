@@ -31,6 +31,16 @@ export async function renderConfig(ctx) {
   let ano = Number(dados.today.slice(0, 4));
   const erro = erroBox();
   const corpo = h("div", { class: "stack" });
+  // Seções (uma por vez); a barra salva tudo junto.
+  const SECOES = [
+    ["modelos", "Tarefas padrão"],
+    ["checklist", "Checklist padrão"],
+    ["feriados", "Feriados"],
+    ["regras", "Regras e cronômetro"],
+  ];
+  let secao = sessionStorage.getItem("fintria.tarefas.config") || "modelos";
+  if (!SECOES.some(([k]) => k === secao)) secao = "modelos";
+  const navSecoes = h("div", { class: "seg", role: "radiogroup", "aria-label": "Seção" });
 
   const { barra, marcar, sujo } = barraSalvar({
     podeEditar: pode,
@@ -52,8 +62,8 @@ export async function renderConfig(ctx) {
   colocar(
     area,
     pode ? null : h("div", { class: "alert alert-warn" }, "Somente administradores e gestores alteram estas configurações."),
+    navSecoes,
     erro.el,
-    cronometro,
     corpo,
     barra,
   );
@@ -284,8 +294,22 @@ export async function renderConfig(ctx) {
 
   function desenhar(manterRolagem = true) {
     const y = window.scrollY;
-    colocar(cronometro, secaoCronometro());
-    colocar(corpo, secaoRegras(), secaoFeriados(), secaoModelos(), secaoChecklist());
+    colocar(
+      navSecoes,
+      SECOES.map(([k, t]) => {
+        const r = h("input", { type: "radio", name: "secao-config", value: k, checked: k === secao });
+        r.addEventListener("change", () => {
+          secao = k;
+          sessionStorage.setItem("fintria.tarefas.config", k);
+          desenhar(false);
+        });
+        return h("label", {}, r, h("span", {}, t));
+      }),
+    );
+    if (secao === "regras") {
+      colocar(cronometro, secaoCronometro());
+      colocar(corpo, secaoRegras(), cronometro);
+    } else colocar(corpo,secao === "feriados" ? secaoFeriados() : secao === "checklist" ? secaoChecklist() : secaoModelos());
     if (manterRolagem) window.scrollTo(0, y);
   }
 

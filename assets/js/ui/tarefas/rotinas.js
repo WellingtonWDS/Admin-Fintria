@@ -8,6 +8,7 @@ import { barraSalvar, clonar, erroBox } from "../comum.js";
 import { campoSelect, campoTexto, rotulo } from "../campos.js";
 import { CORES_PRIORIDADE, DICA_SERVICO, campoServico, editorRepeticao, nomeServico, proximasDatas, vazio } from "./comum.js";
 
+// Aba Rotinas da empresa (o cabeçalho com o nome e as abas vem de empresa.js).
 export async function renderRotinas(ctx, id) {
   const { area } = ctx;
   let dados = await api(`/api/tasks?view=routines&company=${id}`);
@@ -52,11 +53,15 @@ export async function renderRotinas(ctx, id) {
 
   colocar(
     area,
-    h("a", { class: "muted small back", href: `#/m/tarefas/empresa/${id}` }, `‹ ${dados.company.name}`),
     h(
       "div",
       { class: "section-head" },
-      h("div", {}, h("h2", {}, "Rotinas"), h("p", { class: "muted" }, `${dados.company.name} — tarefas que se repetem e as avulsas cadastradas.`)),
+      h(
+        "div",
+        {},
+        h("h2", {}, "O que esta empresa faz e quando"),
+        h("p", { class: "muted" }, "Tarefas que se repetem e as avulsas cadastradas. Cada rotina gera as tarefas do dia nas datas certas."),
+      ),
       pode
         ? h(
             "div",

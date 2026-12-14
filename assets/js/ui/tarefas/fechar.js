@@ -162,7 +162,7 @@ export async function renderFechar(ctx, dataRota) {
     const registros = h(
       "div",
       { class: "card" },
-      h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Já registrado"), h("p", { class: "muted small" }, "Para ajustar ou excluir, use a aba Tempo.")), h("a", { class: "btn btn-sm", href: "#/m/tarefas/tempo" }, "Abrir Tempo")),
+      h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Já registrado"), h("p", { class: "muted small" }, "Para ajustar ou excluir, use Registros e relatórios.")), h("a", { class: "btn btn-sm", href: "#/m/tarefas/tempo" }, "Abrir registros")),
       d.entries.length
         ? h(
             "ul",

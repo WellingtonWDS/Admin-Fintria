@@ -167,6 +167,18 @@ Objetivo: cobrir o 13º e o 1/3 de férias da equipe sem honorário extra no fim
 - Simulador: campo "Simular outro preço" por plano, que atualiza hora efetiva, margem, lucro
   e o alerta de hora mínima; na proposta, a margem acompanha o preço oferecido.
 
+### ✅ Tarefas reorganizadas (sem migração)
+Objetivo: telas de Tarefas mais intuitivas, separando o trabalho do dia, a empresa, o tempo e a
+configuração.
+- Cinco abas: **Hoje** · **Empresas** · **Tempo** · **Relatórios** · **Configurações**.
+- Hoje: tarefas separadas por empresa (com "Abrir empresa"); atrasadas da mesma rotina numa
+  linha só ("14 atrasadas · desde 24/11"), com os dias ao clicar e concluir todas de uma vez;
+  concluídas recolhidas.
+- Empresas: painel das empresas e os e-mails recebidos de todas. Cada empresa tem as abas
+  Tarefas, **Rotinas** (antes escondida atrás de um botão), Checklist, E-mails e Calendário.
+- Tempo: Fechar o dia e Registros e relatórios juntos.
+- Configurações em seções: tarefas padrão, checklist padrão, feriados, regras e cronômetro.
+
 Todas as fases planejadas (0 a 9) estão concluídas. Próximos passos saem do uso no dia a dia.
 
 ### 💤 Fora do escopo por enquanto

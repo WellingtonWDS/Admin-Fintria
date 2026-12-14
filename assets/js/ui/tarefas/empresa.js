@@ -1,20 +1,23 @@
-// Ambiente da empresa: tarefas do dia, calendário do mês, checklist de implantação e
-// comunicações recebidas por e-mail.
+// Empresa no módulo Tarefas: tarefas do dia, rotinas (o que se repete), checklist de
+// implantação, e-mails recebidos e calendário do mês. Cada aba tem endereço próprio
+// (#/m/tarefas/empresa/<id>/<aba>), assim o aviso de alterações não salvas vale ao trocar.
 import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, toast } from "../../dom.js";
 import { campoData } from "../datas.js";
 import { DIAS_SEMANA, formatarDataCurta, formatarDataLonga, somarDias } from "../../shared/tarefas.js";
 import { iniciarAoEntrar } from "../cronometro.js";
 import { painelComunicacoes } from "./comunicacoes.js";
-import { abrirTarefa, grupoTarefas, navegadorData, nomePessoa, novaAvulsa, vazio } from "./comum.js";
+import { abrirTarefa, blocosTarefas, navegadorData, nomePessoa, novaAvulsa, vazio } from "./comum.js";
+import { renderRotinas } from "./rotinas.js";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 const ABAS = [
-  ["dia", "Tarefas do dia"],
-  ["calendario", "Calendário"],
+  ["dia", "Tarefas"],
+  ["rotinas", "Rotinas"],
   ["checklist", "Checklist"],
-  ["comunicacoes", "Comunicações"],
+  ["comunicacoes", "E-mails"],
+  ["calendario", "Calendário"],
 ];
 
 export async function renderAmbiente(ctx, id, abaInicial) {
@@ -28,7 +31,7 @@ export async function renderAmbiente(ctx, id, abaInicial) {
   const abas = h("nav", { class: "tabs", "aria-label": "Seções da empresa" });
   const conteudo = h("div", { class: "stack" });
   // O cronômetro fica na barra de tempo do topo (iniciar, pausar, trocar de tarefa).
-  colocar(area, h("a", { class: "muted small back", href: "#/m/tarefas/empresas" }, "‹ Painel"), cabeca, abas, conteudo);
+  colocar(area, h("a", { class: "muted small back", href: "#/m/tarefas/empresas" }, "‹ Empresas"), cabeca, abas, conteudo);
 
   const erroCarga = (e) => toast(e.message, "error");
 
@@ -62,7 +65,6 @@ export async function renderAmbiente(ctx, id, abaInicial) {
         "div",
         { class: "row" },
         h("a", { class: "btn btn-sm", href: `#/m/empresas/${id}` }, icon("building"), "Ficha"),
-        h("a", { class: "btn btn-sm", href: `#/m/tarefas/rotinas/${id}` }, icon("columns"), "Rotinas"),
         ctx.user?.modules?.some((m) => m.key === "agenda" && m.available) ? h("a", { class: "btn btn-sm", href: `#/m/agenda/empresa/${id}` }, icon("calendar"), "Agenda") : null,
         ctx.user?.modules?.some((m) => m.key === "apoio" && m.available) ? h("a", { class: "btn btn-sm", href: `#/m/apoio/${id}` }, icon("key"), "Apoio") : null,
         dados.canEdit
@@ -83,24 +85,7 @@ export async function renderAmbiente(ctx, id, abaInicial) {
     );
     colocar(
       abas,
-      ABAS.map(([k, t]) =>
-        h(
-          "a",
-          {
-            href: "#",
-            "aria-current": k === aba ? "page" : null,
-            onclick: (e) => {
-              e.preventDefault();
-              if (aba === k) return;
-              const antes = aba;
-              aba = k;
-              if ((antes === "calendario") !== (k === "calendario")) carregar().catch(erroCarga);
-              else desenhar();
-            },
-          },
-          t,
-        ),
-      ),
+      ABAS.map(([k, t]) => h("a", { href: `#/m/tarefas/empresa/${id}${k === "dia" ? "" : "/" + k}`, "aria-current": k === aba ? "page" : null }, t)),
     );
     // Em telas estreitas as abas rolam na horizontal: mostra a aba atual.
     const atual = abas.querySelector("[aria-current]");
@@ -108,14 +93,12 @@ export async function renderAmbiente(ctx, id, abaInicial) {
     if (aba === "calendario") return desenharCalendario();
     if (aba === "checklist") return desenharChecklist();
     if (aba === "comunicacoes") return painelComunicacoes(conteudo, id).catch(erroCarga);
+    if (aba === "rotinas") return renderRotinas({ ...ctx, area: conteudo }, id).catch(erroCarga);
     desenharDia();
   }
 
   function desenharDia() {
     const opcoes = { podeEditar: dados.canEdit, team: dados.team, aoMudar: carregar, mostrarEmpresa: false };
-    const atrasadas = dados.items.filter((i) => i.situacao === "atrasada");
-    const doDia = dados.items.filter((i) => i.situacao !== "feita" && i.situacao !== "atrasada");
-    const feitas = dados.items.filter((i) => i.situacao === "feita");
     colocar(
       conteudo,
       h(
@@ -128,18 +111,12 @@ export async function renderAmbiente(ctx, id, abaInicial) {
         dados.holiday ? h("span", { class: "badge badge-warn" }, `Feriado: ${dados.holiday}`) : null,
       ),
       dados.items.length
-        ? h(
-            "div",
-            { class: "card task-card" },
-            grupoTarefas("Atrasadas", atrasadas, opcoes, { finalizarTodas: true }),
-            grupoTarefas("Do dia", doDia, opcoes, { finalizarTodas: true }),
-            grupoTarefas("Concluídas", feitas, opcoes),
-          )
+        ? h("div", { class: "card task-card" }, blocosTarefas(dados.items, opcoes, { tituloDia: data === dados.today ? "Para hoje" : `Para ${formatarDataCurta(data)}` }))
         : h(
             "div",
             { class: "card" },
-            vazio("Nada para este dia", "Confira as rotinas da empresa para ver o que se repete e quando."),
-            h("div", { class: "card-foot" }, h("a", { class: "btn btn-sm", href: `#/m/tarefas/rotinas/${id}` }, "Ver rotinas")),
+            vazio("Nada para este dia", "As tarefas que se repetem são cadastradas na aba Rotinas."),
+            h("div", { class: "card-foot" }, h("a", { class: "btn btn-sm", href: `#/m/tarefas/empresa/${id}/rotinas` }, "Abrir rotinas")),
           ),
     );
   }
@@ -296,7 +273,7 @@ export async function renderAmbiente(ctx, id, abaInicial) {
   iniciarAoEntrar(id);
 }
 
-// Um item de checklist (usado também em Minhas tarefas).
+// Um item de checklist (usado também na aba Hoje).
 export function itemChecklist(i, { podeEditar, team, hoje, aoMudar, empresa, editar = false }) {
   const cb = h("input", { type: "checkbox", checked: !!i.feitoEm, disabled: !podeEditar, "aria-label": "Concluído" });
   cb.addEventListener("change", async () => {

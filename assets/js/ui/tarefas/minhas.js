@@ -1,8 +1,9 @@
-// Minhas tarefas: atrasadas + tarefas do dia, de uma pessoa ou de toda a equipe.
+// Hoje: atrasadas + tarefas do dia, de uma pessoa ou de toda a equipe, separadas por empresa
+// (no BPO se trabalha uma empresa por vez). Atrasadas da mesma rotina ficam numa linha só.
 import { api } from "../../api.js";
 import { colocar, h, icon, toast } from "../../dom.js";
 import { formatarDataCurta, formatarDataLonga } from "../../shared/tarefas.js";
-import { grupoTarefas, navegadorData, novaAvulsa, vazio } from "./comum.js";
+import { blocosTarefas, navegadorData, novaAvulsa, vazio } from "./comum.js";
 import { itemChecklist } from "./empresa.js";
 
 const CHAVE_PESSOA = "fintria.tarefas.pessoa";
@@ -39,7 +40,7 @@ export async function renderMinhas(ctx) {
     const opcoes = { podeEditar: dados.canEdit, team: dados.team, aoMudar: carregar };
     const filtro = h(
       "select",
-      { class: "input", "aria-label": "De quem" },
+      { class: "input", style: "width:auto", "aria-label": "De quem" },
       h("option", { value: "mine" }, "Minhas tarefas"),
       h("option", { value: "all" }, "Toda a equipe"),
       h("option", { value: "none" }, "Sem responsável"),
@@ -84,7 +85,7 @@ export async function renderMinhas(ctx) {
     );
 
     const atrasadas = dados.items.filter((i) => i.situacao === "atrasada");
-    const doDia = dados.items.filter((i) => i.data === data && i.situacao !== "feita" && i.situacao !== "atrasada");
+    const doDia = dados.items.filter((i) => i.situacao !== "feita" && i.situacao !== "atrasada");
     const feitas = dados.items.filter((i) => i.situacao === "feita");
     const total = dados.items.length;
     const pct = total ? Math.round((feitas.length / total) * 100) : 0;
@@ -103,14 +104,17 @@ export async function renderMinhas(ctx) {
         h("div", { class: "kpi" }, h("span", {}, "Concluídas"), h("strong", {}, String(feitas.length)), h("div", { class: "progress" }, h("span", { style: `width:${pct}%` }))),
       ),
       total
-        ? h(
+        ? porEmpresa(dados.items).map(([empresaId, nome, itens]) => cartaoEmpresa(empresaId, nome, itens, opcoes))
+        : h(
             "div",
-            { class: "card task-card" },
-            grupoTarefas("Atrasadas", atrasadas, opcoes, { finalizarTodas: true }),
-            grupoTarefas(data === dados.today ? "Para hoje" : `Para ${formatarDataCurta(data)}`, doDia, opcoes, { finalizarTodas: true }),
-            grupoTarefas("Concluídas", feitas, opcoes),
-          )
-        : h("div", { class: "card" }, vazio("Nada para este dia", pessoa === "mine" ? "Você não tem tarefas pendentes nesta data." : "Nenhuma tarefa nesta data.")),
+            { class: "card" },
+            vazio(
+              "Nada para este dia",
+              pessoa === "mine"
+                ? "Você não tem tarefas pendentes nesta data. Sem responsável definido na rotina, a tarefa fica com o responsável principal da empresa."
+                : "Nenhuma tarefa nesta data.",
+            ),
+          ),
       dados.checklist.length
         ? h(
             "div",
@@ -134,5 +138,34 @@ export async function renderMinhas(ctx) {
     );
   }
 
+  // Um cartão por empresa: nome (abre a empresa), resumo e as tarefas.
+  function cartaoEmpresa(empresaId, nome, itens, opcoes) {
+    const atrasadas = itens.filter((i) => i.situacao === "atrasada").length;
+    const abertas = itens.filter((i) => i.situacao !== "feita" && i.situacao !== "atrasada").length;
+    const feitas = itens.length - atrasadas - abertas;
+    const resumo = [atrasadas ? `${atrasadas} atrasada${atrasadas > 1 ? "s" : ""}` : null, abertas ? `${abertas} para o dia` : null, feitas ? `${feitas} concluída${feitas > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ");
+    return h(
+      "div",
+      { class: "card task-card" },
+      h(
+        "div",
+        { class: "card-head" },
+        h("div", {}, h("h2", {}, h("a", { class: "link-strong", href: `#/m/tarefas/empresa/${empresaId}` }, nome)), h("p", { class: "muted small" }, resumo)),
+        h("a", { class: "btn btn-sm", href: `#/m/tarefas/empresa/${empresaId}` }, "Abrir empresa"),
+      ),
+      blocosTarefas(itens, { ...opcoes, mostrarEmpresa: false }, { tituloDia: data === dados.today ? "Para hoje" : `Para ${formatarDataCurta(data)}` }),
+    );
+  }
+
   await carregar();
+}
+
+// [empresaId, nome, itens] em ordem alfabética.
+function porEmpresa(itens) {
+  const m = new Map();
+  for (const i of itens) {
+    if (!m.has(i.empresaId)) m.set(i.empresaId, [i.empresaId, i.empresa, []]);
+    m.get(i.empresaId)[2].push(i);
+  }
+  return [...m.values()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
 }

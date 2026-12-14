@@ -119,7 +119,7 @@ empresa (Empresas › ficha › "Pasta no Google Drive"). O horário do resumo f
   algo pendente.
 - **Fluxo 3**: de um e-mail cadastrado como contato de uma empresa, mande um e-mail com anexo para
   a caixa lida (ou para `docs+<chave>@fintria.com.br`). Em até 1 minuto ele aparece em
-  Tarefas › Comunicações, com o anexo salvo na pasta da empresa. Uma newsletter na mesma caixa
+  Tarefas › Empresas › E-mails recebidos, com o anexo salvo na pasta da empresa. Uma newsletter na mesma caixa
   não aparece.
 - **Fluxo 5**: abra o fluxo e clique **Execute workflow**. A resposta do nó "Lembretes: enviar"
   mostra quantos lembretes saíram (`reminders`, `pushed`) e se os avisos no navegador estão

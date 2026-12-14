@@ -74,7 +74,7 @@ function resultado(r) {
       h(
         "div",
         { class: "alert alert-warn" },
-        `Só ${pct(r.coberturaPct)} do tempo do período está ligado a um serviço. Ligue as tarefas aos serviços em Tarefas › Configuração (tarefas padrão) ou nas tarefas de cada empresa, e registre o tempo na tarefa (não só na empresa).`,
+        `Só ${pct(r.coberturaPct)} do tempo do período está ligado a um serviço. Ligue as tarefas aos serviços em Tarefas › Configurações › Tarefas padrão ou nas tarefas de cada empresa, e registre o tempo na tarefa (não só na empresa).`,
       ),
     );
   return [

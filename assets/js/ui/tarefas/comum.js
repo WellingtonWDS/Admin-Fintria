@@ -88,8 +88,88 @@ export function linhaTarefa(item, { podeEditar, team, mostrarEmpresa = true, aoM
   );
 }
 
+// Conclui várias ocorrências de uma vez (com confirmação).
+async function concluirVarias(itens, pergunta, aoMudar) {
+  if (!confirm(pergunta)) return false;
+  const r = await api("/api/tasks", { action: "completeMany", items: itens.map((i) => ({ company: i.empresaId, routine: i.rotinaId, key: i.chave })) });
+  toast(`${r.completed} tarefa${r.completed === 1 ? "" : "s"} concluída${r.completed === 1 ? "" : "s"}.`);
+  await aoMudar();
+  return true;
+}
+
+// Atrasadas da mesma rotina numa linha só ("Conciliar banco · 12 atrasadas desde 24/11"),
+// com os dias à mostra ao clicar. Uma só atrasada continua como linha comum.
+function pacoteAtrasadas(itens, opcoes) {
+  if (itens.length === 1) return linhaTarefa(itens[0], opcoes);
+  const { podeEditar, team, mostrarEmpresa = true, aoMudar } = opcoes;
+  const p = itens[0];
+  const dias = h("ul", { class: "task-list task-sub", hidden: true }, itens.map((i) => linhaTarefa(i, { ...opcoes, mostrarEmpresa: false })));
+  const cb = h("input", { type: "checkbox", disabled: !podeEditar, "aria-label": `Concluir as ${itens.length} atrasadas` });
+  cb.addEventListener("change", async () => {
+    cb.disabled = true;
+    try {
+      if (!(await concluirVarias(itens, `Concluir as ${itens.length} ocorrências atrasadas de "${p.nome}"?`, aoMudar))) cb.checked = false;
+    } catch (e) {
+      cb.checked = false;
+      toast(e.message, "error");
+    } finally {
+      cb.disabled = !podeEditar;
+    }
+  });
+  const abrir = h(
+    "button",
+    {
+      class: "task-main",
+      type: "button",
+      "aria-expanded": "false",
+      onclick: () => {
+        dias.hidden = !dias.hidden;
+        abrir.setAttribute("aria-expanded", String(!dias.hidden));
+      },
+    },
+    h("strong", {}, p.nome),
+    h(
+      "span",
+      { class: "task-meta" },
+      mostrarEmpresa ? h("span", {}, p.empresa) : null,
+      h("span", {}, p.repeticao),
+      h("span", {}, nomePessoa(team, p.responsavel)),
+      h("span", { class: "task-pack-hint" }, "ver os dias", icon("chevron")),
+    ),
+  );
+  return h(
+    "li",
+    { class: "task-pack" },
+    h(
+      "div",
+      { class: "task task-atrasada" },
+      h("label", { class: "task-check", title: "Concluir todas" }, cb),
+      abrir,
+      h(
+        "span",
+        { class: "chips task-tags" },
+        h("span", { class: "badge badge-danger" }, `${itens.length} atrasadas · desde ${formatarDataCurta(itens[0].data)}`),
+        p.prioridade !== "media" ? h("span", { class: `badge ${CORES_PRIORIDADE[p.prioridade]}` }, rotuloPrioridade(p.prioridade)) : null,
+      ),
+    ),
+    dias,
+  );
+}
+
+// Junta as atrasadas por empresa + rotina, na ordem da mais antiga.
+function agruparPorRotina(itens) {
+  const grupos = new Map();
+  for (const i of [...itens].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0))) {
+    const k = `${i.empresaId}|${i.rotinaId}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(i);
+  }
+  return [...grupos.values()];
+}
+
 // Grupo de tarefas com título e, opcionalmente, "Finalizar todas".
-export function grupoTarefas(titulo, itens, opcoes, { finalizarTodas = false } = {}) {
+// agrupar: atrasadas da mesma rotina numa linha só. recolhido: começa fechado (ex.: concluídas).
+export function grupoTarefas(titulo, itens, opcoes, { finalizarTodas = false, agrupar = false, recolhido = false } = {}) {
   if (!itens.length) return null;
   const abertas = itens.filter((i) => i.situacao !== "feita");
   const botao =
@@ -100,12 +180,10 @@ export function grupoTarefas(titulo, itens, opcoes, { finalizarTodas = false } =
             class: "btn btn-sm",
             type: "button",
             onclick: async (e) => {
-              if (!confirm(`Concluir as ${abertas.length} tarefas de "${titulo}"?`)) return;
+              e.preventDefault();
               e.target.disabled = true;
               try {
-                const r = await api("/api/tasks", { action: "completeMany", items: abertas.map((i) => ({ company: i.empresaId, routine: i.rotinaId, key: i.chave })) });
-                toast(`${r.completed} tarefas concluídas.`);
-                await opcoes.aoMudar();
+                if (!(await concluirVarias(abertas, `Concluir as ${abertas.length} tarefas de "${titulo}"?`, opcoes.aoMudar))) e.target.disabled = false;
               } catch (ex) {
                 toast(ex.message, "error");
                 e.target.disabled = false;
@@ -115,12 +193,28 @@ export function grupoTarefas(titulo, itens, opcoes, { finalizarTodas = false } =
           "Finalizar todas",
         )
       : null;
-  return h(
-    "section",
-    { class: "task-group" },
-    h("div", { class: "task-group-head" }, h("h3", {}, titulo, h("span", { class: "count" }, String(itens.length))), botao),
-    h("ul", { class: "task-list" }, itens.map((i) => linhaTarefa(i, opcoes))),
-  );
+  const linhas = agrupar ? agruparPorRotina(itens).map((g) => pacoteAtrasadas(g, opcoes)) : itens.map((i) => linhaTarefa(i, opcoes));
+  const cabeca = h("h3", {}, titulo, h("span", { class: "count" }, String(itens.length)));
+  if (recolhido)
+    return h(
+      "details",
+      { class: "task-group" },
+      h("summary", { class: "task-group-head" }, cabeca, h("span", { class: "muted small" }, "mostrar")),
+      h("ul", { class: "task-list" }, linhas),
+    );
+  return h("section", { class: "task-group" }, h("div", { class: "task-group-head" }, cabeca, botao), h("ul", { class: "task-list" }, linhas));
+}
+
+// As três partes de uma lista de tarefas: atrasadas (agrupadas), do dia e concluídas (recolhidas).
+export function blocosTarefas(itens, opcoes, { tituloDia = "Do dia" } = {}) {
+  const atrasadas = itens.filter((i) => i.situacao === "atrasada");
+  const doDia = itens.filter((i) => i.situacao !== "feita" && i.situacao !== "atrasada");
+  const feitas = itens.filter((i) => i.situacao === "feita");
+  return [
+    grupoTarefas("Atrasadas", atrasadas, opcoes, { finalizarTodas: true, agrupar: true }),
+    grupoTarefas(tituloDia, doDia, opcoes, { finalizarTodas: true }),
+    grupoTarefas("Concluídas", feitas, opcoes, { recolhido: true }),
+  ];
 }
 
 function pedirMotivo(item) {

@@ -524,6 +524,20 @@ a.back { text-decoration: none; justify-self: start; }
 .task-tags { justify-content: flex-end; }
 .task-feita .task-main strong { text-decoration: line-through; color: var(--ink-3); }
 .task-atrasada { box-shadow: inset 3px 0 0 var(--danger); }
+/* Atrasadas da mesma rotina numa linha só; os dias abrem logo abaixo. */
+.task-pack { display: grid; }
+.task-pack-hint { display: inline-flex; align-items: center; gap: 2px; color: var(--brand-700); }
+.task-pack-hint svg { width: 14px; height: 14px; transition: transform 0.15s; }
+.task-main[aria-expanded="true"] .task-pack-hint svg { transform: rotate(180deg); }
+.task-sub { padding: 0 0 6px 28px; }
+details.task-group > summary { list-style: none; cursor: pointer; }
+details.task-group > summary::-webkit-details-marker { display: none; }
+details.task-group[open] > summary .muted { display: none; }
+/* Navegação secundária de uma aba (ex.: Tempo › Fechar o dia | Registros). */
+.subnav { display: flex; flex-wrap: wrap; gap: 6px; }
+.subnav a { padding: 5px 12px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-2); font-size: 0.875rem; font-weight: 560; text-decoration: none; }
+.subnav a:hover { color: var(--ink); background: var(--surface-2); }
+.subnav a[aria-current="page"] { background: var(--brand-700); border-color: var(--brand-700); color: var(--on-brand); }
 .checklist { padding-top: 0; }
 .formula.pre { white-space: pre-wrap; }
 .check-list.tall { max-height: 420px; }
