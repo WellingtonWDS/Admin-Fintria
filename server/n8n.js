@@ -31,12 +31,14 @@ export function conferirAssinatura(segredo, cabecalho, corpo, agoraMs) {
 
 // Por que a assinatura foi recusada (para a mensagem de erro): "ausente", "vencida" (relógio do
 // n8n diferente do servidor) ou "chave" (a credencial Crypto do n8n não é o N8N_SECRET).
+// A chave pode ter vindo da Vercel com espaço ou quebra de linha colados: aceita também sem eles.
 export function motivoRecusa(segredo, cabecalho, corpos, agoraMs) {
+  const chaves = [...new Set([segredo, String(segredo ?? "").trim()])];
   if (typeof cabecalho !== "string" || !/^t=\d+,\s*v1=[0-9a-f]{64}$/.test(cabecalho.trim())) return { motivo: "ausente" };
   const t = Number(cabecalho.trim().slice(2).split(",")[0]);
   const diferenca = Math.round(agoraMs / 1000 - t);
   if (Math.abs(diferenca) > TOLERANCIA_S) return { motivo: "vencida", diferenca };
-  return corpos.some((c) => conferirAssinatura(segredo, cabecalho, c, agoraMs)) ? null : { motivo: "chave" };
+  return chaves.some((k) => corpos.some((c) => conferirAssinatura(k, cabecalho, c, agoraMs))) ? null : { motivo: "chave" };
 }
 
 // Endereço de recebimento de uma empresa: docs@fintria.com.br + chave → docs+chave@fintria.com.br.

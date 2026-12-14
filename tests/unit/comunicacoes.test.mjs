@@ -54,6 +54,8 @@ test("assinatura: confere corpo, segredo e validade de 5 minutos", () => {
   assert.deepEqual(motivoRecusa("outra-chave-com-32-caracteres-ok!", cab, [corpo], agora), { motivo: "chave" });
   assert.deepEqual(motivoRecusa(SEGREDO, "t=1,v1=", [corpo], agora), { motivo: "ausente" });
   assert.deepEqual(motivoRecusa(SEGREDO, undefined, [corpo], agora), { motivo: "ausente" });
+  // Chave na Vercel com quebra de linha sobrando ainda confere com a do n8n.
+  assert.equal(motivoRecusa(`${SEGREDO}\n`, cab, [corpo], agora), null);
   assert.equal(conferirAssinatura("b".repeat(64), cab, corpo, agora), false);
   assert.equal(conferirAssinatura(SEGREDO, undefined, corpo, agora), false);
   assert.equal(conferirAssinatura(SEGREDO, `t=${t},v1=xyz`, corpo, agora), false);
