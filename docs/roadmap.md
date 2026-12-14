@@ -111,8 +111,12 @@ Objetivo: o registro de tempo sair do próprio trabalho, com o menor esforço po
   tarefa sem cronômetro (5/15/30/60 min ou outro valor, lançado terminando agora e ligado à
   tarefa); bloco "Meu tempo" no painel inicial (hoje e semana × jornada de referência =
   carga mensal ÷ 25) e "Equipe agora" para gestores.
-- ⏳ 9b: "Fechar o dia": tela com as horas registradas × jornada e as lacunas, com sugestões
-  prontas (compromissos da Agenda com empresa e horário, tarefas concluídas) para confirmar.
+- ✅ 9b (migração 012): "Fechar o dia" (aba em Tarefas, link na barra de tempo e no painel):
+  horas registradas × jornada, linha do tempo do dia e sugestões prontas para confirmar e
+  lançar de uma vez — compromissos da Agenda com empresa (só o horário ainda sem registro),
+  tarefas concluídas sem tempo (15 min terminando na conclusão) e lacunas de 15 min ou mais
+  (desmarcadas: podem ser pausa); período avulso. Até 62 dias para trás. No painel inicial,
+  aviso pela manhã quando o último dia útil ficou com tempo faltando ou sugestões pendentes.
 - ⏳ 9c: sistema instalável (PWA) e notificações do navegador, com poucos avisos úteis
   (sem cronômetro em horário de trabalho, cronômetro há muito tempo na mesma empresa, fim
   do dia), mais o lembrete de fim do dia pelo n8n. Exige migração (inscrições de aviso) e

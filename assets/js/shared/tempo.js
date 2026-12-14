@@ -109,3 +109,86 @@ export function resumirTempo(entries, pausas = []) {
     dias: [...porDia.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([data, segundos]) => ({ data, segundos })),
   };
 }
+
+// ------------------------------------------------------------------- Fechar o dia ---
+// Minutos do dia (0–1440) ↔ "hh:mm".
+export const paraHora = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+export const deHora = (hhmm) => {
+  const [h, m] = String(hhmm).split(":").map(Number);
+  return h * 60 + m;
+};
+
+// Junta intervalos [a, b] que se tocam ou se sobrepõem.
+function juntar(lista) {
+  const ord = lista.filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
+  const out = [];
+  for (const [a, b] of ord) {
+    const ult = out.at(-1);
+    if (ult && a <= ult[1]) ult[1] = Math.max(ult[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+// Partes de [a, b] que não estão em nenhum dos intervalos ocupados.
+function livres([a, b], ocupados) {
+  const out = [];
+  let ini = a;
+  for (const [x, y] of juntar(ocupados)) {
+    if (y <= ini || x >= b) continue;
+    if (x > ini) out.push([ini, Math.min(x, b)]);
+    ini = Math.max(ini, y);
+    if (ini >= b) break;
+  }
+  if (ini < b) out.push([ini, b]);
+  return out;
+}
+
+// Sugestões para fechar o dia a partir da resposta de /api/time?view=day:
+// - compromissos da Agenda (com empresa) no horário ainda sem registro;
+// - tarefas concluídas sem tempo ligado: 15 min terminando na conclusão (ou logo antes do
+//   que estiver no caminho);
+// - lacunas de 15 min ou mais entre o primeiro e o último horário com atividade.
+// Horários em minutos do dia; só até "agora" quando o dia é hoje.
+export function sugerirFechamento(d, { minutosTarefa = 15, lacunaMinima = 15 } = {}) {
+  const dia = d.date;
+  const min = (txt) => {
+    const [data, hora] = String(txt).split("T");
+    if (data < dia) return 0;
+    if (data > dia) return 1440;
+    return deHora(hora.slice(0, 5));
+  };
+  const limite = dia === d.today ? min(d.now) : 1440;
+  const ocupados = d.entries.map((e) => [min(e.start), Math.min(min(e.end), 1440)]);
+  const registrado = Math.round(d.entries.reduce((t, e) => t + (e.seconds || 0), 0) / 60);
+  const sugestoes = [];
+
+  for (const e of d.events) {
+    const intervalo = [min(e.start), Math.min(min(e.end), limite)];
+    if (intervalo[1] <= intervalo[0]) continue;
+    for (const [a, b] of livres(intervalo, ocupados)) {
+      if (b - a < 5) continue;
+      sugestoes.push({ tipo: "agenda", titulo: e.title, companyId: e.companyId, empresa: e.company, inicio: a, fim: b });
+      ocupados.push([a, b]);
+    }
+  }
+  for (const t of d.tasks) {
+    if (t.hasTime) continue;
+    let fim = Math.min(min(t.doneAt), limite);
+    let inicio = fim - minutosTarefa;
+    for (let i = 0; i < 50 && inicio >= 0; i++) {
+      const no = juntar(ocupados).find(([x, y]) => x < fim && y > inicio);
+      if (!no) break;
+      fim = no[0];
+      inicio = fim - minutosTarefa;
+    }
+    if (inicio < 0) continue;
+    sugestoes.push({ tipo: "tarefa", titulo: t.name || "Tarefa", companyId: t.companyId, empresa: t.company, routineId: t.routineId, key: t.key, inicio, fim });
+    ocupados.push([inicio, fim]);
+  }
+  const blocos = juntar(ocupados);
+  if (blocos.length > 1)
+    for (const [a, b] of livres([blocos[0][0], blocos.at(-1)[1]], blocos))
+      if (b - a >= lacunaMinima) sugestoes.push({ tipo: "lacuna", titulo: "Período sem registro", companyId: null, empresa: null, inicio: a, fim: b });
+  sugestoes.sort((x, y) => x.inicio - y.inicio);
+  return { registrado, sugestoes, limite };
+}

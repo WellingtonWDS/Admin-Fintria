@@ -1,6 +1,7 @@
 // Módulo Tarefas.
 // #/m/tarefas                  Minhas tarefas (dia, atrasadas, pessoa)
 // #/m/tarefas/empresas         painel de empresas (tarefas, checklist e tempo)
+// #/m/tarefas/fechar[/<data>]  fechar o dia: sugestões para lançar o tempo que faltou
 // #/m/tarefas/tempo            relatórios e ajustes de tempo
 // #/m/tarefas/relatorios       prazos, reaberturas e checklists
 // #/m/tarefas/comunicacoes     e-mails recebidos dos clientes (todas as empresas)
@@ -10,6 +11,7 @@
 import { anexar, h } from "../../dom.js";
 import { renderComunicacoes } from "./comunicacoes.js";
 import { renderConfig } from "./config.js";
+import { renderFechar } from "./fechar.js";
 import { renderAmbiente } from "./empresa.js";
 import { renderResumo } from "./empresas.js";
 import { renderMinhas } from "./minhas.js";
@@ -19,6 +21,7 @@ import { renderTempo } from "./tempo.js";
 
 const ABAS = [
   ["", "Minhas tarefas"],
+  ["fechar", "Fechar o dia"],
   ["empresas", "Painel"],
   ["tempo", "Tempo"],
   ["comunicacoes", "Comunicações"],
@@ -45,6 +48,7 @@ export async function renderTarefas(ctx) {
   if (secao === "empresas") return renderResumo(c);
   if (secao === "config") return renderConfig(c);
   if (secao === "tempo") return renderTempo(c);
+  if (secao === "fechar") return renderFechar(c, id);
   if (secao === "comunicacoes") return renderComunicacoes(c);
   if (secao === "relatorios") return renderRelatorios(c);
   return renderMinhas(c);

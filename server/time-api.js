@@ -1,10 +1,12 @@
 // /api/time — cronômetro e registros de tempo (módulo Tarefas).
 // GET  ?view=current[&ping=1]                                situação do cronômetro (ping = sinal de atividade)
 //      ?view=overview                                         horas de hoje e da semana (gestor: da equipe)
+//      ?view=day&date=AAAA-MM-DD                              "Fechar o dia": registros, compromissos e tarefas concluídas
 //      ?view=report&from=AAAA-MM-DD&to=AAAA-MM-DD[&user=][&company=]   registros e totais
 // POST {action:"timer", op:"start"|"switch"|"pause"|"resume"|"stop", company?, routine?, key?}
 //      {action:"save", id?, user?, company, entry:{data, inicio, fim, pausas, observacao}}
 //      {action:"quick", company, minutes, routine?, key?}     "Quanto levou?": tempo que termina agora
+//      {action:"fill", items:[{company, date, start, end, routine?, key?, note?}]}  vários períodos (Fechar o dia)
 //      {action:"delete", id} | {action:"reviewOk", id}
 //      {action:"settings", maxHours, startOnEnter, perTask}
 import { createDb } from "./db.js";
@@ -25,7 +27,7 @@ export function createTimeHandler({ env, fetchImpl = fetch, now = Date.now }) {
   return async (request) => {
     try {
       allow(request, ["GET", "POST"]);
-      const body = request.method === "POST" ? await readWrite(request, 8192) : null;
+      const body = request.method === "POST" ? await readWrite(request, 16384) : null;
       const session = await readSession(request.headers.get("cookie"), env, now());
       if (!session) throw new HttpError("Sessão expirada. Entre novamente.", 401);
       const rpc = createDb(env, { fetchImpl, now }).actor(session);
@@ -35,6 +37,10 @@ export function createTimeHandler({ env, fetchImpl = fetch, now = Date.now }) {
         const view = p.get("view") || "current";
         if (view === "current") return json(await rpc("time_current", { p_ping: p.get("ping") === "1" }));
         if (view === "overview") return json(await rpc("time_overview"));
+        if (view === "day") {
+          if (!isoValida(p.get("date"))) throw new HttpError("Data inválida.", 400);
+          return json(await rpc("time_day", { p_date: p.get("date") }));
+        }
         if (view === "report") {
           let de, ate;
           try {
@@ -62,6 +68,24 @@ export function createTimeHandler({ env, fetchImpl = fetch, now = Date.now }) {
           }
         }
         return json(await rpc("time_timer", args));
+      }
+      if (body.action === "fill") {
+        const itens = body.items;
+        if (!Array.isArray(itens) || !itens.length || itens.length > 30) throw new HttpError("Envie de 1 a 30 períodos.", 400);
+        const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+        const p_items = itens.map((it, i) => {
+          const rot = `Período ${i + 1}: `;
+          if (!it || typeof it !== "object" || !isoValida(it.date) || !HORA.test(it.start || "") || !HORA.test(it.end || "")) throw new HttpError(`${rot}informe a data e os horários (hh:mm).`, 400);
+          if (it.end <= it.start) throw new HttpError(`${rot}o fim deve ser depois do início.`, 400);
+          const out = { company: uuid(it.company, `${rot}empresa`), start: `${it.date}T${it.start}:00`, end: `${it.date}T${it.end}:00` };
+          if (it.routine !== undefined && it.routine !== null) {
+            if (typeof it.routine !== "string" || !ROTINA.test(it.routine) || !isoValida(it.key)) throw new HttpError(`${rot}tarefa inválida.`, 400);
+            Object.assign(out, { routine: it.routine, key: it.key });
+          }
+          if (typeof it.note === "string" && it.note.trim()) out.note = it.note.trim().slice(0, 500);
+          return out;
+        });
+        return json(await rpc("time_fill", { p_items }), 201);
       }
       if (body.action === "quick") {
         const minutos = Number(body.minutes);

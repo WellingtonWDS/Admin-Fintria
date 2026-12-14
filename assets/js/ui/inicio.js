@@ -4,8 +4,9 @@
 import { api } from "../api.js";
 import { MODULE_ICONS, h, icon } from "../dom.js";
 import { formatarDataCurta, formatarDataLonga, hojeBrasil, somarDias } from "../shared/tarefas.js";
-import { formatarDuracao } from "../shared/tempo.js";
+import { formatarDuracao, sugerirFechamento } from "../shared/tempo.js";
 import { atualizarResumo } from "./barra-tempo.js";
+import { atualizarCronometro, cronometro } from "./cronometro.js";
 
 const LIMITE = 6;
 
@@ -141,9 +142,11 @@ async function blocoTempo(kpis, paineis) {
             ? `Jornada de referência: ${formatarDuracao(metaDia)} por dia útil (carga mensal ÷ 25). Use o botão Iniciar no topo ou a tecla T.`
             : "Use o botão Iniciar no topo da tela ou a tecla T para ligar o cronômetro.",
       ),
+      h("li", { class: "dash-cta" }, h("div", {}, h("a", { class: "dash-link", href: "#/m/tarefas/fechar" }, "Fechar o dia de hoje", icon("seta")))),
     ],
     "",
   );
+  avisoDiaAnterior(kpis, d.today);
   if (!d.canManage) return;
   const outros = d.people.filter((x) => !x.me);
   const q = painel(paineis, { titulo: "Equipe agora", iconName: "users", href: "#/m/tarefas/tempo", linkTexto: "Relatório de tempo" });
@@ -333,6 +336,42 @@ async function blocoEmpresas(kpis) {
   } catch {
     k.falhou();
   }
+}
+
+// Pela manhã: se o último dia útil ficou com tempo faltando ou com sugestões para lançar,
+// mostra um aviso com o atalho para fechá-lo.
+async function avisoDiaAnterior(kpis, hoje) {
+  if (!(cronometro() || (await atualizarCronometro()))?.canEdit) return;
+  const sem = new Date(`${hoje}T12:00:00Z`).getUTCDay();
+  const dia = somarDias(hoje, sem === 1 ? -3 : sem === 0 ? -2 : -1);
+  let d;
+  try {
+    d = await api(`/api/time?view=day&date=${dia}`);
+  } catch {
+    return;
+  }
+  const { registrado, sugestoes } = sugerirFechamento(d);
+  const jornada = d.dailyHours ? Math.round(d.dailyHours * 60) : 0;
+  const prontas = sugestoes.filter((s) => s.tipo !== "lacuna").length;
+  const falta = jornada && registrado < jornada * 0.9;
+  if (!prontas && !falta) return;
+  const ontem = dia === somarDias(hoje, -1);
+  const nome = ontem ? "ontem" : formatarDataLonga(dia).split(",")[0].toLowerCase();
+  const fmt = (m) => formatarDuracao(m * 60);
+  kpis.before(
+    h(
+      "div",
+      { class: "alert alert-warn dash-alert" },
+      icon("clock"),
+      h(
+        "span",
+        {},
+        `${ontem ? "Ontem" : `Na ${nome}`} você registrou ${fmt(registrado)}${jornada ? ` de ${fmt(jornada)}` : ""}`,
+        prontas ? ` e há ${prontas} sugest${prontas > 1 ? "ões" : "ão"} pronta${prontas > 1 ? "s" : ""} para lançar.` : ".",
+      ),
+      h("a", { class: "btn btn-sm", href: `#/m/tarefas/fechar/${dia}` }, `Fechar o dia de ${nome}`),
+    ),
+  );
 }
 
 // ----------------------------------------------------------------------- atalhos ---

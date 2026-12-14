@@ -247,7 +247,8 @@ export function barraTempo({ compacto = false } = {}) {
     meuDia,
     h("span", { class: "timebar-progress" }, progresso),
   );
-  const bar = h("div", { class: "timebar", hidden: true }, dia, h("div", { class: "timebar-right" }, estado, acoes));
+  const fechar = h("a", { class: "timebar-close", href: "#/m/tarefas/fechar", title: "Conferir e lançar o tempo que faltou" }, "Fechar o dia");
+  const bar = h("div", { class: "timebar", hidden: true }, h("div", { class: "timebar-left" }, dia, fechar), h("div", { class: "timebar-right" }, estado, acoes));
 
   const desenharDia = () => {
     const eu = meuResumo();
@@ -269,6 +270,7 @@ export function barraTempo({ compacto = false } = {}) {
       return desenharDia();
     }
     bar.hidden = !d;
+    fechar.hidden = !d?.canEdit;
     // Mudou de sessão (iniciou, trocou, pausou, parou): atualiza o resumo do dia.
     const chave = s ? `${s.id}|${s.pausedSince || ""}` : "";
     if (d && chave !== ultimo) {
