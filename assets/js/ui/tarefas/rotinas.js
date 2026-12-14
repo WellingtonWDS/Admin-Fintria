@@ -6,7 +6,7 @@ import { campoData } from "../datas.js";
 import { PRIORIDADES_TAREFA, descreverRepeticao, novoIdTarefa, validarRotinas } from "../../shared/tarefas.js";
 import { barraSalvar, clonar, erroBox } from "../comum.js";
 import { campoSelect, campoTexto, rotulo } from "../campos.js";
-import { CORES_PRIORIDADE, editorRepeticao, proximasDatas, vazio } from "./comum.js";
+import { CORES_PRIORIDADE, DICA_SERVICO, campoServico, editorRepeticao, nomeServico, proximasDatas, vazio } from "./comum.js";
 
 export async function renderRotinas(ctx, id) {
   const { area } = ctx;
@@ -72,10 +72,14 @@ export async function renderRotinas(ctx, id) {
     barra,
   );
 
+  const servicoDoModelo = (id) => dados.templates.find((m) => m.id === id)?.servico || null;
+  const servicoEfetivo = (r) => r.servico || (r.modelo ? servicoDoModelo(r.modelo) : null);
+
   function nova(modelo) {
     return {
       id: novoIdTarefa(),
       modelo: modelo?.id || null,
+      servico: null, // vazio = segue o serviço da tarefa padrão
       nome: modelo?.nome || "",
       prioridade: modelo?.prioridade || "media",
       responsavel: null,
@@ -165,6 +169,7 @@ export async function renderRotinas(ctx, id) {
           rotulo("Prioridade", campoSelect({ valor: r.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, aoMudar: (v) => alterar("prioridade", v) })),
           rotulo("Responsável", campoSelect({ valor: r.responsavel || "", opcoes: pessoas, desabilitado: !pode, aoMudar: (v) => alterar("responsavel", v || null) })),
         ),
+        rotulo("Serviço da precificação", campoServico(dados.services || [], r.servico, { desabilitado: !pode, herdado: r.modelo ? servicoDoModelo(r.modelo) : undefined, aoMudar: (v) => alterar("servico", v) }), DICA_SERVICO),
         datas,
         rotulo("Subitens (checklist da tarefa)", subitens),
         rotulo("Observações / instruções", obs),
@@ -237,7 +242,7 @@ export async function renderRotinas(ctx, id) {
         h(
           "span",
           {},
-          [descreverRepeticao(r.repeticao), resp, r.subitens.length ? `${r.subitens.length} subite${r.subitens.length > 1 ? "ns" : "m"}` : null].filter(Boolean).join(" · "),
+          [descreverRepeticao(r.repeticao), resp, servicoEfetivo(r) ? `Serviço: ${nomeServico(dados.services || [], servicoEfetivo(r))}` : null, r.subitens.length ? `${r.subitens.length} subite${r.subitens.length > 1 ? "ns" : "m"}` : null].filter(Boolean).join(" · "),
         ),
         h("small", {}, r.ativa ? `Próximas: ${proximasDatas(r, dados.config, hoje) || "—"}` : "Pausada: não gera tarefas."),
       ),

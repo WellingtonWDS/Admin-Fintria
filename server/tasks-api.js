@@ -3,8 +3,8 @@
 // GET  ?view=day&date=AAAA-MM-DD[&company=<id>][&user=mine|all|none|<id>]  lista do dia + atrasadas
 //      ?view=calendar&month=AAAA-MM[&company=<id>][&user=...]           ocorrências do mês
 //      ?view=summary[&date=]                                             painel: contagens e tempo por empresa
-//      ?view=routines&company=<id>                                       rotinas para edição
-//      ?view=config[&year=AAAA]                                          configuração e feriados
+//      ?view=routines&company=<id>                                       rotinas para edição (+ catálogo de serviços)
+//      ?view=config[&year=AAAA]                                          configuração, feriados e catálogo de serviços
 //      ?view=report&from=&to=[&company=<id>][&user=all|none|<id>]          relatórios (prazos, reaberturas, checklists)
 // POST {action:"task", company, routine, key, op, value} | {action:"completeMany", items} |
 //      {action:"saveRoutines", company, revision, doc} | {action:"addTask", company, task} |
@@ -187,7 +187,7 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
         }
         if (view === "routines") {
           if (!company) throw new HttpError("Informe a empresa.", 400);
-          const d = await rpc("tasks_load", { p_company: company, p_from: hoje, p_to: hoje, p_checklist: false });
+          const [d, services] = await Promise.all([rpc("tasks_load", { p_company: company, p_from: hoje, p_to: hoje, p_checklist: false }), rpc("pricing_services")]);
           const c = d.companies[0];
           return json({
             ...contexto(d),
@@ -195,6 +195,7 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
             doc: { versao: 1, rotinas: c.routines },
             revision: c.routinesRevision || 0,
             templates: d.config.modelos || [],
+            services,
             config: { carnaval: d.config.carnaval, corpusChristi: d.config.corpusChristi, quartaCinzas: d.config.quartaCinzas, feriados: d.config.feriados },
           });
         }
@@ -231,10 +232,10 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
           });
         }
         if (view === "config") {
-          const cfg = await rpc("tasks_config_get");
           const ano = Number(p.get("year") || hoje.slice(0, 4));
           if (!Number.isInteger(ano) || ano < 2000 || ano > 2100) throw new HttpError("Ano inválido.", 400);
-          return json({ ...cfg, today: hoje, year: ano, holidays: feriadosDoAno(ano, cfg.doc) });
+          const [cfg, services] = await Promise.all([rpc("tasks_config_get"), rpc("pricing_services")]);
+          return json({ ...cfg, services, today: hoje, year: ano, holidays: feriadosDoAno(ano, cfg.doc) });
         }
         throw new HttpError("Consulta inválida.", 400);
       }

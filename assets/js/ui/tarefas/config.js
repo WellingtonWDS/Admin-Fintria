@@ -5,7 +5,7 @@ import { colocar, h, icon, openDialog, registrarPendencias, toast } from "../../
 import { PRIORIDADES_TAREFA, descreverRepeticao, feriadosDoAno, formatarDataCurta, novoIdTarefa, validarConfig } from "../../shared/tarefas.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
 import { campoSelect, campoTexto, rotulo } from "../campos.js";
-import { CORES_PRIORIDADE, editorRepeticao } from "./comum.js";
+import { CORES_PRIORIDADE, DICA_SERVICO, campoServico, editorRepeticao, nomeServico } from "./comum.js";
 
 const slug = (t) =>
   t
@@ -20,6 +20,7 @@ export async function renderConfig(ctx) {
   const { area } = ctx;
   let [dados, relogio] = await Promise.all([api("/api/tasks?view=config"), api("/api/time?view=current")]);
   const pode = dados.canManage;
+  const servicos = () => dados.services || [];
   let salvo = clonar(dados.doc);
   let doc = clonar(salvo);
   // Cronômetro (outra API): rascunho próprio, salvo pela mesma barra.
@@ -176,7 +177,7 @@ export async function renderConfig(ctx) {
 
   // Janela de uma tarefa padrão. Aplicar leva para a lista; a barra salva.
   async function editarModelo(original) {
-    const m = clonar(original || { id: "", nome: "", prioridade: "media", repeticao: { tipo: "mensal", regraDia: "util", dia: 5 }, subitens: [], observacoes: "" });
+    const m = clonar(original || { id: "", nome: "", servico: null, prioridade: "media", repeticao: { tipo: "mensal", regraDia: "util", dia: 5 }, subitens: [], observacoes: "" });
     const nome = campoTexto({ valor: m.nome, desabilitado: !pode, placeholder: "Ex.: Conciliar banco", maxlength: 160, aoMudar: (v) => (m.nome = v) });
     const sub = h("textarea", { class: "input", rows: 5, disabled: !pode, placeholder: "Um por linha" }, m.subitens.join("\n"));
     sub.addEventListener("input", () => (m.subitens = sub.value.split("\n").map((x) => x.trim()).filter(Boolean)));
@@ -190,6 +191,7 @@ export async function renderConfig(ctx) {
           "div",
           { class: "dialog-body" },
           h("div", { class: "two" }, rotulo("Nome", nome), rotulo("Prioridade", campoSelect({ valor: m.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, aoMudar: (v) => (m.prioridade = v) }))),
+          rotulo("Serviço da precificação", campoServico(servicos(), m.servico, { desabilitado: !pode, aoMudar: (v) => (m.servico = v) }), DICA_SERVICO),
           h("div", { class: "field" }, h("span", {}, "Repetição"), editorRepeticao(m.repeticao, { desabilitado: !pode, semUnica: true, aoMudar: (rec) => (m.repeticao = rec) })),
           rotulo("Subitens (checklist da tarefa)", sub),
           aviso,
@@ -233,7 +235,7 @@ export async function renderConfig(ctx) {
                   "button",
                   { class: "rot-main", type: "button", onclick: () => editarModelo(m) },
                   h("strong", {}, m.nome || "Sem nome"),
-                  h("span", {}, [descreverRepeticao(m.repeticao), m.subitens.length ? `${m.subitens.length} subite${m.subitens.length > 1 ? "ns" : "m"}` : null].filter(Boolean).join(" · ")),
+                  h("span", {}, [descreverRepeticao(m.repeticao), m.servico ? `Serviço: ${nomeServico(servicos(), m.servico)}` : null, m.subitens.length ? `${m.subitens.length} subite${m.subitens.length > 1 ? "ns" : "m"}` : null].filter(Boolean).join(" · ")),
                 ),
                 h("span", { class: `badge ${CORES_PRIORIDADE[m.prioridade] || ""}` }, PRIORIDADES_TAREFA.find(([k]) => k === m.prioridade)?.[1] || m.prioridade),
                 h(

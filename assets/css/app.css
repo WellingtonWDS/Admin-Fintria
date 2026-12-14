@@ -438,6 +438,7 @@ details summary { cursor: pointer; font-weight: 560; font-size: 0.875rem; color:
 textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: vertical; font: inherit; line-height: 1.5; }
 .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .kpi-row .kpi { background: var(--surface); }
+.tempo-medido { display: block; margin: 2px auto 0; padding: 1px 6px; min-height: 0; font-size: 0.72rem; font-weight: 560; color: var(--brand-700); }
 .kpi-row .kpi-strong { background: var(--brand-50); }
 .toolbar select.input { width: auto; max-width: 220px; height: 36px; }
 .menu { position: relative; }

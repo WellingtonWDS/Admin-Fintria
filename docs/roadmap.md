@@ -123,6 +123,18 @@ Objetivo: o registro de tempo sair do próprio trabalho, com o menor esforço po
   cronômetro) e fechar o dia (1/dia, também por e-mail). O n8n chama a cada 15 min (fluxo 5);
   cada pessoa ativa por aparelho e ajusta expediente e limites em Minha conta.
 
+### ✅ Tempo real por serviço (migração 015)
+Objetivo: tirar do "achismo" o tempo de cada serviço nos planos da Precificação.
+- Tarefas padrão (Tarefas › Configuração) e rotinas de cada empresa ligadas a um **serviço da
+  precificação**; a rotina herda o serviço da tarefa padrão, ou escolhe outro.
+- Precificação › **Tempo real**: tempo registrado nas tarefas somado por serviço, com média por
+  empresa/mês (só os meses em que a empresa teve tempo no serviço), menor e maior média,
+  detalhe por empresa, tarefas sem serviço, tempo fora de tarefas e cobertura (% do tempo
+  ligado a um serviço).
+- Editor da tabela de preço: botão "medido h:mm" em cada serviço de cada plano (média dos
+  últimos 6 meses das empresas daquele plano; com *, de empresas de outros planos) que
+  preenche o tempo com um clique.
+
 Todas as fases planejadas (0 a 9) estão concluídas. Próximos passos saem do uso no dia a dia.
 
 ### 💤 Fora do escopo por enquanto

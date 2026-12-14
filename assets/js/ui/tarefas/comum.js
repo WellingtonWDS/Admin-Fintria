@@ -18,6 +18,16 @@ import { perguntarTempo } from "../barra-tempo.js";
 import { campoSelect, rotulo } from "../campos.js";
 
 export const CORES_PRIORIDADE = { alta: "badge-danger", media: "", baixa: "badge-off" };
+
+// Serviço da precificação ligado a uma tarefa (base do "Tempo real por serviço").
+// vazio: "Nenhum", ou, numa rotina que veio de uma tarefa padrão, o serviço dela.
+export const nomeServico = (servicos, id) => (id ? servicos.find((s) => s.id === id)?.nome || "Serviço removido" : "");
+export function campoServico(servicos, valor, { desabilitado, aoMudar, herdado } = {}) {
+  const opcoes = [["", herdado === undefined ? "Nenhum" : herdado ? `Da tarefa padrão: ${nomeServico(servicos, herdado)}` : "Nenhum (a tarefa padrão não tem)"], ...servicos.map((s) => [s.id, s.nome])];
+  if (valor && !servicos.some((s) => s.id === valor)) opcoes.push([valor, "Serviço removido da precificação"]);
+  return campoSelect({ valor: valor || "", opcoes, desabilitado, aoMudar: (v) => aoMudar(v || null) });
+}
+export const DICA_SERVICO = "Liga o tempo registrado nesta tarefa ao serviço da tabela de preço (relatório Precificação › Tempo real).";
 const rotuloPrioridade = (p) => PRIORIDADES_TAREFA.find(([k]) => k === p)?.[1] || p;
 export const nomePessoa = (team, id) => (id ? team.find((t) => t.id === id)?.name || "Pessoa removida" : "Sem responsável");
 

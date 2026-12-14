@@ -14,7 +14,8 @@ import {
   validarCustos,
   validarTabela,
 } from "../../shared/precificacao.js";
-import { campoNumero, campoSelect, campoTempo, campoTexto, rotulo } from "../campos.js";
+import { campoNumero, campoSelect, campoTempo, campoTexto, mostrarTempo, rotulo } from "../campos.js";
+import { sugestaoTempo } from "../../shared/tempo-servico.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao, moeda } from "./comum.js";
 
 const REGIMES_PADRAO = [
@@ -110,6 +111,9 @@ export async function renderEditorTabela(ctx, id) {
   } catch {}
   const erro = erroBox();
   const corpo = h("div", { class: "stack" });
+  // Tempo medido nas tarefas (últimos 6 meses), para sugerir o tempo de cada serviço por plano.
+  let medido = null;
+  let cartaoPlanos = null;
 
   const { barra, marcar, sujo } = barraSalvar({
     podeEditar: pode,
@@ -264,7 +268,33 @@ export async function renderEditorTabela(ctx, id) {
               mudou();
             },
           });
-          return h("td", { class: "cell-check" }, h("div", { class: "row nowrap" }, marca, tempo));
+          const sug = medido ? sugestaoTempo(medido.result, s.id, { tableId: id, planId: p.id }) : null;
+          const usar = sug
+            ? h(
+                "button",
+                {
+                  class: "btn btn-ghost btn-sm tempo-medido",
+                  type: "button",
+                  disabled: !pode,
+                  title: `Média real de ${sug.empresas} ${sug.empresas === 1 ? "empresa" : "empresas"} ${sug.escopo === "plano" ? "deste plano" : "com este serviço (nenhuma neste plano ainda)"}, de ${medido.from} a ${medido.to}.${pode ? " Clique para usar." : ""}`,
+                  onclick: () => {
+                    let it = p.servicos.find((x) => x.servicoId === s.id);
+                    if (!it) {
+                      it = { servicoId: s.id, minutos: 0 };
+                      p.servicos.push(it);
+                      marca.checked = true;
+                      tempo.disabled = false;
+                    }
+                    it.minutos = sug.minutos;
+                    tempo.value = mostrarTempo(sug.minutos);
+                    atualizarTotais();
+                    mudou();
+                  },
+                },
+                `medido ${mostrarTempo(sug.minutos)}${sug.escopo === "plano" ? "" : "*"}`,
+              )
+            : null;
+          return h("td", { class: "cell-check" }, h("div", { class: "row nowrap" }, marca, tempo), usar);
         }),
       ),
     );
@@ -277,7 +307,9 @@ export async function renderEditorTabela(ctx, id) {
     atualizarTotais();
     return cartao(
       "Planos e serviços",
-      "Marque os serviços de cada plano e o tempo por mês que cada um consome (h:mm). O preço base sai do tempo × hora de venda.",
+      medido?.result.servicos.length
+        ? 'Marque os serviços de cada plano e o tempo por mês que cada um consome (h:mm). O preço base sai do tempo × hora de venda. "medido" é a média real por empresa nos últimos 6 meses (Precificação › Tempo real); com *, vem de empresas de outros planos.'
+        : "Marque os serviços de cada plano e o tempo por mês que cada um consome (h:mm). O preço base sai do tempo × hora de venda. Quando as tarefas tiverem tempo registrado e um serviço ligado, aparece aqui o tempo medido.",
       h("div", { class: "table-wrap" }, h("table", { class: "edit-table matrix" }, h("thead", {}, cabecalho), h("tbody", {}, linhas), h("tfoot", {}, fixos, totais, precos))),
       pode
         ? h(
@@ -560,7 +592,8 @@ export async function renderEditorTabela(ctx, id) {
   }
 
   function desenhar() {
-    colocar(corpo, secaoDados(), secaoPlanos(), secaoRegimes(), secaoCriterios(), secaoExtras());
+    cartaoPlanos = secaoPlanos();
+    colocar(corpo, secaoDados(), cartaoPlanos, secaoRegimes(), secaoCriterios(), secaoExtras());
   }
 
   async function salvar() {
@@ -588,6 +621,16 @@ export async function renderEditorTabela(ctx, id) {
   }
 
   desenhar();
+  // Sem medição ou sem acesso: o editor segue igual, sem sugestões.
+  api("/api/pricing?time=1&months=6")
+    .then((r) => {
+      if (!r.result?.servicos.length || !cartaoPlanos?.isConnected) return;
+      medido = r;
+      const novo = secaoPlanos();
+      cartaoPlanos.replaceWith(novo);
+      cartaoPlanos = novo;
+    })
+    .catch(() => {});
 }
 
 function cartao(tituloTexto, descricao, ...conteudo) {

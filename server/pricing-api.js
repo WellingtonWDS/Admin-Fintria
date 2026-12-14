@@ -1,5 +1,6 @@
 // /api/pricing — módulo Precificação.
-// GET: visão geral (custos + lista de tabelas); ?table=<id>: uma tabela; ?history=costs|<id>: versões.
+// GET: visão geral (custos + lista de tabelas); ?table=<id>: uma tabela; ?history=costs|<id>: versões;
+//      ?time=1[&from=AAAA-MM&to=AAAA-MM|&months=6]: tempo real por serviço.
 // POST {action:"saveCosts", revision, doc} | {action:"saveTable", id?, revision?, name, active, doc}.
 // Os documentos são validados aqui com o mesmo motor usado na interface; o banco confere a
 // permissão (ver/editar) e a revisão.
@@ -7,6 +8,8 @@ import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
 import { readSession } from "./session.js";
 import { validarCustos, validarTabela } from "../assets/js/shared/precificacao.js";
+import { hojeBrasil } from "../assets/js/shared/tarefas.js";
+import { lerMes, periodoPadrao, tempoPorServico } from "../assets/js/shared/tempo-servico.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PRICING_BODY_LIMIT = 600000;
@@ -37,6 +40,20 @@ export function createPricingHandler({ env, fetchImpl = fetch, now = Date.now })
         const params = new URL(request.url).searchParams;
         const table = params.get("table");
         const history = params.get("history");
+        // Tempo real por serviço: ?time=1[&from=AAAA-MM&to=AAAA-MM] (padrão: últimos 3 meses completos).
+        if (params.get("time")) {
+          const padrao = periodoPadrao(hojeBrasil(new Date(now())), Number(params.get("months")) === 6 ? 6 : 3);
+          let de, ate;
+          try {
+            de = lerMes(params.get("from") || padrao.de, "Mês inicial");
+            ate = lerMes(params.get("to") || padrao.ate, "Mês final");
+          } catch (e) {
+            throw new HttpError(e.message, 400);
+          }
+          if (ate < de) throw new HttpError("O mês final é anterior ao inicial.", 400);
+          const d = await rpc("pricing_time_data", { p_from: de, p_to: ate });
+          return json({ from: de.slice(0, 7), to: ate.slice(0, 7), result: tempoPorServico(d, d.services || []) });
+        }
         if (table) {
           if (!UUID.test(table)) throw new HttpError("Tabela inválida.", 400);
           return json({ table: await rpc("pricing_get_table", { p_id: table }) });

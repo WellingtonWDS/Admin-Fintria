@@ -292,6 +292,14 @@ function id(v, rotulo) {
   return v;
 }
 
+// Serviço do catálogo da precificação ligado à tarefa (base do "Tempo real por serviço").
+const SERVICO = /^[a-z0-9_-]{1,40}$/;
+function servico(v, rotulo) {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v !== "string" || !SERVICO.test(v)) falha(`${rotulo}: serviço inválido.`);
+  return v;
+}
+
 export function validarRepeticao(r, rotulo = "Repetição") {
   if (!r || typeof r !== "object") falha(`${rotulo}: inválida.`);
   const tipo = umDe(r.tipo, REPETICOES, rotulo);
@@ -340,6 +348,8 @@ export function validarRotinas(doc) {
     return {
       id: rid,
       modelo: r.modelo ? id(r.modelo, `${nome}: modelo`) : null,
+      // null = usa o serviço da tarefa padrão (se veio de uma).
+      servico: servico(r.servico, nome),
       nome,
       prioridade: umDe(r.prioridade || "media", PRIORIDADES_TAREFA, `${nome}: prioridade`),
       responsavel,
@@ -378,6 +388,7 @@ export function validarConfig(doc) {
     return {
       id: mid,
       nome,
+      servico: servico(m.servico, nome),
       prioridade: umDe(m.prioridade || "media", PRIORIDADES_TAREFA, `${nome}: prioridade`),
       repeticao: validarRepeticao(m.repeticao, nome),
       subitens: subitens(m.subitens, nome),

@@ -1,14 +1,16 @@
-// Módulo Precificação: abas Custo da hora, Tabelas de preço e Simulador.
+// Módulo Precificação: abas Custo da hora, Tabelas de preço, Simulador e Tempo real.
 import { api } from "../../api.js";
 import { anexar, colocar, h } from "../../dom.js";
 import { renderCustos } from "./custos.js";
 import { renderSimulador } from "./simulador.js";
 import { renderEditorTabela, renderTabelas } from "./tabelas.js";
+import { renderTempoReal } from "./tempo-real.js";
 
 const ABAS = [
   ["custos", "Custo da hora"],
   ["tabelas", "Tabelas de preço"],
   ["simulador", "Simulador"],
+  ["tempo", "Tempo real"],
 ];
 
 export async function renderPrecificacao(ctx) {
@@ -33,6 +35,7 @@ export async function renderPrecificacao(ctx) {
   function mostrar(x) {
     if (atual === "custos") return renderCustos(x);
     if (atual === "tabelas") return id ? renderEditorTabela(x, id) : renderTabelas(x);
+    if (atual === "tempo") return renderTempoReal(x);
     return renderSimulador(x);
   }
   return mostrar(c);
