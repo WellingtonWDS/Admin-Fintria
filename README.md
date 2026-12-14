@@ -78,7 +78,7 @@ Endereços: **admin.fintria.com.br** (sistema) e **api.fintria.com.br/admin** (b
 
 ## Arquitetura
 
-Mesmo desenho do CJS-Escala, com banco e chaves próprios:
+Banco e chaves próprios:
 
 | Camada | Onde | Arquivos |
 |---|---|---|

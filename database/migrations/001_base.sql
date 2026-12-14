@@ -2,7 +2,7 @@
 -- Executar UMA vez no banco dedicado (fintria_admin), como administrador do PostgreSQL:
 --   psql -v ON_ERROR_STOP=1 -d fintria_admin < database/migrations/001_base.sql
 -- Os papéis (roles) são globais no servidor PostgreSQL: o prefixo adm_ evita colisão com
--- os papéis do CJS-Escala (cjs_*) e de outros projetos. Não altera outros bancos.
+-- os papéis de outros projetos no mesmo servidor. Não altera outros bancos.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 

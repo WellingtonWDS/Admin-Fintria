@@ -1,5 +1,5 @@
 -- Novo modelo de contrato da Fintria: Condições Gerais (valem para todos os serviços) + Anexo de
--- Serviço do BPO Financeiro. Feito a partir do contrato de exemplo da CJS, adaptado ao BPO
+-- Serviço do BPO Financeiro. Feito a partir de um contrato de exemplo, adaptado ao BPO
 -- (a Fintria não presta serviços contábeis) e à legislação (ver docs/contrato-modelo.md).
 -- Outros serviços (precificação e outros) entram como novos modelos com as mesmas Condições
 -- Gerais e o próprio Anexo de Serviço.

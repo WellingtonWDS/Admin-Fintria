@@ -1,7 +1,7 @@
 # Fintria Admin — instruções do projeto
 
 - Idioma: interface, mensagens de erro, comentários e documentação em português do Brasil, linguagem simples.
-- Base: arquitetura copiada do CJS-Escala (github.com/WellingtonWDS/CJS-Escala), com banco e papéis próprios (`adm_*`). Não reutilizar chaves, papéis ou banco do CJS.
+- Base: banco e papéis próprios (`adm_*`). O servidor PostgreSQL da VPS é compartilhado com outros sistemas: não reutilizar nem alterar chaves, papéis ou bancos deles.
 - Frontend sem framework: módulos ES nativos. Dados do usuário entram no DOM sempre como texto (`h()` em `assets/js/dom.js`), nunca via `innerHTML`.
 - Backend: handlers `Request → Response` em `server/`, registrados em `server/routes.js` (rota em `API_PATHS`). Na Vercel há uma só função, `api/index.js` (o plano Hobby aceita no máximo 12): o `vercel.json` reescreve `/api/<rota>` para ela. Não criar outros arquivos em `api/`. Gravações passam por `readWrite()` (POST, mesma origem, JSON, limite de tamanho).
 - Banco: nada de acesso direto a tabelas. Toda operação é uma função `adm_api.*` SECURITY DEFINER com `search_path` fixo que chama `adm_private.require_actor()`, `require_admin()` ou `require_module(chave, escrita)`. Erros para o usuário: `RAISE SQLSTATE 'PT4xx' USING MESSAGE = '...'`.

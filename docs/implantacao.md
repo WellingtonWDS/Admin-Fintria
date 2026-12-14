@@ -1,7 +1,7 @@
 # Implantação — passo a passo
 
-Mesma arquitetura do CJS-Escala, com **banco, PostgREST, chaves e usuários próprios**. Nada do
-CJS-Escala é alterado. Os passos marcados com 🔐 usam segredos: gere-os na hora e guarde-os
+Sistema com **banco, PostgREST, chaves e usuários próprios**. Nada dos outros sistemas da VPS
+é alterado. Os passos marcados com 🔐 usam segredos: gere-os na hora e guarde-os
 num cofre de senhas, nunca no repositório nem em chats.
 
 ```
@@ -24,8 +24,8 @@ openssl rand -base64 32  # VAULT_KEY (Vercel): chave do cofre de senhas (Fase 5)
 
 ## 2. Banco de dados na VPS
 
-Use o mesmo servidor PostgreSQL do CJS-Escala, mas um **banco novo**. Os papéis deste sistema
-começam com `adm_` e não colidem com os `cjs_*`.
+Use o servidor PostgreSQL que já roda na VPS, mas um **banco novo**. Os papéis deste sistema
+começam com `adm_` e não colidem com os de outros sistemas.
 
 Se o PostgreSQL roda em Docker, troque `psql ...` por `docker exec -i <container-do-postgres> psql ...`
 (no `\password`, use `docker exec -it`). Os arquivos são enviados com `<`, então funcionam nos dois casos.
@@ -46,7 +46,7 @@ Faça backup deste banco junto com os demais (por exemplo, incluir `fintria_admi
 
 ## 3. PostgREST dedicado
 
-Uma instância nova, na mesma rede Docker do PostgreSQL. **Não** altere o PostgREST do CJS-Escala.
+Uma instância nova, na mesma rede Docker do PostgreSQL. **Não** altere o PostgREST de outros sistemas.
 Exemplo para o `docker-compose.yml` da VPS (ajuste o nome da rede e do host do banco):
 
 ```yaml
@@ -238,7 +238,7 @@ Toda a API é **uma só função** da Vercel (`api/index.js`): o plano Hobby ace
 `vercel.json` reescreve cada `/api/<rota>` para ela. Rotas novas entram só em `server/routes.js`;
 não crie outros arquivos em `api/`.
 
-A função roda na região `arn1`, a mesma do CJS-Escala, para ficarem perto da VPS. Se a VPS
+A função roda na região `arn1`, para ficar perto da VPS. Se a VPS
 estiver em outro lugar, ajuste `regions` no `vercel.json`.
 
 ## 7. Conferência final

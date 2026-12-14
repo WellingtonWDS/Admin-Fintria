@@ -4,7 +4,7 @@
 > por advogado antes do uso com clientes.
 
 O modelo **"BPO Financeiro — Condições Gerais e Anexo de Serviço"** (migração 016) foi feito a partir do
-contrato de exemplo da Contabilidade José Santos (CJS), adaptado ao BPO financeiro da Fintria e
+contrato de exemplo de um escritório de contabilidade, adaptado ao BPO financeiro da Fintria e
 preparado para outros serviços.
 
 ## Como o modelo está organizado
@@ -21,14 +21,14 @@ a Parte I **sem alterações** e troque só o resumo e a Parte II pelo anexo do 
 Condições Gerais continuam iguais em todos os contratos. Um cliente que já tem contrato pode receber
 o novo serviço por aditivo (cláusula 1.3).
 
-## O que mudou em relação ao contrato da CJS
+## O que mudou em relação ao contrato de exemplo
 
-| Contrato da CJS | Modelo da Fintria | Por quê |
+| Contrato de exemplo | Modelo da Fintria | Por quê |
 |---|---|---|
 | Serviços contábeis, fiscais e trabalhistas | BPO financeiro, com cláusula expressa de que a Fintria não faz serviços privativos de contador, advogado ou auditor (3.2 e A2) | A Fintria não é escritório de contabilidade. Esses serviços continuam com o contador do cliente. |
 | Anuente-fiador com renúncia ao benefício de ordem | Retirado | A fiança precisa ser dada por escrito pelo próprio fiador (CC art. 819). Se o fiador for casado, depende da autorização do cônjuge (CC art. 1.647, III). O aceite feito pelo representante da empresa não obriga uma terceira pessoa como fiadora. Se a garantia for necessária, faça um termo separado, assinado pelo fiador e, se for o caso, pelo cônjuge. |
 | Acréscimos automáticos em frações do salário mínimo | Revisão por volume com memória de cálculo e concordância expressa (6.5) | A Constituição veda vincular o salário mínimo "para qualquer fim" (CF art. 7º, IV). |
-| Silêncio por 15 dias vale como aceite de novo valor | Novo valor só com concordância expressa; sem acordo, qualquer parte encerra sem multa (6.5) | O silêncio só vale como anuência quando as circunstâncias ou os usos autorizam (CC art. 111). A cláusula da CJS seria fácil de contestar. |
+| Silêncio por 15 dias vale como aceite de novo valor | Novo valor só com concordância expressa; sem acordo, qualquer parte encerra sem multa (6.5) | O silêncio só vale como anuência quando as circunstâncias ou os usos autorizam (CC art. 111). A cláusula do exemplo seria fácil de contestar. |
 | Reajuste em janeiro pelo maior entre IGP-M e IPCA | IPCA a cada 12 meses contados do início; variação negativa não reduz o valor (6.4) | É mais simples de explicar e de calcular. A periodicidade anual segue a prática da Lei 10.192/2001 (não foi possível conferir o texto no Planalto nesta sessão: o link deu erro 404). |
 | A contabilidade como controladora dos dados | Cliente como **controlador** e Fintria como **operadora** dos dados da rotina financeira. A Fintria é controladora só dos dados de cadastro, cobrança e aceite (10.2 e 10.3) | Quem decide sobre o tratamento é o controlador. O operador trata os dados em nome dele e segue as suas instruções (LGPD art. 5º, VI e VII; art. 39). |
 | Procuração ampla, por prazo indeterminado, dentro do contrato | Acessos com usuário próprio e o menor nível de permissão; a aprovação de pagamentos fica com o cliente; procuração específica em documento separado quando necessário (11 e A4) | Isso reduz o risco de a Fintria responder por movimentações e deixa claro que as decisões de caixa são do cliente. |
