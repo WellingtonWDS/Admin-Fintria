@@ -1,14 +1,20 @@
 // Gera os fluxos do n8n (pasta n8n/) para importar em Workflows › Import from File.
 // Uso: node scripts/n8n-fluxos.js
 // Os fluxos não levam chaves nem credenciais: depois de importar, escolha as credenciais em
-// cada nó marcado (Crypto, Gmail, Google Drive). Passo a passo em docs/n8n.md.
+// cada nó marcado (Crypto, SMTP, Gmail, Google Drive). Passo a passo em docs/n8n.md.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 const PASTA = new URL("../n8n/", import.meta.url);
 const SISTEMA = "https://admin.fintria.com.br";
-// O node Gmail envia pela conta da credencial escolhida nele; aqui só o nome exibido.
-const REMETENTE_NOME = "Fintria";
+// Remetente de cada assunto ("Nome <endereço>"). Cada endereço precisa estar em "Enviar e-mail
+// como" na conta da credencial SMTP (ver docs/n8n.md). Editáveis no nó Configuração.
+const REMETENTES = [
+  ["remetenteSistema", "Fintria <no-reply@fintria.com.br>"], // avisos à equipe, resumo, lembretes, código
+  ["remetenteComercial", "Fintria Comercial <comercial@fintria.com.br>"], // proposta
+  ["remetenteContratos", "Fintria Comercial <comercial@fintria.com.br>"], // contrato para assinar e cópia assinada
+  ["remetenteFinanceiro", "Fintria Financeiro <financeiro@fintria.com.br>"], // reajuste
+];
 
 // IDs estáveis (o n8n aceita qualquer texto único por nó).
 const uid = (s) => {
@@ -57,7 +63,7 @@ const configuracao = (f, pos, campos, manter = false) =>
       includeOtherFields: manter,
       options: manter ? { stripBinary: false } : {},
     },
-    { notes: "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.", notesInFlow: true },
+    { notes: "Ajuste aqui: endereço do sistema, remetentes de cada assunto, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.", notesInFlow: true },
   );
 
 // Bloco de 3 nós que chama o sistema: monta {t, body}, assina e envia.
@@ -102,30 +108,29 @@ function chamada(f, prefixo, x, y, corpoExpr) {
   };
 }
 
-// Gmail › Send Message. Ele aceita HTML ou texto (não os dois): vai em HTML, que já tem tudo.
-// O endereço do remetente é o da conta Gmail da credencial; o nome vem da Configuração.
+// Send Email (SMTP), em HTML. O remetente vem de $json.de (escolhido pelo assunto) ou, se vazio,
+// do remetenteSistema da Configuração. O Gmail só aceita um remetente cadastrado em "Enviar
+// e-mail como" na conta da credencial; um endereço não cadastrado sai como a própria conta.
 const enviarEmail = (f, name, pos) =>
   no(
     f,
     name,
-    "n8n-nodes-base.gmail",
-    2.2,
+    "n8n-nodes-base.emailSend",
+    2.1,
     pos,
     {
-      resource: "message",
-      operation: "send",
-      sendTo: "={{ $json.para }}",
+      fromEmail: "={{ $json.de || $('Configuração').first().json.remetenteSistema }}",
+      toEmail: "={{ $json.para }}",
       subject: "={{ $json.assunto }}",
-      emailType: "html",
-      message: "={{ $json.html }}",
+      emailFormat: "html",
+      html: "={{ $json.html }}",
       options: {
         appendAttribution: false,
-        senderName: "={{ $('Configuração').first().json.remetenteNome }}",
         replyTo: "={{ $('Configuração').first().json.responderPara }}",
       },
     },
     {
-      notes: "Credencial: Gmail de envio (a conta dela é o remetente)",
+      notes: "Credencial: SMTP de envio",
       notesInFlow: true,
       retryOnFail: true,
       maxTries: 2,
@@ -133,10 +138,7 @@ const enviarEmail = (f, name, pos) =>
     },
   );
 
-const CAMPOS_ENVIO = [
-  ["remetenteNome", REMETENTE_NOME],
-  ["responderPara", ""],
-];
+const CAMPOS_ENVIO = [...REMETENTES, ["responderPara", ""]];
 
 // Funções comuns dos e-mails (entram no início de cada nó Code).
 const PECAS_EMAIL = String.raw`
@@ -170,6 +172,7 @@ const r = b.recipient || {};
 const ola = r.name ? 'Olá, ' + esc(String(r.name).split(' ')[0]) + '!' : 'Olá!';
 const prioridade = { alta: 'alta', media: 'média', baixa: 'baixa' };
 let destino = 'equipe';
+let de = 'remetenteSistema';
 let titulo = '';
 let corpo = '';
 let rodape = '';
@@ -218,6 +221,7 @@ switch (b.type) {
     break;
   case 'cliente.proposta':
     destino = 'cliente';
+    de = 'remetenteComercial';
     titulo = 'Proposta comercial nº ' + d.number + ' da Fintria';
     corpo = p(ola) + p((d.from ? esc(d.from) + ' preparou' : 'Preparamos') + ' uma proposta de BPO financeiro para <b>' + esc(d.client) + '</b>.') +
       p('No link você vê os planos, escolhe o que preferir ou nos conta se não tiver interesse.' + (d.validUntil ? ' A proposta vale até <b>' + dataBr(d.validUntil) + '</b>.' : '')) + botao(b.link, 'Ver a proposta');
@@ -225,6 +229,7 @@ switch (b.type) {
     break;
   case 'cliente.contrato':
     destino = 'cliente';
+    de = 'remetenteContratos';
     titulo = 'Contrato nº ' + d.number + ' para assinatura';
     corpo = p(ola) + p('O contrato nº ' + esc(d.number) + ' entre <b>' + esc(d.client) + '</b> e ' + esc(d.contractor || 'a Fintria') + ' está pronto.') +
       p('Leia o texto no link. Para assinar, informe seu nome e CPF e confirme com o código que enviaremos para este e-mail.') + botao(b.link, 'Ler e assinar o contrato');
@@ -232,6 +237,7 @@ switch (b.type) {
     break;
   case 'cliente.contrato_assinado':
     destino = 'cliente';
+    de = 'remetenteContratos';
     titulo = 'Cópia do contrato nº ' + d.number + ' assinado';
     corpo = p(ola) + p('O contrato nº ' + esc(d.number) + ' entre <b>' + esc(d.client) + '</b> e ' + esc(d.contractor || 'a Fintria') + ' foi aceito em ' + dataHora(d.signedAt) + '. Guarde este e-mail: ele é a sua cópia.') +
       '<div style="font-size:13px;line-height:1.6;background:' + COR.fundo + ';border:1px solid ' + COR.borda + ';border-radius:8px;padding:14px;margin:0 0 14px">' +
@@ -246,6 +252,7 @@ switch (b.type) {
     break;
   case 'cliente.reajuste':
     destino = 'cliente';
+    de = 'remetenteFinanceiro';
     titulo = 'Reajuste anual do contrato nº ' + d.number;
     corpo = p(ola) + p('Conforme o contrato nº ' + esc(d.number) + ' entre <b>' + esc(d.client) + '</b> e ' + esc(d.contractor || 'a Fintria') + ', a mensalidade é reajustada a cada 12 meses pela variação do IPCA.') +
       p('Variação do IPCA no período: <b>' + esc(String(d.index).replace('.', ',')) + '%</b>.<br>Mensalidade: de ' + moeda(d.previous) + ' para <b>' + moeda(d.amount) + '</b>, a partir de ' + dataBr(d.startsOn) + '.') +
@@ -259,7 +266,8 @@ switch (b.type) {
 }
 if (!r.email) destino = 'ignorar';
 const html = destino === 'ignorar' ? '' : layout(titulo, corpo, rodape);
-return { json: { destino, tipo: b.type || '', id: b.id ?? null, para: r.name ? r.name.replace(/[<>",]/g, '') + ' <' + r.email + '>' : r.email, assunto: titulo, html } };
+const cfg = $('Configuração').first().json;
+return { json: { destino, tipo: b.type || '', id: b.id ?? null, de: cfg[de] || cfg.remetenteSistema || '', para: r.name ? r.name.replace(/[<>",]/g, '') + ' <' + r.email + '>' : r.email, assunto: titulo, html } };
 `;
   const assinaturaHeader = "String($json.headers['x-fintria-signature'] || '')";
   const nos = [

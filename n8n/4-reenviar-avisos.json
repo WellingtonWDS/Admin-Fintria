@@ -44,7 +44,7 @@
         "includeOtherFields": false,
         "options": {}
       },
-      "notes": "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.",
+      "notes": "Ajuste aqui: endereço do sistema, remetentes de cada assunto, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.",
       "notesInFlow": true
     },
     {

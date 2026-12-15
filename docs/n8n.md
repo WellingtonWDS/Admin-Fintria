@@ -9,18 +9,18 @@ pasta [`n8n/`](../n8n):
 | `2-resumo-diario.json` | nos dias úteis, às 7h30, pede ao sistema o resumo de cada pessoa (atrasadas, tarefas do dia, checklist vencido, e-mails pendentes) e manda o e-mail |
 | `3-caixa-de-recebimento.json` | lê os e-mails da caixa escolhida (pode ser a caixa geral, que recebe cópia das outras), identifica a empresa pelo endereço `docs+<chave>@` ou pelo **remetente**, salva os anexos na pasta da empresa no Google Drive e registra o e-mail como **comunicação pendente**; o que não é de cliente é ignorado |
 | `4-reenviar-avisos.json` | opcional: a cada 15 minutos manda os avisos que ficaram na fila (por exemplo, depois de o n8n ficar fora do ar) |
-| `5-lembretes-de-tempo.json` | nos dias úteis, a cada 15 minutos das 7h às 21h45, pede ao sistema os lembretes de tempo: o sistema envia na hora os avisos no navegador (Web Push) e devolve os e-mails de "fechar o dia" de quem pediu por e-mail, que o fluxo manda pelo Gmail |
+| `5-lembretes-de-tempo.json` | nos dias úteis, a cada 15 minutos das 7h às 21h45, pede ao sistema os lembretes de tempo: o sistema envia na hora os avisos no navegador (Web Push) e devolve os e-mails de "fechar o dia" de quem pediu por e-mail, que o fluxo manda por e-mail |
 
 Tudo o que passa entre o n8n e o sistema é **assinado** com a chave `N8N_SECRET`. Sem assinatura
 válida, os dois lados recusam a mensagem. Os arquivos **não têm chaves nem senhas**: elas ficam
 nas credenciais do n8n.
 
 Os fluxos foram testados no **n8n 2.50** (importados e executados contra o sistema; como o
-ambiente de teste não tem conta Google, os nós do Gmail e do Drive foram trocados por
-equivalentes locais com os mesmos campos). Em versões 1.x antigas o nó Crypto não tem credencial: atualize o n8n antes.
+ambiente de teste não tem conta Google, os nós do Gmail e do Drive do fluxo 3 foram trocados por
+equivalentes locais com os mesmos campos; o envio usa um servidor SMTP de teste). Em versões 1.x antigas o nó Crypto não tem credencial: atualize o n8n antes.
 
-Os e-mails saem pelo nó **Gmail › Send Message**, em **HTML** (esse nó manda HTML *ou* texto,
-não os dois). O visual segue a marca: faixa no azul primário `#081E3F` com a logo branca,
+Os e-mails saem pelo nó **Send Email (SMTP)**, em **HTML**, com o **remetente certo para cada
+assunto** (tabela "Remetentes" no passo 2). O visual segue a marca: faixa no azul primário `#081E3F` com a logo branca,
 botões no azul secundário `#215DC1` e fundo claro. A logo é a imagem
 `assets/img/fintria-logo-email.png` do próprio sistema (`<sistema>/assets/img/fintria-logo-email.png`),
 porque o Gmail não mostra SVG; se a imagem for bloqueada pelo leitor, aparece o texto "Fintria".
@@ -49,15 +49,40 @@ Em **Credentials › Add credential**, crie:
 | Credencial (tipo no n8n) | Nome sugerido | O que preencher | Usada em |
 |---|---|---|---|
 | **Crypto** | `Fintria (N8N_SECRET)` | *HMAC Secret*: a mesma chave do `N8N_SECRET` | todos os fluxos |
-| **Gmail OAuth2** | `Gmail de envio` | entrar com a conta que **envia** os e-mails (ex.: `nao-responda@fintria.com.br`) | fluxos 1, 2 e 5 (Send Message) |
+| **SMTP** | `SMTP de envio` | *Host* `smtp.gmail.com`, *Port* `465`, *SSL/TLS* ligado, *User*: a conta Google que envia, *Password*: uma **senha de app** dessa conta (não a senha normal) | fluxos 1, 2 e 5 (Send Email) |
 | **Gmail OAuth2** | `Gmail caixa` | entrar com a conta da caixa que o fluxo 3 vai ler (a `docs@` ou a caixa geral que recebe cópia das outras) | fluxo 3 (ler) |
 | **Google Drive OAuth2** | `Drive Fintria` | entrar com uma conta que pode gravar nas pastas das empresas | fluxo 3 (anexos) |
 
-**Remetente**: o nó Gmail › Send Message sempre envia **pela conta da credencial** (ele não
-tem campo de "From" nem de alias). Para escolher o e-mail remetente, escolha a conta ao criar a
-credencial `Gmail de envio`; para trocar depois, crie outra credencial com a outra conta e
-selecione-a nos nós de envio. O **nome** que aparece para quem recebe e o endereço de
-**resposta** ficam no nó Configuração (passo 3).
+### Remetentes
+
+Cada assunto sai de um endereço, definido no nó **Configuração** dos fluxos 1, 2 e 5 (formato
+`Nome <endereço>`; dá para trocar sem mexer no resto do fluxo):
+
+| Campo | Padrão | Usado em |
+|---|---|---|
+| `remetenteSistema` | `Fintria <no-reply@fintria.com.br>` | avisos à equipe, resumo diário, lembretes de tempo e código para assinar |
+| `remetenteComercial` | `Fintria Comercial <comercial@fintria.com.br>` | link da proposta |
+| `remetenteContratos` | `Fintria Comercial <comercial@fintria.com.br>` | contrato para assinar e cópia do contrato assinado (troque por `legal@` se criar esse endereço) |
+| `remetenteFinanceiro` | `Fintria Financeiro <financeiro@fintria.com.br>` | aditivo de reajuste |
+
+As respostas do cliente vão para o próprio remetente (ou para `responderPara`, se preenchido).
+
+**Para o Gmail aceitar esses remetentes:**
+
+1. Escolha a conta que envia (de preferência uma conta do sistema, não a pessoal). Ative a
+   verificação em duas etapas nela e crie uma **senha de app** em
+   *Conta do Google › Segurança › Senhas de app* (no Workspace, o administrador precisa permitir).
+2. Nessa conta, em **Gmail › Configurações › Contas › Enviar e-mail como**, adicione cada
+   endereço da tabela (`no-reply@`, `comercial@`, `financeiro@`…). Se o endereço for alias da
+   própria conta, a confirmação é imediata; se for de outra caixa ou grupo, chega um e-mail de
+   confirmação nele.
+3. Se um endereço **não** estiver em "Enviar e-mail como", o Gmail troca o remetente pela própria
+   conta, sem erro: confira o primeiro e-mail de cada assunto.
+
+Alternativa sem senha de app: o **SMTP relay** do Google Workspace (*Admin › Apps › Google
+Workspace › Gmail › Roteamento › Serviço de redirecionamento SMTP*), que aceita qualquer
+remetente do domínio. Na credencial SMTP, use *Host* `smtp-relay.gmail.com`, porta 465 e o
+usuário e a senha de app de uma conta do domínio (ou autorização pelo IP da VPS).
 
 **Como o fluxo 3 identifica a empresa** (nessa ordem):
 
@@ -91,8 +116,8 @@ Para cada arquivo da pasta `n8n/`:
    próprio nó diz qual).
 3. Abra o nó **Configuração** e ajuste:
    - `sistema`: endereço do Fintria Admin (padrão `https://admin.fintria.com.br`);
-   - `remetenteNome` (fluxos 1, 2 e 5): nome que aparece como remetente (padrão `Fintria`). O
-     e-mail do remetente é o da conta da credencial `Gmail de envio`;
+   - `remetenteSistema`, `remetenteComercial`, `remetenteContratos` e `remetenteFinanceiro`
+     (fluxos 1, 2 e 5): remetente de cada assunto (ver "Remetentes" acima);
    - `responderPara` (fluxos 1, 2 e 5): opcional, endereço que recebe as respostas (ex.:
      `contato@fintria.com.br`). Vazio = as respostas vão para a própria conta de envio;
    - `pastaRecebidos` (só no fluxo 3): ID da pasta do Drive para anexos de e-mails **sem

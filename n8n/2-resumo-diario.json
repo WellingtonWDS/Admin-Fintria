@@ -40,9 +40,27 @@
               "type": "string"
             },
             {
-              "id": "10442005-9315-456d-8470-fd32ab83d9fc",
-              "name": "remetenteNome",
-              "value": "Fintria",
+              "id": "172af115-665c-4afa-8894-30f93d2228aa",
+              "name": "remetenteSistema",
+              "value": "Fintria <no-reply@fintria.com.br>",
+              "type": "string"
+            },
+            {
+              "id": "3a1fada5-1d4a-4038-86dd-fc862de8998e",
+              "name": "remetenteComercial",
+              "value": "Fintria Comercial <comercial@fintria.com.br>",
+              "type": "string"
+            },
+            {
+              "id": "1fb4a8eb-f103-4b0d-825d-1b0b5a733f7b",
+              "name": "remetenteContratos",
+              "value": "Fintria Comercial <comercial@fintria.com.br>",
+              "type": "string"
+            },
+            {
+              "id": "0c9d1937-e4ab-40c0-8722-1599f286b004",
+              "name": "remetenteFinanceiro",
+              "value": "Fintria Financeiro <financeiro@fintria.com.br>",
               "type": "string"
             },
             {
@@ -56,7 +74,7 @@
         "includeOtherFields": false,
         "options": {}
       },
-      "notes": "Ajuste aqui: endereço do sistema, nome do remetente, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.",
+      "notes": "Ajuste aqui: endereço do sistema, remetentes de cada assunto, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.",
       "notesInFlow": true
     },
     {
@@ -155,26 +173,24 @@
     {
       "id": "f6a369b2-ce12-4881-860b-9d81815a7cfa",
       "name": "Enviar resumo",
-      "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.2,
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
       "position": [
         1320,
         300
       ],
       "parameters": {
-        "resource": "message",
-        "operation": "send",
-        "sendTo": "={{ $json.para }}",
+        "fromEmail": "={{ $json.de || $('Configuração').first().json.remetenteSistema }}",
+        "toEmail": "={{ $json.para }}",
         "subject": "={{ $json.assunto }}",
-        "emailType": "html",
-        "message": "={{ $json.html }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
         "options": {
           "appendAttribution": false,
-          "senderName": "={{ $('Configuração').first().json.remetenteNome }}",
           "replyTo": "={{ $('Configuração').first().json.responderPara }}"
         }
       },
-      "notes": "Credencial: Gmail de envio (a conta dela é o remetente)",
+      "notes": "Credencial: SMTP de envio",
       "notesInFlow": true,
       "retryOnFail": true,
       "maxTries": 2,
