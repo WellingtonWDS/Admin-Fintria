@@ -4,6 +4,7 @@ import { accessLabel, formatDateTime, h, icon, openDialog, toast } from "../dom.
 import { PAPEIS, rotuloDe } from "../shared/empresas.js";
 import { validarSenha } from "../shared/senha.js";
 import { campoNumero, rotulo } from "./campos.js";
+import { cartaoSegurancaEquipe } from "./duas-etapas.js";
 
 export async function renderUsuarios(ctx) {
   const { page } = ctx;
@@ -30,6 +31,7 @@ export async function renderUsuarios(ctx) {
         ),
       ),
     ),
+    cartaoSegurancaEquipe(ctx),
   );
 
   const nomeModulo = (key) => dados.modules.find((m) => m.key === key)?.name || key;

@@ -4,16 +4,53 @@
 // POST {action:"changePassword", currentPassword, newPassword} | {action:"prefs", events, digest}
 //      {action:"reminders", prefs} | {action:"pushSubscribe", endpoint, p256dh, auth}
 //      {action:"pushUnsubscribe", endpoint?} | {action:"pushTest"}
+// Verificação em duas etapas: GET ?view=mfa; POST {action:"mfaStart"} (segredo e QR code),
+//      {action:"mfaEnable", code} (devolve os 10 códigos de recuperação, mostrados uma vez só),
+//      {action:"mfaRecovery", code} (novos códigos) | {action:"mfaDisable", code}.
 import { createDb } from "./db.js";
-import { createIdentity } from "./identity.js";
+import { bucket, createIdentity } from "./identity.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
 import { enviarParaAparelhos } from "./lembretes.js";
 import { readSession } from "./session.js";
+import { conferirCodigo, enderecoOtp, hashRecuperacao, matrizQr, novoSegredo, novosCodigosRecuperacao } from "./totp.js";
+import { createVault } from "./vault.js";
 import { vapidConfigurado } from "./webpush.js";
 
 const B64 = /^[A-Za-z0-9_-]+$/;
 
 export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now }) {
+  // Segredo cifrado com a chave do cofre; o id da pessoa entra como dado associado.
+  async function duasEtapas(body, session, rpc) {
+    const vault = createVault(env);
+    if (!vault.configurado) throw new HttpError("A verificação em duas etapas precisa da chave VAULT_KEY na Vercel.", 503);
+    const aad = `mfa:${session.userId}`;
+    if (body.action === "mfaStart") {
+      const segredo = novoSegredo();
+      await rpc("mfa_setup_start", { p_secret: vault.cifrar(segredo, aad) });
+      const me = await rpc("get_identity");
+      const uri = enderecoOtp(segredo, me.email);
+      return { secret: segredo.replace(/(.{4})/g, "$1 ").trim(), uri, qr: matrizQr(uri) };
+    }
+    // Limite de tentativas de código por pessoa (o mesmo do login).
+    await createDb(env, { fetchImpl, now }).gateway("login_attempt", { p_bucket: await bucket(`mfa:${session.userId}`) });
+    const conferir = (cifra, ultimo) => {
+      const passo = conferirCodigo(vault.decifrar(cifra, aad), body.code, now(), ultimo);
+      if (passo === null) throw new HttpError("Código inválido ou vencido. Confira a hora do celular e use o código atual.", 400);
+      return passo;
+    };
+    if (body.action === "mfaEnable") {
+      const passo = conferir((await rpc("mfa_pending")).secret, 0);
+      const codigos = novosCodigosRecuperacao();
+      const mfa = await rpc("mfa_enable", { p_step: passo, p_recovery: codigos.map(hashRecuperacao) });
+      return { mfa, recoveryCodes: codigos };
+    }
+    const atual = await rpc("mfa_secret");
+    const passo = conferir(atual.secret, Number(atual.lastStep) || 0);
+    if (body.action === "mfaDisable") return { mfa: await rpc("mfa_disable", { p_step: passo }) };
+    const codigos = novosCodigosRecuperacao();
+    return { mfa: await rpc("mfa_new_recovery", { p_step: passo, p_recovery: codigos.map(hashRecuperacao) }), recoveryCodes: codigos };
+  }
+
   return async (request) => {
     try {
       allow(request, ["GET", "POST"]);
@@ -23,10 +60,12 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
       const rpc = (nome, args) => createDb(env, { fetchImpl, now }).actor(session)(nome, args);
       if (request.method === "GET") {
         const view = new URL(request.url).searchParams.get("view");
+        if (view === "mfa") return json({ mfa: await rpc("mfa_status") });
         if (view === "reminders") return json({ ...(await rpc("reminders_get")), publicKey: vapidConfigurado(env) ? env.VAPID_PUBLIC_KEY : null });
         if (view !== "prefs") throw new HttpError("Consulta inválida.", 400);
         return json({ prefs: await rpc("notify_prefs_get") });
       }
+      if (["mfaStart", "mfaEnable", "mfaRecovery", "mfaDisable"].includes(body.action)) return json(await duasEtapas(body, session, rpc));
       if (body.action === "reminders") {
         const p = body.prefs;
         const ok =

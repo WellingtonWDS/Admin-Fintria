@@ -1,5 +1,6 @@
 // /api/users — administração de usuários e dos módulos liberados (somente Admin; o banco confere).
-// GET: {users, modules}. POST {action:"create"|"save"|"resetPassword", ...}.
+// GET: {users, modules}; ?view=security: verificação em duas etapas da equipe.
+// POST {action:"create"|"save"|"resetPassword", ...} | {action:"mfaEnforce", enforced} | {action:"mfaReset", id}.
 import bcrypt from "bcryptjs";
 import { createDb } from "./db.js";
 import { BCRYPT_COST, normalizarEmail } from "./identity.js";
@@ -56,6 +57,7 @@ export function createUsersHandler({ env, fetchImpl = fetch, now = Date.now }) {
       const rpc = createDb(env, { fetchImpl, now }).actor(session);
 
       if (request.method === "GET") {
+        if (new URL(request.url).searchParams.get("view") === "security") return json({ security: await rpc("security_get") });
         const [users, modules] = await Promise.all([rpc("list_users"), rpc("list_modules")]);
         return json({ users, modules });
       }
@@ -89,6 +91,11 @@ export function createUsersHandler({ env, fetchImpl = fetch, now = Date.now }) {
         const user = await rpc("reset_user_password", { p_user_id: id(body.id), p_password_hash: await hash(body.password) });
         return json({ user });
       }
+      if (body.action === "mfaEnforce") {
+        if (typeof body.enforced !== "boolean") throw new HttpError("Informe se a verificação é obrigatória.", 400);
+        return json({ security: await rpc("security_save", { p_enforced: body.enforced }) });
+      }
+      if (body.action === "mfaReset") return json({ security: await rpc("mfa_reset", { p_user: id(body.id) }) });
       throw new HttpError("Ação inválida.", 400);
     } catch (error) {
       return errorResponse(error);

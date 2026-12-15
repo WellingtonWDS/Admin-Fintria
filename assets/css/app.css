@@ -1177,3 +1177,15 @@ dialog:has(.dialog-wide) { width: min(760px, calc(100vw - 32px)); }
 /* Planos internos (simulador e proposta): o recomendado com a mesma marca da proposta. */
 .plan-card.recommended, .offer-edit.recommended { border: 2px solid var(--fintria-secundaria); box-shadow: 0 8px 22px rgb(33 93 193 / 14%); }
 .plan-card.recommended .price { color: var(--fintria-secundaria); }
+
+/* Verificação em duas etapas */
+.acoes-linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.card-body.stack { display: grid; gap: 12px; }
+.passos { display: grid; gap: 14px; margin: 0; padding-left: 20px; }
+.qr { margin: 10px 0 6px; line-height: 0; }
+.qr svg { border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.chave-totp { font-size: 0.95rem; letter-spacing: 0.04em; word-break: break-all; }
+.input-codigo { max-width: 12ch; font-size: 1.25rem; letter-spacing: 0.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.codigos-recuperacao { columns: 2; gap: 24px; margin: 0; padding-left: 24px; font-size: 1rem; line-height: 1.9; }
+.codigos-recuperacao code { letter-spacing: 0.06em; }
+.btn-link { background: none; border: 0; padding: 0; color: var(--brand-600, #215dc1); font: inherit; font-size: 0.9rem; cursor: pointer; text-align: left; text-decoration: underline; }

@@ -1,6 +1,7 @@
 import { api } from "../api.js";
 import { anexar, colocar, h, icon, toast } from "../dom.js";
 import { validarSenha } from "../shared/senha.js";
+import { cartaoDuasEtapas } from "./duas-etapas.js";
 import { aoMudarInstalacao, ativarAvisos, desativarAvisos, ehIphone, instalado, instalar, podeInstalar, situacaoAvisos } from "./avisos.js";
 import { TEMAS, aoMudarTema, escolherTema, temaEscolhido } from "./tema.js";
 
@@ -54,6 +55,9 @@ export function renderConta({ user, page, refreshUser }) {
     user.mustChangePassword
       ? h("div", { class: "alert alert-warn" }, "Você entrou com uma senha provisória. Crie uma senha sua para continuar.")
       : null,
+    !user.mustChangePassword && user.mfa?.setupRequired
+      ? h("div", { class: "alert alert-warn" }, "Para continuar usando o sistema, ative a verificação em duas etapas abaixo. Ela é obrigatória para administradores e para quem acessa o cofre de senhas.")
+      : null,
     h(
       "div",
       { class: "card" },
@@ -63,9 +67,10 @@ export function renderConta({ user, page, refreshUser }) {
         h("dl", { class: "kv" }, h("dt", {}, "Nome"), h("dd", {}, user.name), h("dt", {}, "E-mail"), h("dd", {}, user.email), h("dt", {}, "Perfil"), h("dd", {}, user.isAdmin ? "Administrador" : "Usuário")),
       ),
     ),
+    user.mustChangePassword ? null : cartaoDuasEtapas(user, refreshUser),
     aparencia(),
-    user.mustChangePassword ? null : lembretes(user),
-    user.mustChangePassword ? null : avisos(),
+    user.mustChangePassword || user.mfa?.setupRequired ? null : lembretes(user),
+    user.mustChangePassword || user.mfa?.setupRequired ? null : avisos(),
     h("div", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Trocar senha"), h("p", { class: "muted small" }, "Ao trocar, as suas sessões abertas em outros aparelhos são encerradas."), form)),
   );
 }

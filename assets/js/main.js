@@ -12,6 +12,8 @@ import { alternarTema, aoMudarTema, temaEscuro } from "./ui/tema.js";
 import { renderUsuarios } from "./ui/usuarios.js";
 
 const state = { user: null, expiresAt: 0 };
+// Só Minha conta: senha provisória ou verificação em duas etapas exigida e ainda não ativada.
+const travado = (u) => u.mustChangePassword || !!u.mfa?.setupRequired;
 const CHAVE_MENU = "fintria.menu-recolhido";
 const lerMenuRecolhido = () => {
   try {
@@ -34,7 +36,7 @@ function link(href, iconName, label, extra) {
 
 function layout() {
   const u = state.user;
-  const bloqueado = u.mustChangePassword;
+  const bloqueado = travado(u);
   const nav = h(
     "nav",
     { class: "nav", "aria-label": "Menu principal" },
@@ -121,7 +123,7 @@ async function render() {
   if (!page) return;
   let { pagina, param, resto } = rotaAtual();
   const u = state.user;
-  if (u.mustChangePassword) pagina = "conta";
+  if (travado(u)) pagina = "conta";
   const atual = `#/${pagina}${param ? "/" + param : ""}`;
   for (const a of document.querySelectorAll(".nav a"))
     if (a.dataset.route === atual) a.setAttribute("aria-current", "page");
@@ -146,7 +148,7 @@ async function refreshUser() {
   state.expiresAt = data.expiresAt;
   document.title = "Fintria Admin";
   layout();
-  if (!state.user.mustChangePassword && iniciarCronometro(state.user)) ligarAtalho();
+  if (!travado(state.user) && iniciarCronometro(state.user)) ligarAtalho();
   await render();
 }
 

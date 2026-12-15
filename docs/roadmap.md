@@ -198,14 +198,16 @@ Objetivo: o contrato gerar os dados certos e não perder a data do reajuste.
   mensalidade a partir do mês da data-base, e-mail `cliente.reajuste` pelo n8n, opção "tratado fora do
   sistema" e histórico no contrato. Painel inicial: indicador e lista de reajustes e fim de projetos.
 
-### ⏳ Fase 11 — Segurança e cópia de segurança
-Objetivo: proteger o acesso e não perder dados se a VPS falhar.
-- Verificação em duas etapas no login (aplicativo autenticador, código TOTP), obrigatória para
-  administradores e para quem acessa o cofre de senhas do Apoio; códigos de recuperação.
-- Cópia diária do banco (`pg_dump` cifrado) guardada fora da VPS (ex.: Google Drive pelo n8n),
-  mantendo 30 diárias e 12 mensais; teste de restauração uma vez por mês, com registro.
-- Tela de saúde para o administrador: data da última cópia, migrações aplicadas e lembretes
-  ou fluxos do n8n que pararam de rodar.
+### ⏳ Fase 11 — Segurança e saúde do sistema
+Objetivo: proteger o acesso e perceber logo quando algo parar de funcionar.
+- ✅ Verificação em duas etapas no login (aplicativo autenticador, código TOTP), obrigatória
+  (quando ligada em Usuários) para administradores e para quem acessa o cofre de senhas do
+  Apoio; 10 códigos de recuperação; o administrador pode redefinir a de quem perdeu o celular
+  (migração 020).
+- Cópia de segurança: já coberta pelo backup completo da VPS (decisão do responsável); o
+  sistema não faz cópia própria.
+- Tela de saúde para o administrador: migrações que faltam aplicar na VPS, fila de avisos
+  parada e lembretes ou fluxos do n8n que pararam de rodar.
 
 ### ⏳ Fase 12 — Cliente acima do plano
 Objetivo: usar o tempo real para renegociar antes de o cliente dar prejuízo.

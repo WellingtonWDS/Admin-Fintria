@@ -3,7 +3,9 @@ import bcrypt from "bcryptjs";
 import { createDb } from "./db.js";
 import { HttpError } from "./http.js";
 import { validarSenha } from "./password-policy.js";
-import { SESSION_MS } from "./session.js";
+import { SESSION_MS, issueMfaTicket, readMfaTicket } from "./session.js";
+import { conferirCodigo, hashRecuperacao, pareceRecuperacao } from "./totp.js";
+import { createVault } from "./vault.js";
 
 // Hash de referência: gasta o mesmo tempo quando o e-mail não existe.
 const HASH_FICTICIO = "$2a$12$CwTycUXWue0Thq9StjUM0uJ8.mXHM0bU7Tq7dBMmV9mNt0c3qFyVu";
@@ -16,7 +18,7 @@ export function normalizarEmail(email) {
   return e.length >= 3 && e.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e : null;
 }
 
-async function bucket(email) {
+export async function bucket(email) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email));
   return Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, "0")).join("");
 }
@@ -33,17 +35,43 @@ export function createIdentity(env, options = {}) {
     return encontrado && valido ? r.userId : null;
   }
 
+  const sessaoValida = (s) => {
+    if (!UUID.test(s?.userId) || !UUID.test(s?.sessionId) || !Number.isSafeInteger(s?.expiresAt) || s.expiresAt <= now())
+      throw new HttpError("Resposta de sessão inválida.", 503);
+    return s;
+  };
+  const validade = () => new Date(now() + SESSION_MS).toISOString();
+
   return {
+    // Senha certa: abre a sessão, ou devolve {mfa: true, ticket} quando a pessoa tem a verificação
+    // em duas etapas (a sessão só abre em loginMfa, com o código).
     async login(email, password) {
       email = normalizarEmail(email);
       if (!email || typeof password !== "string" || !password || new TextEncoder().encode(password).length > 72)
         throw new HttpError("Informe e-mail e senha válidos.", 400);
       const userId = await conferirSenha(email, password);
       if (!userId) throw new HttpError("E-mail ou senha inválidos.", 401);
-      const s = await db.gateway("open_session", { p_expires_at: new Date(now() + SESSION_MS).toISOString() }, userId);
-      if (!UUID.test(s?.userId) || !UUID.test(s?.sessionId) || !Number.isSafeInteger(s?.expiresAt) || s.expiresAt <= now())
-        throw new HttpError("Resposta de sessão inválida.", 503);
-      return s;
+      const mfa = await db.gateway("mfa_login_lookup", {}, userId);
+      if (mfa?.enabled) return { mfa: true, ticket: await issueMfaTicket(env, userId, now()) };
+      return sessaoValida(await db.gateway("open_session", { p_expires_at: validade() }, userId));
+    },
+    async loginMfa(ticket, codigo) {
+      const userId = await readMfaTicket(env, ticket, now());
+      if (!userId) throw new HttpError("O tempo para informar o código acabou. Entre de novo com e-mail e senha.", 401);
+      if (typeof codigo !== "string" || codigo.length > 40) throw new HttpError("Informe o código.", 400);
+      // Limite de tentativas por pessoa (mesma regra do login: janela de 15 minutos).
+      await db.gateway("login_attempt", { p_bucket: await bucket(`mfa:${userId}`) });
+      const m = await db.gateway("mfa_login_lookup", {}, userId);
+      if (!m?.enabled) throw new HttpError("Entre de novo com e-mail e senha.", 401);
+      let passo = null;
+      let recuperacao = null;
+      if (/^\s*\d{3}\s?\d{3}\s*$/.test(codigo)) {
+        const segredo = createVault(env).decifrar(m.secret, `mfa:${userId}`);
+        passo = conferirCodigo(segredo, codigo, now(), Number(m.lastStep) || 0);
+        if (passo === null) throw new HttpError("Código inválido ou vencido. Confira a hora do celular e use o código atual.", 401);
+      } else if (pareceRecuperacao(codigo)) recuperacao = hashRecuperacao(codigo);
+      else throw new HttpError("Código inválido.", 401);
+      return sessaoValida(await db.gateway("mfa_open_session", { p_expires_at: validade(), p_step: passo, p_recovery: recuperacao }, userId));
     },
     getIdentity: (session) => db.actor(session)("get_identity"),
     logout: (session) => db.actor(session)("revoke_session"),

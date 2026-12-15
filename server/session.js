@@ -76,3 +76,27 @@ export function sessionCookie(request, token, expiresAt, now = Date.now()) {
 export function clearCookie(request) {
   return `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure(request)}`;
 }
+
+// Passe da segunda etapa do login: depois da senha certa, vale 5 minutos para informar o código.
+// Assinado com outra chave derivada (não serve como cookie de sessão, nem o contrário).
+const TICKET_MS = 5 * 60 * 1000;
+const chaveTicket = (env) => hmacKey(`${env.AUTH_SESSION_SECRET}:mfa`, ["sign", "verify"]);
+
+export async function issueMfaTicket(env, userId, now = Date.now()) {
+  const payload = base64url(encoder.encode(JSON.stringify({ p: "mfa", userId, exp: now + TICKET_MS })));
+  const sig = await crypto.subtle.sign("HMAC", await chaveTicket(env), encoder.encode(payload));
+  return `${payload}.${base64url(sig)}`;
+}
+
+export async function readMfaTicket(env, ticket, now = Date.now()) {
+  try {
+    if (!configured(env) || typeof ticket !== "string" || ticket.length > 512) return null;
+    const [payload, sig, ...resto] = ticket.split(".");
+    if (resto.length || !payload || !sig) return null;
+    if (!(await crypto.subtle.verify("HMAC", await chaveTicket(env), decode(sig), encoder.encode(payload)))) return null;
+    const v = JSON.parse(new TextDecoder().decode(decode(payload)));
+    return v.p === "mfa" && UUID.test(v.userId) && Number.isSafeInteger(v.exp) && now < v.exp && v.exp <= now + TICKET_MS ? v.userId : null;
+  } catch {
+    return null;
+  }
+}
