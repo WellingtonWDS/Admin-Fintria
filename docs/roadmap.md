@@ -179,11 +179,99 @@ configuração.
 - Tempo: Fechar o dia e Registros e relatórios juntos.
 - Configurações em seções: tarefas padrão, checklist padrão, feriados, regras e cronômetro.
 
-Todas as fases planejadas (0 a 9) estão concluídas. Próximos passos saem do uso no dia a dia.
+As fases 0 a 9 estão concluídas. As próximas (10 a 17) estão na ordem sugerida: primeiro o que
+protege os dados, depois o que usa os dados que já existem. A ordem pode mudar conforme o uso.
+
+### 🔜 Fase 10 — Contratos: projeto e reajuste anual
+Objetivo: o contrato gerar os dados certos e não perder a data do reajuste.
+- Contrato de projeto: ao assinar, o valor vira **receita avulsa** (pagamento único, ou parcelas
+  com vencimento), e não mensalidade; a tela do contrato mostra "Valor do projeto" em vez de
+  "Mensalidade". Corrige a função de assinatura da migração 010.
+- Reajuste anual pelo IPCA (cláusula do modelo): lista de contratos com reajuste nos próximos
+  30 dias, cálculo do novo valor pelo índice informado, aditivo gerado do modelo e aviso ao
+  cliente por e-mail (n8n). O novo valor entra na mensalidade com vigência a partir da data.
+- Aviso no painel inicial: reajustes a fazer e contratos de projeto perto do fim do prazo.
+
+### ⏳ Fase 11 — Segurança e cópia de segurança
+Objetivo: proteger o acesso e não perder dados se a VPS falhar.
+- Verificação em duas etapas no login (aplicativo autenticador, código TOTP), obrigatória para
+  administradores e para quem acessa o cofre de senhas do Apoio; códigos de recuperação.
+- Cópia diária do banco (`pg_dump` cifrado) guardada fora da VPS (ex.: Google Drive pelo n8n),
+  mantendo 30 diárias e 12 mensais; teste de restauração uma vez por mês, com registro.
+- Tela de saúde para o administrador: data da última cópia, migrações aplicadas e lembretes
+  ou fluxos do n8n que pararam de rodar.
+
+### ⏳ Fase 12 — Cliente acima do plano
+Objetivo: usar o tempo real para renegociar antes de o cliente dar prejuízo.
+- Por empresa: tempo real × tempo previsto no plano contratado, mês a mês, por serviço
+  (dados da Rentabilidade e do Tempo real por serviço).
+- Lista "Clientes para revisar": acima de um limite (ex.: 120%) por 3 meses seguidos, com a
+  margem real e o preço que a tabela daria hoje.
+- Botão "Propor novo plano": cria a proposta já preenchida com o plano e o preço sugeridos.
+- Também o contrário: clientes muito abaixo do plano (risco de achar caro e cancelar).
+
+### ⏳ Fase 13 — Implantação automática ao assinar
+Objetivo: a empresa nascer pronta para o trabalho quando o contrato é assinado.
+- Tarefa padrão ligada a um serviço (migração 015) passa a ser a rotina daquele serviço: ao
+  assinar, a empresa recebe as rotinas dos serviços do plano contratado e o checklist de
+  implantação; o gestor só escolhe os responsáveis.
+- Tarefas de implantação com prazo (ex.: coletar acessos, cadastrar contas) e aviso ao
+  responsável (n8n).
+- Troca de plano por aditivo ajusta as rotinas (adiciona as novas, pergunta sobre as que saem).
+
+### ⏳ Fase 14 — App de tempo na área de trabalho
+Objetivo: registrar o tempo sem abrir o navegador, para o tempo real ficar completo.
+- Aplicativo instalável (Windows primeiro; macOS depois) que roda em segundo plano: ícone na
+  bandeja do sistema e uma **barra pequena logo acima da barra de tarefas**, sempre visível,
+  com a empresa e a tarefa em andamento e o tempo correndo. A barra pode ser recolhida.
+- Iniciar, pausar e trocar de empresa ou tarefa em um clique ou por atalho de teclado global;
+  lista com as tarefas de hoje e as empresas recentes (as mesmas do seletor da barra de tempo).
+- Inatividade: sem uso do teclado e do mouse por N minutos, pergunta ao voltar se o tempo
+  parado conta ou é descartado.
+- Lembretes nativos do sistema (os mesmos da Fase 9c) e "Fechar o dia" abrindo no navegador.
+- Sem internet, guarda os registros e envia quando a conexão volta, sem sobrepor períodos.
+- Acesso por aparelho: login uma vez, com chave própria do aparelho que pode ser revogada em
+  Minha conta (a API hoje usa cookie de mesma origem; precisa de rota com token por aparelho).
+- Distribuição: instalador assinado (certificado de assinatura de código) e atualização
+  automática. Tecnologia sugerida: Tauri (leve, usa o navegador do sistema).
+- Opcional, só se a pessoa ativar: sugerir a empresa pelo título da janela ativa (ex.: nome do
+  cliente no ERP), analisado no próprio computador, sem enviar nada.
+
+### ⏳ Fase 15 — CRM
+Objetivo: acompanhar o comercial do primeiro contato até o contrato.
+- Módulo CRM: **leads** (empresa, contato, origem, nicho, faturamento estimado, responsável)
+  e **funil** em colunas (novo, qualificado, reunião, proposta enviada, negociação, ganho,
+  perdido), com arrastar entre as etapas.
+- Atividades e próximos passos (ligação, reunião, e-mail, retorno) com data, que entram na
+  Agenda e avisam o responsável; histórico do lead em linha do tempo.
+- O lead vira proposta com os dados preenchidos (diagnóstico da Precificação), e a proposta
+  aceita fecha o lead como ganho; contrato assinado cria a empresa (fluxo da Fase 8).
+- Motivo de perda obrigatório; indicadores: conversão por etapa e por origem, tempo médio até
+  fechar, valor em negociação, propostas vistas e não respondidas.
+- Formulário de contato (página pública ou webhook do n8n) que cria o lead.
+
+### ⏳ Fase 16 — Relatório mensal e cobrança de documentos
+Objetivo: mostrar ao cliente o trabalho feito e diminuir atrasos causados por falta de
+documentos.
+- Relatório mensal ao cliente em PDF, enviado pelo n8n no início do mês: tarefas concluídas,
+  prazos cumpridos, pendências do cliente e destaques. O responsável revisa antes de enviar.
+- Tarefa "aguardando cliente": pede o documento por e-mail com lembretes automáticos até ele
+  chegar pela caixa de recebimento (que já identifica a empresa) e retoma a tarefa.
+- Relatórios de prazo separam atraso da Fintria de atraso por falta de documento do cliente.
+
+### ⏳ Fase 17 — Capacidade da equipe
+Objetivo: saber quem está sobrecarregado e quanto cabe de cliente novo.
+- Horas disponíveis de cada pessoa por mês (carga mensal menos férias, ausências e feriados),
+  com cadastro de férias e ausências.
+- Carga prevista (tempo dos planos das empresas de cada responsável) × disponível, e a carga
+  real (tempo registrado).
+- Simulação: "se entrar um cliente do plano X, quem pode atender?" e quando contratar.
 
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
-IA, WhatsApp. Itens do PlayBPO como produto (planos, checkout, indicação, benefícios,
+IA, WhatsApp. Ideias para depois: controle das mensalidades a receber da própria Fintria (Pix e
+boleto por API de banco), leitura de extratos (Open Finance) e IA para classificar os e-mails
+recebidos. Itens do PlayBPO como produto (planos, checkout, indicação, benefícios,
 tour, chat de suporte, NPS) não se aplicam.
 
 ## Arquivos (documentos, anexos, atas)
