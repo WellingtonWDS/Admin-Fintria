@@ -179,7 +179,7 @@ describe("propostas e contratos", () => {
     const s = await vend.request("/api/contracts", {
       action: "settings",
       revision: setup.settings.revision,
-      doc: { legalName: "Fintria Gestão Financeira Ltda", document: "11.444.777/0001-61", address: "Rua A, 1, Centro, Curitiba/PR", representative: "Wellington", city: "Curitiba", forum: "Curitiba/PR", email: "" },
+      doc: { legalName: "Fintria - Finanças Inteligentes Ltda", document: "11.444.777/0001-61", address: "Rua A, 1, Centro, Curitiba/PR", representative: "Wellington", city: "Curitiba", forum: "Curitiba/PR", email: "" },
     });
     assert.equal(s.status, 200, s.text);
     const doc = structuredClone(contrato.doc);
@@ -201,7 +201,7 @@ describe("propostas e contratos", () => {
     const texto = contrato.body.replace(/\u00a0/g, " ");
     assert.ok(texto.includes("R$ 999,00 (novecentos e noventa e nove reais)"));
     assert.ok(contrato.body.includes("Rua das Flores, 100"));
-    assert.ok(contrato.body.includes("Fintria Gestão Financeira Ltda"));
+    assert.ok(contrato.body.includes("Fintria - Finanças Inteligentes Ltda"));
 
     // Cliente abre o contrato: e-mail mascarado.
     const v = await pub({ action: "contract", token: contrato.token });

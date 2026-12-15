@@ -49,7 +49,7 @@ before(async () => {
   const s = await vend.request("/api/contracts", {
     action: "settings",
     revision: setup.settings.revision,
-    doc: { legalName: "Fintria Gestão Financeira Ltda", document: "11.444.777/0001-61", address: "Rua A, 1, Centro, Curitiba/PR", representative: "Responsável", city: "Curitiba", forum: "Curitiba/PR", email: "" },
+    doc: { legalName: "Fintria - Finanças Inteligentes Ltda", document: "11.444.777/0001-61", address: "Rua A, 1, Centro, Curitiba/PR", representative: "Responsável", city: "Curitiba", forum: "Curitiba/PR", email: "" },
   });
   assert.equal(s.status, 200, s.text);
   setup = (await vend.request("/api/contracts?setup=1")).data;
