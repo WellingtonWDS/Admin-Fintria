@@ -5,6 +5,7 @@
 // #/m/contratos/<id>/editar   editar o rascunho
 // #/m/contratos/modelos       modelos de contrato
 // #/m/contratos/contratada    dados da Fintria que entram no contrato
+// #/m/contratos/reajustes     reajustes anuais a fazer e projetos terminando
 import { api } from "../../api.js";
 import { anexar, colocar, h, icon, registrarPendencias, toast } from "../../dom.js";
 import { campoData } from "../datas.js";
@@ -12,6 +13,8 @@ import { etapas } from "../etapas.js";
 import { formatarMoeda, validarTabela } from "../../shared/precificacao.js";
 import {
   CAMPOS,
+  COBRANCAS,
+  MAX_PARCELAS,
   SITUACOES_CONTRATO,
   camposDesconhecidos,
   camposDoContrato,
@@ -20,6 +23,9 @@ import {
   montarContrato,
   pendenciasDaContratada,
   pendenciasDoContrato,
+  formatarPercentual,
+  parcelasDoProjeto,
+  valorReajustado,
 } from "../../shared/contratos.js";
 import { hojeBrasil } from "../../shared/tarefas.js";
 import { campoNumero, campoSelect, campoTexto, rotulo } from "../campos.js";
@@ -29,6 +35,7 @@ import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } f
 
 const ABAS = [
   ["", "Contratos"],
+  ["reajustes", "Reajustes e projetos"],
   ["modelos", "Modelos"],
   ["contratada", "Dados da contratada"],
 ];
@@ -40,7 +47,7 @@ export async function renderContratos(ctx) {
   const c = { ...ctx, area };
   if (id === "novo") return editor(c, null);
   if (id && sub === "editar") return editor(c, id);
-  if (id && id !== "modelos" && id !== "contratada") return detalhe(c, id);
+  if (id && id !== "modelos" && id !== "contratada" && id !== "reajustes") return detalhe(c, id);
   colocar(
     area,
     h(
@@ -54,6 +61,7 @@ export async function renderContratos(ctx) {
   const c2 = { ...c, area: corpo };
   if (id === "modelos") return modelos(c2);
   if (id === "contratada") return contratada(c2);
+  if (id === "reajustes") return reajustes(c2);
   return lista(c2);
 }
 
@@ -111,7 +119,7 @@ async function lista({ area }) {
                 h("td", {}, h("a", { href: `#/m/contratos/${c.id}` }, String(c.number))),
                 h("td", {}, h("strong", {}, c.client?.tradeName || c.client?.legalName || "—"), c.company ? h("span", { class: "hint" }, `Empresa: ${c.company}`) : null),
                 h("td", {}, badgeSituacao(SITUACOES_CONTRATO, c.status, c.status === "enviado" && c.viewedAt ? "visto" : null)),
-                h("td", { class: "small" }, c.terms?.planName || "—", c.terms?.monthly ? h("span", { class: "hint" }, `${formatarMoeda(c.terms.monthly)}/mês`) : null),
+                h("td", { class: "small" }, c.terms?.planName || "—", c.terms?.monthly ? h("span", { class: "hint" }, `${formatarMoeda(c.terms.monthly)}${projeto(c.terms) ? " pelo projeto" : "/mês"}`) : null),
                 h("td", {}, dataBr(c.terms?.startDate)),
                 h("td", {}, c.proposalId ? h("a", { href: `#/m/propostas/${c.proposalId}`, onclick: (e) => e.stopPropagation() }, `nº ${c.proposalNumber}`) : "—"),
               ),
@@ -123,6 +131,9 @@ async function lista({ area }) {
   }
   await carregar();
 }
+
+const projeto = (t) => t?.billing === "projeto";
+const somaParcelas = (lista) => Math.round(lista.reduce((s, x) => s + (Number(x.amount) || 0), 0) * 100) / 100;
 
 // -------------------------------------------------------------------------- editor ---
 async function editor({ area }, id) {
@@ -242,6 +253,64 @@ async function editor({ area }, id) {
       }
     }
     const nome = campoTexto({ valor: t.planName, aoMudar: set("planName"), maxlength: 120 });
+    const parcelasEl = h("div", { class: "stack-sm" });
+    function desenharParcelas() {
+      if (!projeto(t)) return;
+      t.installments = t.installments || [];
+      const lista = t.installments;
+      const alterar = () => {
+        mudou();
+        desenharParcelas();
+      };
+      const linhas = lista.map((x, i) =>
+        h(
+          "div",
+          { class: "row" },
+          h("span", { class: "muted small" }, `${i + 1}ª`),
+          campoData(h("input", { class: "input", type: "date", value: x.dueDate || "", "aria-label": `Vencimento da parcela ${i + 1}`, onchange: (e) => ((x.dueDate = e.target.value || null), alterar()) })),
+          campoNumero({ valor: x.amount, nulo: true, aoMudar: (v) => ((x.amount = v), mudou(), resumo()) }),
+          h("button", { class: "btn btn-sm btn-ghost", type: "button", title: "Tirar a parcela", onclick: () => (lista.splice(i, 1), alterar()) }, icon("trash")),
+        ),
+      );
+      const info = h("p", { class: "hint" });
+      function resumo() {
+        if (!lista.length) info.textContent = t.monthly ? `Parcela única de ${formatarMoeda(t.monthly)} na data de início.` : "Sem parcelas: o valor vence na data de início.";
+        else {
+          const soma = somaParcelas(lista);
+          info.textContent = `Soma das parcelas: ${formatarMoeda(soma)}${t.monthly && Math.abs(soma - t.monthly) >= 0.005 ? ` — diferente do valor do projeto (${formatarMoeda(t.monthly)})` : ""}.`;
+        }
+      }
+      resumo();
+      colocar(
+        parcelasEl,
+        linhas,
+        info,
+        h(
+          "div",
+          { class: "row" },
+          lista.length < MAX_PARCELAS ? h("button", { class: "btn btn-sm", type: "button", onclick: () => (lista.push({ dueDate: null, amount: null }), alterar()) }, icon("plus"), "Adicionar parcela") : null,
+          t.monthly
+            ? h(
+                "button",
+                {
+                  class: "btn btn-sm btn-ghost",
+                  type: "button",
+                  onclick: () => {
+                    const metade = Math.round((t.monthly / 2) * 100) / 100;
+                    t.installments = [
+                      { dueDate: t.startDate, amount: metade },
+                      { dueDate: null, amount: Math.round((t.monthly - metade) * 100) / 100 },
+                    ];
+                    alterar();
+                  },
+                },
+                "Dividir em 50% / 50%",
+              )
+            : null,
+        ),
+      );
+    }
+    desenharParcelas();
     colocar(
       blocoTermos,
       tabelas.length
@@ -266,19 +335,46 @@ async function editor({ area }, id) {
         : null,
       rotulo("Nome do plano", nome),
       rotulo("Serviços (um por linha)", servicos),
-      h(
-        "div",
-        { class: "two" },
-        rotulo("Mensalidade (R$)", campoNumero({ valor: t.monthly, nulo: true, aoMudar: set("monthly") })),
-        rotulo("Dia do vencimento", campoNumero({ valor: t.dueDay, casas: 0, aoMudar: set("dueDay") }), "De 1 a 28."),
+      rotulo(
+        "Cobrança",
+        campoSelect({
+          valor: t.billing || "mensal",
+          opcoes: COBRANCAS,
+          aoMudar: (v) => {
+            t.billing = v;
+            if (v !== "projeto") t.installments = [];
+            mudou();
+            montarTermos();
+          },
+        }),
+        projeto(t) ? "Na assinatura, o valor entra como receita avulsa (uma por parcela), sem mensalidade." : "Na assinatura, o valor vira a mensalidade da empresa.",
       ),
-      h(
-        "div",
-        { class: "two" },
-        rotulo("Início", campoData(h("input", { class: "input", type: "date", value: t.startDate || "", onchange: (e) => set("startDate")(e.target.value || null) }))),
-        rotulo("Prazo (meses)", campoNumero({ valor: t.termMonths, casas: 0, aoMudar: set("termMonths") }), "0 = indeterminado."),
-      ),
-      rotulo("Implantação (R$)", campoNumero({ valor: t.setupFee, nulo: true, aoMudar: (v) => set("setupFee")(v ?? 0) }), "Cobrança única. Zero = não há."),
+      projeto(t)
+        ? [
+            h(
+              "div",
+              { class: "two" },
+              rotulo("Valor do projeto (R$)", campoNumero({ valor: t.monthly, nulo: true, aoMudar: (v) => (set("monthly")(v), desenharParcelas()) })),
+              rotulo("Prazo (meses)", campoNumero({ valor: t.termMonths, casas: 0, aoMudar: set("termMonths") }), "Sem renovação. 0 = pelo cronograma do anexo."),
+            ),
+            rotulo("Início", campoData(h("input", { class: "input", type: "date", value: t.startDate || "", onchange: (e) => (set("startDate")(e.target.value || null), desenharParcelas()) }))),
+            h("div", { class: "stack-sm" }, h("h3", { class: "small-title" }, "Parcelas"), parcelasEl),
+          ]
+        : [
+            h(
+              "div",
+              { class: "two" },
+              rotulo("Mensalidade (R$)", campoNumero({ valor: t.monthly, nulo: true, aoMudar: set("monthly") })),
+              rotulo("Dia do vencimento", campoNumero({ valor: t.dueDay, casas: 0, aoMudar: set("dueDay") }), "De 1 a 28."),
+            ),
+            h(
+              "div",
+              { class: "two" },
+              rotulo("Início", campoData(h("input", { class: "input", type: "date", value: t.startDate || "", onchange: (e) => set("startDate")(e.target.value || null) }))),
+              rotulo("Prazo (meses)", campoNumero({ valor: t.termMonths, casas: 0, aoMudar: set("termMonths") }), "0 = indeterminado."),
+            ),
+          ],
+      rotulo("Implantação (R$)", campoNumero({ valor: t.setupFee, nulo: true, aoMudar: (v) => set("setupFee")(v ?? 0) }), "Cobrança única, registrada como receita avulsa na assinatura. Zero = não há."),
       rotulo("Observações", h("textarea", { class: "input", rows: 3, maxlength: 4000, oninput: (e) => set("notes")(e.target.value) }, t.notes)),
     );
     carregarPlanos();
@@ -289,7 +385,7 @@ async function editor({ area }, id) {
       ? rotulo(
           "Empresa já cadastrada (opcional)",
           campoSelect({ valor: c.companyId ?? "", opcoes: [["", "Cliente novo"], ...empresas.map((e) => [e.id, e.tradeName || e.legalName])], aoMudar: escolherEmpresa }),
-          "Preenche os dados e o endereço da ficha. Na assinatura, a empresa passa a ativa com a mensalidade.",
+          "Preenche os dados e o endereço da ficha. Na assinatura, a empresa passa a ativa (com a mensalidade, se o contrato for mensal).",
         )
       : null;
     colocar(
@@ -460,9 +556,9 @@ async function detalhe({ area }, id) {
             { class: "alert alert-ok no-print" },
             `Assinado em ${dataHoraBr(c.signedAt)} por ${c.signature?.name}. `,
             c.companyId ? h("a", { href: `#/m/empresas/${c.companyId}` }, c.createdCompany ? "Empresa criada como ativa" : "Empresa atualizada para ativa") : null,
-            " com a mensalidade de ",
-            formatarMoeda(c.terms?.monthly),
-            ".",
+            projeto(c.terms)
+              ? [", e o valor do projeto (", formatarMoeda(c.terms?.monthly), ") registrado como receita avulsa na Rentabilidade."]
+              : [" com a mensalidade de ", formatarMoeda(c.terms?.monthly), "."],
           )
         : null,
       h(
@@ -480,18 +576,221 @@ async function detalhe({ area }, id) {
             c.company ? [h("dt", {}, "Empresa"), h("dd", {}, h("a", { href: `#/m/empresas/${c.companyId}` }, c.company))] : null,
             h("dt", {}, "Assina"),
             h("dd", {}, c.signer?.name ? `${c.signer.name} (${c.signer.email})` : "—"),
-            h("dt", {}, "Mensalidade"),
-            h("dd", {}, c.terms?.monthly ? `${formatarMoeda(c.terms.monthly)} · vence dia ${c.terms.dueDay} · início ${dataBr(c.terms.startDate)}` : "—"),
+            projeto(c.terms)
+              ? [
+                  h("dt", {}, "Valor do projeto"),
+                  h("dd", {}, c.terms?.monthly ? `${formatarMoeda(c.terms.monthly)} · início ${dataBr(c.terms.startDate)}${c.terms.termMonths ? ` · ${c.terms.termMonths} ${c.terms.termMonths === 1 ? "mês" : "meses"}` : ""}` : "—"),
+                  c.terms?.monthly
+                    ? [h("dt", {}, "Parcelas"), h("dd", {}, parcelasDoProjeto(c.terms).map((x, i, l) => h("div", {}, `${l.length === 1 ? "Única" : `${i + 1}ª`}: ${formatarMoeda(x.amount)} em ${dataBr(x.dueDate)}`)))]
+                    : null,
+                ]
+              : [
+                  h("dt", {}, "Mensalidade"),
+                  h("dd", {}, c.terms?.monthly ? `${formatarMoeda(c.terms.monthly)} · vence dia ${c.terms.dueDay} · início ${dataBr(c.terms.startDate)}` : "—"),
+                ],
             c.sentAt ? [h("dt", {}, "Enviado"), h("dd", {}, dataHoraBr(c.sentAt))] : null,
             c.status === "enviado" ? [h("dt", {}, "Visto pelo cliente"), h("dd", {}, c.viewedAt ? dataHoraBr(c.viewedAt) : "Ainda não abriu o link.")] : null,
           ),
           c.status === "rascunho" && !c.settings?.legalName ? h("p", { class: "alert alert-warn" }, "Preencha os dados da contratada antes de enviar. ", h("a", { href: "#/m/contratos/contratada" }, "Abrir")) : null,
         ),
       ),
+      c.status === "assinado" && !projeto(c.terms) ? blocoReajustes : null,
       corpo ? documentoContrato({ number: c.number, body: corpo, hash: c.hash, signature: c.signature, rascunho: c.status === "rascunho" }) : h("p", { class: "muted" }, "Sem modelo escolhido."),
+    );
+    if (c.status === "assinado" && !projeto(c.terms)) desenharReajustes(c);
+  }
+
+  // Histórico de reajustes do contrato (aditivos), com o aviso ao cliente.
+  const blocoReajustes = h("section", { class: "card no-print" });
+  async function desenharReajustes(c) {
+    let d;
+    try {
+      d = await api(`/api/contracts?adjustments=${c.id}`);
+    } catch (e) {
+      colocar(blocoReajustes, h("div", { class: "card-body" }, h("p", { class: "muted small" }, e.message)));
+      return;
+    }
+    const aviso = async (a) => {
+      try {
+        await api("/api/contracts", { action: "adjustNotify", id: c.id, adjustment: a.id });
+        toast(`Aditivo enviado para ${c.signer.email}.`);
+        desenharReajustes(c);
+      } catch (e) {
+        toast(e.message, "error");
+      }
+    };
+    colocar(
+      blocoReajustes,
+      h(
+        "div",
+        { class: "card-body stack-sm" },
+        h("h2", {}, "Reajustes anuais"),
+        h("p", { class: "muted small" }, d.next ? `Próxima data-base: ${dataBr(d.next)}. ` : "", h("a", { href: "#/m/contratos/reajustes" }, "Ver reajustes a fazer")),
+        d.items.length
+          ? h(
+              "ul",
+              { class: "stack-sm" },
+              d.items.map((a) =>
+                h(
+                  "li",
+                  {},
+                  a.skipped
+                    ? `${dataBr(a.dueOn)}: tratado fora do sistema (registrado por ${a.createdBy || "—"}).`
+                    : [
+                        h("strong", {}, `${dataBr(a.dueOn)}: IPCA ${formatarPercentual(a.indexPct)}`),
+                        ` — de ${formatarMoeda(a.oldAmount)} para ${formatarMoeda(a.newAmount)} a partir de ${dataBr(a.startsOn).slice(3)}. `,
+                        a.notifiedAt ? h("span", { class: "muted small" }, `Cliente avisado em ${dataHoraBr(a.notifiedAt)}. `) : null,
+                        h("details", {}, h("summary", { class: "small" }, "Ver aditivo"), documentoContrato({ number: c.number, body: a.body, hash: a.hash })),
+                        c.canEdit && !a.notifiedAt && r.emailReady ? h("button", { class: "btn btn-sm", type: "button", onclick: () => aviso(a) }, "Enviar ao cliente por e-mail") : null,
+                      ],
+                ),
+              ),
+            )
+          : h("p", { class: "muted small" }, "Nenhum reajuste registrado ainda."),
+      ),
     );
   }
   await carregar();
+}
+
+// ----------------------------------------------------------------------- reajustes ---
+async function reajustes({ area }) {
+  let dias = 30;
+  const corpo = h("div", { class: "stack" });
+  colocar(area, corpo);
+  async function carregar() {
+    let d, setup;
+    try {
+      [d, setup] = await Promise.all([api(`/api/contracts?due=${dias}`), api("/api/contracts?setup=1")]);
+    } catch (e) {
+      colocar(corpo, h("p", { class: "alert alert-error" }, e.message));
+      return;
+    }
+    const modelos = setup.templates.filter((t) => t.active);
+    const padrao = modelos.find((t) => /reajuste/i.test(t.name))?.id || "";
+    colocar(
+      corpo,
+      h(
+        "section",
+        { class: "card" },
+        h(
+          "div",
+          { class: "card-body stack-sm" },
+          h("h2", {}, "Reajustes anuais a fazer"),
+          h(
+            "p",
+            { class: "muted small" },
+            `Contratos mensais com data-base (aniversário do início) até ${dataBr(d.today && somarDiasIso(d.today, 30))}, e os atrasados. `,
+            "Informe a variação do IPCA acumulada nos 12 meses anteriores (o sistema não busca o índice). Variação negativa não reduz o valor. ",
+            "O novo valor vale na mensalidade da empresa a partir do mês da data-base.",
+          ),
+          d.adjustments.length ? h("div", { class: "stack" }, d.adjustments.map((x) => itemReajuste(x, modelos, padrao, d)) ) : h("p", { class: "muted" }, "Nenhum reajuste nos próximos 30 dias."),
+        ),
+      ),
+      h(
+        "section",
+        { class: "card" },
+        h(
+          "div",
+          { class: "card-body stack-sm" },
+          h("h2", {}, "Projetos perto do fim do prazo"),
+          d.projects.length
+            ? h(
+                "ul",
+                { class: "stack-sm" },
+                d.projects.map((p) =>
+                  h(
+                    "li",
+                    {},
+                    h("a", { href: `#/m/contratos/${p.contractId}` }, h("strong", {}, `Contrato nº ${p.number} — ${p.tradeName || p.client || p.company || "—"}`)),
+                    ` · ${p.planName || "projeto"} · termina em ${dataBr(p.endsOn)} (${p.daysLeft === 0 ? "hoje" : `em ${p.daysLeft} dia${p.daysLeft > 1 ? "s" : ""}`})`,
+                  ),
+                ),
+              )
+            : h("p", { class: "muted" }, "Nenhum projeto termina nos próximos 30 dias."),
+        ),
+      ),
+    );
+  }
+
+  function itemReajuste(x, modelos, padrao, d) {
+    const resultado = h("p", { class: "small" });
+    const erro = erroBox();
+    let pct = null;
+    let modelo = padrao;
+    const avisar = h("input", { type: "checkbox", checked: !!d.emailReady && !!x.signer?.email, disabled: !d.emailReady || !x.signer?.email });
+    const atual = Number(x.currentAmount);
+    const mostrar = () => {
+      resultado.textContent =
+        pct === null || pct === undefined ? `Mensalidade atual: ${formatarMoeda(atual)}.` : `Mensalidade: de ${formatarMoeda(atual)} para ${formatarMoeda(valorReajustado(atual, pct))}${pct <= 0 ? " (variação negativa ou zero: o valor não muda)" : ""}.`;
+    };
+    mostrar();
+    async function aplicar() {
+      erro.limpar();
+      if (pct === null || pct === undefined) return erro.mostrar("Informe a variação do IPCA em %.");
+      if (!modelo) return erro.mostrar("Escolha o modelo do aditivo.");
+      if (!confirm(`Registrar o reajuste do contrato nº ${x.number}? A mensalidade da empresa passa a ${formatarMoeda(valorReajustado(atual, pct))} a partir de ${dataBr(x.dueOn).slice(3)}.`)) return;
+      try {
+        const r = await api("/api/contracts", { action: "adjust", id: x.contractId, due: x.dueOn, pct, templateId: modelo, notify: avisar.checked });
+        if (r.emailError) toast(`Reajuste registrado, mas o e-mail não foi enviado: ${r.emailError}`, "error");
+        else toast(avisar.checked ? `Reajuste registrado e aditivo enviado para ${x.signer.email}.` : "Reajuste registrado.");
+        carregar();
+      } catch (e) {
+        erro.mostrar(e.message);
+      }
+    }
+    async function pular() {
+      if (!confirm(`Marcar o reajuste de ${dataBr(x.dueOn)} do contrato nº ${x.number} como tratado fora do sistema? A mensalidade não muda.`)) return;
+      try {
+        await api("/api/contracts", { action: "adjustSkip", id: x.contractId, due: x.dueOn });
+        toast("Reajuste marcado como tratado.");
+        carregar();
+      } catch (e) {
+        erro.mostrar(e.message);
+      }
+    }
+    return h(
+      "div",
+      { class: "card" },
+      h(
+        "div",
+        { class: "card-body stack-sm" },
+        h(
+          "div",
+          { class: "row between" },
+          h("a", { href: `#/m/contratos/${x.contractId}` }, h("strong", {}, `Contrato nº ${x.number} — ${x.tradeName || x.client || x.company || "—"}`)),
+          h("span", { class: `badge${x.overdue ? " badge-warn" : ""}` }, `${x.overdue ? "Atrasado · " : ""}data-base ${dataBr(x.dueOn)}`),
+        ),
+        x.last && !x.last.skipped ? h("p", { class: "muted small" }, `Último reajuste: ${dataBr(x.last.dueOn)}, IPCA ${formatarPercentual(x.last.indexPct)}.`) : null,
+        resultado,
+        erro.el,
+        d.canEdit
+          ? [
+              h(
+                "div",
+                { class: "two" },
+                rotulo("Variação do IPCA em 12 meses (%)", campoNumero({ valor: null, nulo: true, aoMudar: (v) => ((pct = v), mostrar()) }), "Ex.: 4,56"),
+                rotulo("Modelo do aditivo", campoSelect({ valor: modelo, opcoes: [["", "—"], ...modelos.map((t) => [t.id, t.name])], aoMudar: (v) => (modelo = v) })),
+              ),
+              h("label", { class: "row small" }, avisar, h("span", {}, d.emailReady ? `Enviar o aditivo por e-mail para ${x.signer?.email || "(sem e-mail)"}` : "Envio de e-mail indisponível (n8n não configurado)")),
+              h(
+                "div",
+                { class: "row" },
+                h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: aplicar }, "Gerar aditivo e registrar"),
+                h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: pular }, "Tratado fora do sistema"),
+              ),
+            ]
+          : null,
+      ),
+    );
+  }
+  await carregar();
+}
+
+function somarDiasIso(iso, n) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
 // ------------------------------------------------------------------------- modelos ---

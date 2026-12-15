@@ -4,6 +4,13 @@ import { REGIMES, UFS, empresaVazia, formatarCep, formatarDocumento, normalizarD
 import { formatarMoeda } from "./precificacao.js";
 import { dataValida, emailValido, texto, uuidOuNulo, validarCliente } from "./propostas.js";
 
+// Cobrança: mensalidade (serviço contínuo) ou projeto (valor único, em uma ou mais parcelas).
+export const COBRANCAS = [
+  ["mensal", "Mensal (mensalidade)"],
+  ["projeto", "Projeto (valor único)"],
+];
+export const MAX_PARCELAS = 24;
+
 export const SITUACOES_CONTRATO = [
   ["rascunho", "Rascunho"],
   ["enviado", "Aguardando aceite"],
@@ -35,7 +42,7 @@ export function contratoVazio() {
       address: { cep: "", street: "", number: "", complement: "", district: "", city: "", state: "" },
     },
     signer: { name: "", email: "" },
-    terms: { tableId: null, planId: null, planName: "", services: [], monthly: null, setupFee: 0, startDate: null, dueDay: 10, termMonths: 12, notes: "" },
+    terms: { billing: "mensal", tableId: null, planId: null, planName: "", services: [], monthly: null, setupFee: 0, startDate: null, dueDay: 10, termMonths: 12, installments: [], notes: "" },
   };
 }
 
@@ -58,6 +65,9 @@ export function validarContrato(c) {
   const t = c.terms && typeof c.terms === "object" ? c.terms : {};
   const servicos = Array.isArray(t.services) ? t.services : [];
   if (servicos.length > 100) falha("Serviços: no máximo 100.");
+  const billing = t.billing === "projeto" ? "projeto" : "mensal";
+  const parcelas = Array.isArray(t.installments) ? t.installments : [];
+  if (parcelas.length > MAX_PARCELAS) falha(`Parcelas: no máximo ${MAX_PARCELAS}.`);
   return {
     proposalId: uuidOuNulo(c.proposalId, "Proposta"),
     companyId: uuidOuNulo(c.companyId, "Empresa"),
@@ -76,6 +86,7 @@ export function validarContrato(c) {
     },
     signer: { name: texto(c.signer?.name, 160, "Nome de quem assina"), email: emailValido(c.signer?.email, "E-mail de quem assina") },
     terms: {
+      billing,
       tableId: uuidOuNulo(t.tableId, "Tabela de preço"),
       planId: typeof t.planId === "string" && ID.test(t.planId) ? t.planId : null,
       planName: texto(t.planName, 100, "Plano"),
@@ -85,6 +96,14 @@ export function validarContrato(c) {
       startDate: dataValida(t.startDate, "Início", false),
       dueDay: numero(t.dueDay ?? 10, "Dia do vencimento", { min: 1, max: 28, inteiro: true }),
       termMonths: numero(t.termMonths ?? 12, "Prazo", { min: 0, max: 120, inteiro: true }),
+      // Só no projeto; vazio = parcela única na data de início.
+      installments:
+        billing === "projeto"
+          ? parcelas.map((x, i) => ({
+              dueDate: dataValida(x?.dueDate, `Parcela ${i + 1}: vencimento`, false),
+              amount: numero(x?.amount, `Parcela ${i + 1}: valor`, { nulo: true }),
+            }))
+          : [],
       notes: texto(t.notes, 4000, "Observações", { linhas: true }),
     },
   };
@@ -99,8 +118,16 @@ export function pendenciasDoContrato(c, contratada) {
   if (!c.signer.name) p.push("Nome de quem assina");
   if (!c.signer.email) p.push("E-mail de quem assina (recebe o código)");
   if (!c.terms.planName) p.push("Plano");
-  if (!c.terms.monthly) p.push("Mensalidade");
+  const projeto = c.terms.billing === "projeto";
+  if (!c.terms.monthly) p.push(projeto ? "Valor do projeto" : "Mensalidade");
   if (!c.terms.startDate) p.push("Data de início");
+  if (projeto && c.terms.installments?.length) {
+    if (c.terms.installments.some((x) => !x.dueDate || !x.amount)) p.push("Parcelas: data e valor de todas");
+    else {
+      const soma = Math.round(c.terms.installments.reduce((s, x) => s + x.amount, 0) * 100) / 100;
+      if (c.terms.monthly && Math.abs(soma - c.terms.monthly) >= 0.005) p.push(`Parcelas: a soma (${formatarMoeda(soma)}) deve ser igual ao valor do projeto`);
+    }
+  }
   if (!c.templateId) p.push("Modelo do contrato");
   for (const f of pendenciasDaContratada(contratada)) p.push(`Dados da contratada: ${f}`);
   return p;
@@ -159,6 +186,13 @@ export const CAMPOS = [
   ["projeto.valor", "Valor total do projeto (R$) — o preço do contrato de projeto"],
   ["projeto.valor_extenso", "Valor total do projeto por extenso"],
   ["projeto.prazo", "Prazo do projeto (ex.: 3 meses), sem renovação"],
+  ["projeto.parcelas", "Parcelas do projeto com valor e vencimento (em lista)"],
+  ["reajuste.data_base", "Aditivo de reajuste: data-base (dd/mm/aaaa)"],
+  ["reajuste.indice", "Aditivo de reajuste: variação do IPCA (ex.: 4,56%)"],
+  ["reajuste.valor_anterior", "Aditivo de reajuste: mensalidade antes (R$)"],
+  ["reajuste.valor_novo", "Aditivo de reajuste: mensalidade nova (R$)"],
+  ["reajuste.valor_novo_extenso", "Aditivo de reajuste: mensalidade nova por extenso"],
+  ["reajuste.vigencia", "Aditivo de reajuste: mês em que o novo valor começa (ex.: janeiro de 2027)"],
   ["data.hoje", "Data do envio, por extenso"],
 ];
 const CHAVES = new Set(CAMPOS.map(([k]) => k));
@@ -192,7 +226,33 @@ export function enderecoTexto(a) {
 }
 
 // Valores de cada campo para um contrato.
-export function camposDoContrato({ numero, client, signer, terms }, contratada, hoje) {
+// Parcelas do projeto: as do contrato ou, sem elas, uma só na data de início.
+export function parcelasDoProjeto(terms) {
+  const lista = (terms.installments || []).filter((x) => x.dueDate && x.amount);
+  return lista.length ? lista : [{ dueDate: terms.startDate, amount: terms.monthly }];
+}
+
+// Reajuste anual: variação negativa não reduz o valor. Conta em centavos e centésimos de ponto
+// (inteiros) para dar exatamente o mesmo resultado do round() do PostgreSQL.
+export function valorReajustado(valor, pct) {
+  const centavos = Math.round(Number(valor) * 100);
+  const p = Math.max(Math.round((Number(pct) || 0) * 100), 0);
+  return (centavos + Math.round((centavos * p) / 10000)) / 100;
+}
+// Variação do IPCA informada pela equipe, em %, com até 2 casas.
+export function percentualValido(v) {
+  const n = typeof v === "string" ? Number(v.replace(",", ".")) : v;
+  if (typeof n !== "number" || !Number.isFinite(n) || n < -50 || n > 100) falha("Informe a variação do IPCA em % (entre -50 e 100).");
+  return Math.round(n * 100) / 100;
+}
+export const formatarPercentual = (pct) => `${Number(pct).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+const mesPorExtenso = (iso) => {
+  const [a, m] = iso.split("-").map(Number);
+  return `${MESES[m - 1]} de ${a}`;
+};
+
+// reajuste (opcional, só no aditivo): { dueOn, pct, oldAmount, newAmount }.
+export function camposDoContrato({ numero, client, signer, terms }, contratada, hoje, reajuste = null) {
   const c = contratada || {};
   const tipoDoc = client.kind === "pj" ? "CNPJ" : client.kind === "pf" ? "CPF" : "documento";
   return {
@@ -224,6 +284,20 @@ export function camposDoContrato({ numero, client, signer, terms }, contratada, 
     // Contrato de projeto: o preço único fica no mesmo campo da mensalidade (terms.monthly).
     "projeto.valor": terms.monthly ? formatarMoeda(terms.monthly) : "",
     "projeto.valor_extenso": terms.monthly ? valorPorExtenso(terms.monthly) : "",
+    "projeto.parcelas": terms.monthly
+      ? (() => {
+          const ps = parcelasDoProjeto(terms);
+          return ps
+            .map((x, i) => `- ${ps.length === 1 ? "Parcela única" : `${i + 1}ª parcela`}: ${formatarMoeda(x.amount)}, com vencimento em ${x.dueDate ? dataCurta(x.dueDate) : "(a definir)"}`)
+            .join("\n");
+        })()
+      : "- (parcelas a definir)",
+    "reajuste.data_base": reajuste ? dataCurta(reajuste.dueOn) : "",
+    "reajuste.indice": reajuste ? formatarPercentual(reajuste.pct) : "",
+    "reajuste.valor_anterior": reajuste ? formatarMoeda(reajuste.oldAmount) : "",
+    "reajuste.valor_novo": reajuste ? formatarMoeda(reajuste.newAmount) : "",
+    "reajuste.valor_novo_extenso": reajuste ? valorPorExtenso(reajuste.newAmount) : "",
+    "reajuste.vigencia": reajuste ? mesPorExtenso(reajuste.dueOn) : "",
     "projeto.prazo": terms.termMonths ? `${terms.termMonths} ${terms.termMonths === 1 ? "mês" : "meses"}` : "o prazo do cronograma do Anexo de Projeto",
     "data.hoje": dataPorExtenso(hoje),
   };
@@ -368,7 +442,8 @@ export function empresaDoContrato({ number, client, signer, terms }) {
     contacts: [{ name: signer.name, role: "Assinou o contrato", email: signer.email, phone: client.phone || "", main: true, notes: "" }],
     pricingTableId: terms.tableId,
     pricingPlanId: terms.tableId ? terms.planId : null,
-    fees: [{ startsOn: terms.startDate.slice(0, 7), amount: terms.monthly, note: `Contrato nº ${number}` }],
+    // Projeto: o valor vira receita avulsa na assinatura, não mensalidade.
+    fees: terms.billing === "projeto" ? [] : [{ startsOn: terms.startDate.slice(0, 7), amount: terms.monthly, note: `Contrato nº ${number}` }],
   };
 }
 

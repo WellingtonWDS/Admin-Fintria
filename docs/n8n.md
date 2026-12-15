@@ -5,7 +5,7 @@ pasta [`n8n/`](../n8n):
 
 | Arquivo | O que faz |
 |---|---|
-| `1-avisos-e-mensagens.json` | recebe do sistema os avisos da equipe (tarefa atribuída ou reaberta, e-mail de cliente, proposta aceita ou recusada, contrato assinado) e as mensagens para o cliente (link da proposta, link do contrato, código para assinar) e manda os e-mails |
+| `1-avisos-e-mensagens.json` | recebe do sistema os avisos da equipe (tarefa atribuída ou reaberta, e-mail de cliente, proposta aceita ou recusada, contrato assinado) e as mensagens para o cliente (link da proposta, link do contrato, código para assinar, aditivo de reajuste) e manda os e-mails |
 | `2-resumo-diario.json` | nos dias úteis, às 7h30, pede ao sistema o resumo de cada pessoa (atrasadas, tarefas do dia, checklist vencido, e-mails pendentes) e manda o e-mail |
 | `3-caixa-de-recebimento.json` | lê os e-mails da caixa escolhida (pode ser a caixa geral, que recebe cópia das outras), identifica a empresa pelo endereço `docs+<chave>@` ou pelo **remetente**, salva os anexos na pasta da empresa no Google Drive e registra o e-mail como **comunicação pendente**; o que não é de cliente é ignorado |
 | `4-reenviar-avisos.json` | opcional: a cada 15 minutos manda os avisos que ficaram na fila (por exemplo, depois de o n8n ficar fora do ar) |
@@ -165,7 +165,7 @@ O corpo de cada aviso:
 | `comunicacao.recebida` | chegou e-mail no endereço da empresa (vai para o responsável principal; sem empresa, para os administradores) | `company`, `from`, `fromName`, `subject`, `receivedAt`, `attachments` (quantidade) |
 | `proposta.aceita` | o cliente escolheu um plano no link da proposta (vai para quem criou a proposta) | `proposalId`, `number`, `client`, `plan`, `price`, `name` (quem aceitou) |
 | `proposta.recusada` | o cliente recusou a proposta | `proposalId`, `number`, `client`, `name`, `reason` |
-| `contrato.assinado` | o cliente assinou o contrato (vai para quem criou o contrato) | `contractId`, `number`, `companyId`, `company`, `monthly`, `startDate`, `name`, `newCompany` (empresa criada agora) |
+| `contrato.assinado` | o cliente assinou o contrato (vai para quem criou o contrato) | `contractId`, `number`, `companyId`, `company`, `monthly` (mensalidade ou valor do projeto), `startDate`, `billing` (`mensal` ou `projeto`), `endDate` (fim do prazo, se houver), `name`, `newCompany` (empresa criada agora) |
 
 Itens de checklist vencidos entram no resumo diário (não geram aviso na hora).
 
@@ -186,6 +186,7 @@ equipe, responde antes (o sistema espera só 5 segundos e tentaria de novo, dupl
 | `cliente.codigo` | o cliente pede o código para assinar o contrato | `code` (6 números), `number`, `client`, `contractor` (razão social da Fintria), `validMinutes` (10) | — |
 | `cliente.proposta` | a equipe clica "Enviar por e-mail" na proposta | `number`, `client`, `validUntil`, `from` (quem fez a proposta) | link da proposta |
 | `cliente.contrato` | a equipe clica "Enviar por e-mail" no contrato | `number`, `client`, `contractor`, `from` | link para assinar |
+| `cliente.reajuste` | a equipe registra o reajuste anual com "Enviar o aditivo por e-mail" (ou reenvia pelo contrato) | `number`, `client`, `contractor`, `dueOn` (data-base), `startsOn` (mês do novo valor), `index` (IPCA em %), `previous`, `amount` (nova mensalidade), `text` (aditivo), `hash` | — |
 
 O código é a prova de identidade do aceite: o fluxo não guarda as execuções que deram certo
 (*Save successful executions* = não). Não copie o código para planilhas ou outros sistemas.

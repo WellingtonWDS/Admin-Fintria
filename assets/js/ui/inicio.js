@@ -51,6 +51,7 @@ export function renderInicio({ user, page }) {
   if (tem("tarefas")) blocoTarefas(kpis, paineis);
   if (tem("agenda")) blocoAgenda(kpis, paineis, hoje);
   if (tem("propostas") || tem("contratos")) blocoVendas(kpis, paineis, tem("propostas"), tem("contratos"));
+  if (tem("contratos")) blocoContratos(kpis, paineis);
   if (tem("tarefas")) blocoComunicacoes(kpis, paineis);
   if (tem("empresas")) blocoEmpresas(kpis);
   if (!kpis.children.length) kpis.remove();
@@ -298,6 +299,47 @@ async function blocoVendas(kpis, paineis, propostas, contratos) {
   itens.sort((a, b) => (a.quando > b.quando ? -1 : a.quando < b.quando ? 1 : 0));
   const ver = itens.slice(0, LIMITE);
   p.lista([...ver.map((x) => x.el), mais(itens.length, ver.length, "em andamento")].filter(Boolean), "Nada aguardando o cliente no momento.");
+}
+
+// Reajustes anuais a fazer (próximos 30 dias e atrasados) e projetos que terminam em 30 dias.
+async function blocoContratos(kpis, paineis) {
+  const k = kpi(kpis, { rotulo: "Reajustes a fazer", iconName: "signature", href: "#/m/contratos/reajustes" });
+  let d;
+  try {
+    d = await api("/api/contracts?due=30");
+  } catch {
+    return k.falhou();
+  }
+  const atrasados = d.adjustments.filter((x) => x.overdue).length;
+  k.definir(
+    d.adjustments.length,
+    atrasados ? `${atrasados} com a data-base vencida` : d.projects.length ? `${d.projects.length} projeto${d.projects.length > 1 ? "s" : ""} terminando` : "Próximos 30 dias",
+    atrasados ? "alerta" : "",
+  );
+  if (!d.adjustments.length && !d.projects.length) return;
+  const p = painel(paineis, { titulo: "Reajustes e fim de projetos", iconName: "signature", href: "#/m/contratos/reajustes", linkTexto: "Abrir" });
+  const itens = [
+    ...d.adjustments.map((x) => ({
+      quando: x.dueOn,
+      el: linha({
+        href: "#/m/contratos/reajustes",
+        titulo: x.tradeName || x.client || x.company || "—",
+        sub: `Reajuste do contrato nº ${x.number} · data-base ${formatarDataCurta(x.dueOn)}`,
+        badge: x.overdue ? h("span", { class: "badge badge-warn" }, "Atrasado") : h("span", { class: "badge" }, "Reajuste"),
+      }),
+    })),
+    ...d.projects.map((x) => ({
+      quando: x.endsOn,
+      el: linha({
+        href: `#/m/contratos/${x.contractId}`,
+        titulo: x.tradeName || x.client || x.company || "—",
+        sub: `Projeto (contrato nº ${x.number}) termina em ${formatarDataCurta(x.endsOn)}`,
+        badge: h("span", { class: "badge badge-brand" }, "Projeto"),
+      }),
+    })),
+  ].sort((a, b) => (a.quando < b.quando ? -1 : a.quando > b.quando ? 1 : 0));
+  const ver = itens.slice(0, LIMITE);
+  p.lista([...ver.map((x) => x.el), mais(itens.length, ver.length, "itens")].filter(Boolean), "");
 }
 
 async function blocoComunicacoes(kpis, paineis) {

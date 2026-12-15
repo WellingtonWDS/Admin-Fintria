@@ -72,9 +72,25 @@ Diferenças em relação ao contrato mensal:
   planilhas-modelo continuam da Fintria, e o cliente recebe uma licença de uso interno (11).
 - **Responsabilidade:** limitada ao valor total do projeto, exceto em caso de dolo ou culpa grave (10.3).
 
-**Atenção no sistema:** hoje, ao assinar qualquer contrato, o sistema ativa a empresa e grava o valor do
-contrato como **mensalidade** dela. Num contrato de projeto, isso está errado: o valor é único. Até o
-sistema tratar contratos de projeto de forma própria, confira a ficha da empresa depois da assinatura.
+**No sistema (Fase 10, migração 018):** no contrato, escolha a cobrança "Projeto". O valor do projeto e
+as parcelas (data e valor) ficam no contrato. A cláusula 8.2 do modelo lista as parcelas pelo campo
+`{{projeto.parcelas}}`. Sem parcelas, o valor vence de uma vez na data de início. Na assinatura, cada
+parcela (e a implantação, se houver) entra como **receita avulsa** da empresa na Rentabilidade, no mês do
+vencimento. A mensalidade, a tabela, o plano e o fim de contrato de uma empresa que já é cliente não mudam.
+
+## Reajuste anual e aditivo (migração 018)
+
+Em Contratos → **Reajustes e projetos** aparecem os contratos mensais com data-base (aniversário do
+início) nos próximos 30 dias e os atrasados. A equipe informa a variação do IPCA acumulada em 12 meses: o
+sistema não busca o índice, e variação negativa não reduz o valor (cláusula 6.4). O sistema gera o aditivo
+pelo modelo **"Reajuste anual (aditivo)"** (campos `{{reajuste.*}}`), guarda o texto com o hash e grava a
+nova mensalidade na ficha da empresa a partir do mês da data-base. Opcionalmente, manda o aditivo ao
+cliente por e-mail (n8n, mensagem `cliente.reajuste`). Um reajuste resolvido de outro jeito pode ser
+marcado como "tratado fora do sistema".
+
+O aditivo só formaliza um reajuste que já está previsto no contrato, por isso não pede nova assinatura.
+Peça ao advogado para confirmar que o aviso por e-mail basta. Se não bastar, o aditivo pode ser enviado
+como um contrato comum para aceite.
 
 ## Contratação eletrônica
 

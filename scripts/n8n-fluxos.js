@@ -202,7 +202,10 @@ switch (b.type) {
   case 'contrato.assinado':
     titulo = 'Contrato nº ' + d.number + ' assinado: ' + (d.company || '');
     corpo = p(ola) + p('<b>' + esc(d.name) + '</b> assinou o contrato nº ' + esc(d.number) + '.') +
-      p((d.newCompany ? 'A empresa <b>' + esc(d.company) + '</b> foi criada como ativa' : 'A empresa <b>' + esc(d.company) + '</b> passou para ativa') + ', com mensalidade de ' + moeda(d.monthly) + ' a partir de ' + dataBr(d.startDate) + '.') +
+      p((d.newCompany ? 'A empresa <b>' + esc(d.company) + '</b> foi criada como ativa' : 'A empresa <b>' + esc(d.company) + '</b> passou para ativa') +
+        (d.billing === 'projeto'
+          ? '. É um projeto de ' + moeda(d.monthly) + ', com início em ' + dataBr(d.startDate) + (d.endDate ? ' e fim em ' + dataBr(d.endDate) : '') + '; as parcelas entraram como receitas avulsas na Rentabilidade.'
+          : ', com mensalidade de ' + moeda(d.monthly) + ' a partir de ' + dataBr(d.startDate) + '.')) +
       p('Confira a ficha da empresa (equipe, rotinas e acessos).') + botao(b.link, 'Abrir o contrato');
     break;
   case 'cliente.codigo':
@@ -226,6 +229,16 @@ switch (b.type) {
     corpo = p(ola) + p('O contrato nº ' + esc(d.number) + ' entre <b>' + esc(d.client) + '</b> e ' + esc(d.contractor || 'a Fintria') + ' está pronto.') +
       p('Leia o texto no link. Para assinar, informe seu nome e CPF e confirme com o código que enviaremos para este e-mail.') + botao(b.link, 'Ler e assinar o contrato');
     rodape = 'Você recebeu este e-mail porque foi indicado(a) como responsável pela assinatura.';
+    break;
+  case 'cliente.reajuste':
+    destino = 'cliente';
+    titulo = 'Reajuste anual do contrato nº ' + d.number;
+    corpo = p(ola) + p('Conforme o contrato nº ' + esc(d.number) + ' entre <b>' + esc(d.client) + '</b> e ' + esc(d.contractor || 'a Fintria') + ', a mensalidade é reajustada a cada 12 meses pela variação do IPCA.') +
+      p('Variação do IPCA no período: <b>' + esc(String(d.index).replace('.', ',')) + '%</b>.<br>Mensalidade: de ' + moeda(d.previous) + ' para <b>' + moeda(d.amount) + '</b>, a partir de ' + dataBr(d.startsOn) + '.') +
+      p('Segue o aditivo de reajuste:') +
+      '<div style="white-space:pre-wrap;font-size:13px;line-height:1.5;background:' + COR.fundo + ';border:1px solid ' + COR.borda + ';border-radius:8px;padding:14px;margin:0 0 14px">' + esc(String(d.text || '').replace(/^#\s+/gm, '')) + '</div>' +
+      p('Em caso de dúvida, é só responder a este e-mail.');
+    rodape = 'Você recebeu este e-mail porque é o contato de assinatura do contrato.';
     break;
   default:
     destino = 'ignorar';

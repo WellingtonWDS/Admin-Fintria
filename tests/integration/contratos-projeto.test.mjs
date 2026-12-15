@@ -1,0 +1,273 @@
+// Fase 10 contra PostgreSQL + PostgREST reais: contrato de projeto (valor vira receita avulsa,
+// sem mensalidade), reajuste anual (aditivo, nova mensalidade e e-mail ao cliente pelo n8n) e a
+// lista de reajustes a fazer e projetos terminando.
+import { after, before, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { createServer } from "node:http";
+import { createDevServer } from "../../scripts/serve.js";
+import { client, startDb } from "../helpers/db-harness.mjs";
+import { empresaVazia } from "../../assets/js/shared/empresas.js";
+import { hojeBrasil, somarDias } from "../../assets/js/shared/tarefas.js";
+
+let db, server, base, admin, webhook, vend, leitor, anon, setup;
+const SENHA = "Provisoria123";
+const hoje = hojeBrasil();
+const recebidos = [];
+const CPF = "52998224725";
+const sem = (t) => String(t).replace(/ /g, " ");
+
+before(async () => {
+  db = await startDb({ adminEmail: "admin@teste.local", adminPassword: "SenhaAdmin123" });
+  webhook = createServer((req, res) => {
+    let corpo = "";
+    req.on("data", (c) => (corpo += c));
+    req.on("end", () => {
+      recebidos.push(JSON.parse(corpo));
+      res.writeHead(200).end("{}");
+    });
+  });
+  await new Promise((ok) => webhook.listen(0, "127.0.0.1", ok));
+  const env = {
+    AUTH_SESSION_SECRET: randomBytes(32).toString("hex"),
+    DB_API_URL: db.apiUrl,
+    DB_JWT_SECRET: db.jwtSecret,
+    DB_ALLOW_LOCAL_HTTP: "true",
+    N8N_SECRET: randomBytes(32).toString("hex"),
+    N8N_WEBHOOK_URL: `http://127.0.0.1:${webhook.address().port}/webhook/fintria`,
+  };
+  server = createDevServer({ env });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  base = `http://127.0.0.1:${server.address().port}`;
+  env.APP_ORIGIN = base;
+  admin = client(base);
+  anon = client(base);
+  assert.equal((await admin.login("admin@teste.local", "SenhaAdmin123")).status, 200);
+  vend = await usuario("vendas@teste.local", [{ key: "contratos", access: "write" }]);
+  leitor = await usuario("leitor@teste.local", [{ key: "contratos", access: "read" }]);
+  setup = (await vend.request("/api/contracts?setup=1")).data;
+  const s = await vend.request("/api/contracts", {
+    action: "settings",
+    revision: setup.settings.revision,
+    doc: { legalName: "Fintria Gestão Financeira Ltda", document: "11.444.777/0001-61", address: "Rua A, 1, Centro, Curitiba/PR", representative: "Responsável", city: "Curitiba", forum: "Curitiba/PR", email: "" },
+  });
+  assert.equal(s.status, 200, s.text);
+  setup = (await vend.request("/api/contracts?setup=1")).data;
+});
+after(() => {
+  server?.close();
+  webhook?.close();
+  db?.stop();
+});
+
+async function usuario(email, modules) {
+  const r = await admin.request("/api/users", { action: "create", name: email.split("@")[0], email, password: SENHA, modules });
+  assert.equal(r.status, 201, r.text);
+  const c = client(base);
+  assert.equal((await c.login(email, SENHA)).status, 200);
+  return Object.assign(c, { id: r.data.user.id });
+}
+const pub = (body) => anon.request("/api/public", body);
+const modelo = (nome) => setup.templates.find((t) => t.name.startsWith(nome)).id;
+const endereco = { cep: "80000000", street: "Rua das Flores", number: "100", complement: "", district: "Centro", city: "Curitiba", state: "PR" };
+
+// Cria, envia e assina um contrato; devolve o contrato assinado.
+async function assinado(doc) {
+  const r = await vend.request("/api/contracts", { action: "save", contract: doc });
+  assert.equal(r.status, 201, r.text);
+  const e = await vend.request("/api/contracts", { action: "send", id: r.data.contract.id, revision: r.data.contract.revision });
+  assert.equal(e.status, 200, e.text);
+  const c = e.data.contract;
+  assert.equal((await pub({ action: "code", token: c.token })).status, 200);
+  const codigo = recebidos.findLast((x) => x.type === "cliente.codigo").data.code;
+  const ok = await pub({ action: "sign", token: c.token, code: codigo, name: "Pessoa Teste", cpf: CPF, hash: c.hash, agree: true });
+  assert.equal(ok.status, 200, ok.text);
+  return (await vend.request(`/api/contracts?id=${c.id}`)).data.contract;
+}
+const receitas = (empresa) =>
+  db
+    .psql(`SELECT month || '|' || amount || '|' || description FROM adm_private.company_extra_revenue WHERE company_id = '${empresa}' ORDER BY month, amount, description`)
+    .split("\n")
+    .filter(Boolean);
+
+describe("contratos: projeto e reajuste anual", () => {
+  test("projeto: parcelas viram receita avulsa e não há mensalidade", async () => {
+    const fim = somarDias(hoje, 60);
+    const doc = {
+      templateId: modelo("Projeto"),
+      client: { kind: "pj", document: "11.222.333/0001-81", legalName: "Loja Exemplo Ltda", address: endereco },
+      signer: { name: "Ana Teste", email: "ana@loja.test" },
+      terms: {
+        billing: "projeto",
+        planName: "Precificação",
+        services: ["Diagnóstico", "Tabela de preços"],
+        monthly: 6000,
+        setupFee: 0,
+        startDate: hoje,
+        termMonths: 1,
+        installments: [
+          { dueDate: hoje, amount: 3000 },
+          { dueDate: fim, amount: 2000 },
+        ],
+      },
+    };
+    // Soma das parcelas diferente do valor: não envia.
+    const r = await vend.request("/api/contracts", { action: "save", contract: doc });
+    assert.equal(r.status, 201, r.text);
+    assert.equal(r.data.contract.terms.billing, "projeto");
+    const falta = await vend.request("/api/contracts", { action: "send", id: r.data.contract.id, revision: r.data.contract.revision });
+    assert.equal(falta.status, 400);
+    assert.match(falta.data.error, /soma/);
+
+    doc.terms.installments[1].amount = 3000;
+    const c = await assinado(doc);
+    assert.equal(c.status, "assinado");
+    const texto = sem(c.body);
+    assert.ok(texto.includes("R$ 6.000,00 (seis mil reais)"));
+    assert.ok(texto.includes(`2ª parcela: R$ 3.000,00, com vencimento em ${fim.split("-").reverse().join("/")}`));
+    assert.ok(!texto.includes("{{"));
+
+    const emp = (await admin.request(`/api/companies?id=${c.companyId}`)).data.company;
+    assert.equal(emp.status, "ativa");
+    assert.deepEqual(emp.fees, [], "projeto não vira mensalidade");
+    assert.deepEqual(receitas(c.companyId), [
+      `${hoje.slice(0, 7)}-01|3000.00|Contrato nº ${c.number} — parcela 1/2 (vence ${hoje.split("-").reverse().join("/")})`,
+      `${fim.slice(0, 7)}-01|3000.00|Contrato nº ${c.number} — parcela 2/2 (vence ${fim.split("-").reverse().join("/")})`,
+    ]);
+
+    // Projeto termina em menos de 30 dias: aparece na lista; leitor vê, mas não edita.
+    const d = (await leitor.request("/api/contracts?due=30")).data;
+    assert.equal(d.canEdit, false);
+    const p = d.projects.find((x) => x.contractId === c.id);
+    assert.ok(p, "projeto terminando aparece");
+    assert.equal(p.amount, 6000);
+    assert.ok(!d.adjustments.some((x) => x.contractId === c.id), "projeto não tem reajuste");
+    assert.equal((await vend.request("/api/contracts", { action: "adjustSkip", id: c.id, due: hoje })).status, 409);
+  });
+
+  test("projeto de empresa que já tem mensalidade: não mexe na mensalidade nem no plano", async () => {
+    const e = await admin.request("/api/companies", {
+      action: "save",
+      id: null,
+      revision: null,
+      company: { ...empresaVazia(), document: "11444777000161", legalName: "Clínica Vida Ltda", status: "ativa", contractEnd: "2030-12-31", fees: [{ startsOn: "2026-01", amount: 1200, note: "" }] },
+    });
+    assert.equal(e.status, 201, e.text);
+    const id = e.data.company.id;
+    const c = await assinado({
+      templateId: modelo("Projeto"),
+      client: { kind: "pj", document: "11.444.777/0001-61", legalName: "Clínica Vida Ltda", address: endereco },
+      signer: { name: "João Teste", email: "joao@clinica.test" },
+      terms: { billing: "projeto", planName: "Precificação", services: ["Diagnóstico"], monthly: 4500, setupFee: 500, startDate: hoje, termMonths: 3, installments: [] },
+    });
+    assert.equal(c.companyId, id);
+    const emp = (await admin.request(`/api/companies?id=${id}`)).data.company;
+    assert.deepEqual(emp.fees.map((f) => [f.startsOn, Number(f.amount)]), [["2026-01", 1200]]);
+    assert.equal(emp.contractEnd, "2030-12-31");
+    const mes = `${hoje.slice(0, 7)}-01`;
+    assert.deepEqual(receitas(id), [`${mes}|500.00|Contrato nº ${c.number} — implantação`, `${mes}|4500.00|Contrato nº ${c.number} — projeto (vence ${hoje.split("-").reverse().join("/")})`]);
+    assert.ok(await esperar(() => recebidos.some((x) => x.type === "contrato.assinado" && x.data.number === c.number)));
+    assert.equal(recebidos.find((x) => x.type === "contrato.assinado" && x.data.number === c.number).data.billing, "projeto");
+  });
+
+  test("reajuste anual: lista, aditivo, nova mensalidade e aviso ao cliente", async () => {
+    // Início no dia 1º deste mês, um ano atrás: a data-base é o dia 1º deste mês (já chegou).
+    const [a, m] = hoje.split("-");
+    const inicio = `${Number(a) - 1}-${m}-01`;
+    const dataBase = `${a}-${m}-01`;
+    const c = await assinado({
+      templateId: modelo("BPO Financeiro"),
+      client: { kind: "pj", document: "33.444.555/0001-81", legalName: "Mercado Bom Preço", address: endereco },
+      signer: { name: "Rita Teste", email: "rita@mercado.test" },
+      terms: { billing: "mensal", planName: "Essencial", services: ["Contas a pagar"], monthly: 1500.5, setupFee: 0, startDate: inicio, dueDay: 10, termMonths: 12 },
+    });
+    const emp0 = (await admin.request(`/api/companies?id=${c.companyId}`)).data.company;
+    assert.deepEqual(emp0.fees.map((f) => [f.startsOn, Number(f.amount)]), [[inicio.slice(0, 7), 1500.5]]);
+
+    let d = (await vend.request("/api/contracts?due=30")).data;
+    const item = d.adjustments.find((x) => x.contractId === c.id);
+    assert.ok(item, "reajuste aparece na lista");
+    assert.equal(item.dueOn, dataBase);
+    assert.equal(item.currentAmount, 1500.5);
+    assert.equal(d.emailReady, true);
+
+    // Leitor não registra; índice inválido; modelo obrigatório.
+    const aditivo = modelo("Reajuste anual");
+    assert.equal((await leitor.request("/api/contracts", { action: "adjust", id: c.id, due: dataBase, pct: 4.5, templateId: aditivo })).status, 403);
+    assert.equal((await vend.request("/api/contracts", { action: "adjust", id: c.id, due: dataBase, pct: 200, templateId: aditivo })).status, 400);
+    assert.equal((await vend.request("/api/contracts", { action: "adjust", id: c.id, due: dataBase, pct: 4.5, templateId: null })).status, 400);
+
+    const r = await vend.request("/api/contracts", { action: "adjust", id: c.id, due: dataBase, pct: "4,5", templateId: aditivo, notify: true });
+    assert.equal(r.status, 201, r.text);
+    assert.equal(r.data.emailError, null);
+    const aj = r.data.adjustment;
+    assert.equal(aj.oldAmount, 1500.5);
+    assert.equal(aj.newAmount, 1568.02);
+    assert.equal(aj.startsOn, dataBase);
+    assert.ok(aj.notifiedAt);
+    const corpo = sem(aj.body);
+    assert.ok(corpo.includes("de R$ 1.500,50 para R$ 1.568,02 (mil quinhentos e sessenta e oito reais e dois centavos)"), corpo);
+    assert.ok(corpo.includes("4,50%"));
+    assert.ok(!corpo.includes("{{"));
+
+    const msg = recebidos.findLast((x) => x.type === "cliente.reajuste");
+    assert.equal(msg.recipient.email, "rita@mercado.test");
+    assert.equal(msg.data.amount, 1568.02);
+    assert.equal(msg.data.previous, 1500.5);
+    assert.equal(msg.data.index, 4.5);
+    assert.equal(msg.data.text, aj.body);
+
+    // Nova mensalidade com vigência no mês da data-base; a anterior continua no histórico.
+    const emp = (await admin.request(`/api/companies?id=${c.companyId}`)).data.company;
+    assert.deepEqual(
+      emp.fees.map((f) => [f.startsOn, Number(f.amount)]),
+      [
+        [inicio.slice(0, 7), 1500.5],
+        [dataBase.slice(0, 7), 1568.02],
+      ],
+    );
+
+    // Saiu da lista; repetir dá 409; histórico no contrato, com a próxima data-base.
+    d = (await vend.request("/api/contracts?due=30")).data;
+    assert.ok(!d.adjustments.some((x) => x.contractId === c.id));
+    assert.equal((await vend.request("/api/contracts", { action: "adjust", id: c.id, due: dataBase, pct: 4.5, templateId: aditivo })).status, 409);
+    const h = (await vend.request(`/api/contracts?adjustments=${c.id}`)).data;
+    assert.equal(h.items.length, 1);
+    assert.equal(h.next, `${Number(a) + 1}-${m}-01`);
+    // Próxima data-base ainda longe: não registra.
+    assert.equal((await vend.request("/api/contracts", { action: "adjustSkip", id: c.id, due: h.next })).status, 400);
+
+    // Reenviar o aviso.
+    const n = await vend.request("/api/contracts", { action: "adjustNotify", id: c.id, adjustment: aj.id });
+    assert.equal(n.status, 200, n.text);
+  });
+
+  test("reajuste com variação negativa não reduz e pode ser marcado como tratado fora", async () => {
+    const [a, m] = hoje.split("-");
+    const inicio = `${Number(a) - 2}-${m}-01`;
+    const c = await assinado({
+      templateId: modelo("BPO Financeiro"),
+      client: { kind: "pj", document: "11.222.333/0001-81", legalName: "Loja Exemplo Ltda", address: endereco },
+      signer: { name: "Ana Teste", email: "ana@loja.test" },
+      terms: { billing: "mensal", planName: "Essencial", services: ["Contas a pagar"], monthly: 1000, setupFee: 0, startDate: inicio, dueDay: 10, termMonths: 0 },
+    });
+    // Duas datas-base passaram: a mais antiga vem primeiro.
+    let item = (await vend.request("/api/contracts?due=30")).data.adjustments.find((x) => x.contractId === c.id);
+    assert.equal(item.dueOn, `${Number(a) - 1}-${m}-01`);
+    assert.equal(item.overdue, true);
+    const s = await vend.request("/api/contracts", { action: "adjustSkip", id: c.id, due: item.dueOn });
+    assert.equal(s.status, 200, s.text);
+    assert.equal(s.data.adjustment.skipped, true);
+    item = (await vend.request("/api/contracts?due=30")).data.adjustments.find((x) => x.contractId === c.id);
+    assert.equal(item.dueOn, `${a}-${m}-01`);
+    const r = await vend.request("/api/contracts", { action: "adjust", id: c.id, due: item.dueOn, pct: -1.2, templateId: modelo("Reajuste anual"), notify: false });
+    assert.equal(r.status, 201, r.text);
+    assert.equal(r.data.adjustment.newAmount, 1000);
+    assert.equal(r.data.adjustment.notifiedAt, null);
+  });
+});
+
+const esperar = async (fn) => {
+  for (let i = 0; i < 50 && !fn(); i++) await new Promise((ok) => setTimeout(ok, 50));
+  return fn();
+};

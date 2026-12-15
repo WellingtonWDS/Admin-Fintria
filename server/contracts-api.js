@@ -2,6 +2,8 @@
 // GET  [?status=rascunho|enviado|assinado|cancelado|todos]   lista
 //      ?id=<uuid>                                           um contrato (com modelo e dados da contratada)
 //      ?setup=1                                             modelos e dados da contratada
+//      ?due=30                                              reajustes a fazer e projetos terminando (dias à frente)
+//      ?adjustments=<uuid>                                  reajustes de um contrato
 // POST {action:"save", id?, revision?, contract}       cria ou altera um rascunho
 //      {action:"fromProposal", proposal}               rascunho a partir de uma proposta
 //      {action:"send", id, revision}                   monta o texto final, calcula o hash e cria o link
@@ -9,13 +11,27 @@
 //      {action:"email", id}                            manda o link a quem assina, pelo n8n
 //      {action:"settings", revision, doc}              dados da contratada (Fintria)
 //      {action:"template", id?, revision?, name, body, active}
+//      {action:"adjust", id, due, pct, templateId, notify}  reajuste anual: aditivo + nova mensalidade
+//      {action:"adjustSkip", id, due}                  reajuste tratado fora do sistema
+//      {action:"adjustNotify", id, adjustment}         manda o aditivo ao cliente, pelo n8n
 import { createHash } from "node:crypto";
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
 import { mensagemN8n, webhookConfigurado } from "./n8n.js";
 import { novoToken, origemDe, revisao, uuid, validar } from "./proposals-api.js";
 import { readSession } from "./session.js";
-import { camposDoContrato, contratoVazio, montarContrato, pendenciasDoContrato, validarContratada, validarContrato, validarModelo } from "../assets/js/shared/contratos.js";
+import {
+  camposDoContrato,
+  contratoVazio,
+  montarContrato,
+  pendenciasDoContrato,
+  percentualValido,
+  validarContratada,
+  validarContrato,
+  validarModelo,
+  valorReajustado,
+} from "../assets/js/shared/contratos.js";
+import { isoValida } from "../assets/js/shared/tarefas.js";
 import { planoDaProposta } from "../assets/js/shared/propostas.js";
 import { hojeBrasil } from "../assets/js/shared/tarefas.js";
 
@@ -26,6 +42,46 @@ const docDe = (c) => ({ client: c.client, signer: c.signer, terms: c.terms });
 export function textoDoContrato(c, hoje) {
   const dados = validarContrato({ ...c.doc, proposalId: c.proposalId, companyId: c.companyId, templateId: c.templateId });
   return montarContrato(c.template.body, camposDoContrato({ numero: c.number, ...dados }, c.settings, hoje));
+}
+
+// Texto do aditivo de reajuste (mesmos campos do contrato + reajuste.*).
+export function textoDoAditivo(c, modelo, reajuste, hoje) {
+  const dados = validarContrato({ ...c.doc, proposalId: c.proposalId, companyId: c.companyId, templateId: c.templateId });
+  return montarContrato(modelo.body, camposDoContrato({ numero: c.number, ...dados }, c.settings, hoje, reajuste));
+}
+
+const dataIso = (v, rotulo) => {
+  if (typeof v !== "string" || !isoValida(v)) throw new HttpError(`${rotulo}: data inválida.`, 400);
+  return v;
+};
+
+function modeloPadrao(modelos, projeto) {
+  const ativos = modelos.filter((t) => t.active && !/reajuste|aditivo/i.test(t.name));
+  return (ativos.find((t) => /projeto/i.test(t.name) === projeto) || ativos[0])?.id || null;
+}
+
+// Manda o aditivo a quem assinou o contrato. Devolve o reajuste marcado como avisado.
+async function avisarReajuste(deps, rpc, c, a) {
+  if (!webhookConfigurado(deps.env)) throw new HttpError("Envio de e-mail indisponível: a integração com o n8n não está configurada.", 503);
+  if (!c.signer?.email) throw new HttpError("O contrato não tem e-mail de quem assina.", 400);
+  const ok = await mensagemN8n(deps, {
+    type: "cliente.reajuste",
+    recipient: { name: c.signer.name, email: c.signer.email },
+    data: {
+      number: c.number,
+      client: c.client.legalName,
+      contractor: c.settings?.legalName || "",
+      dueOn: a.dueOn,
+      startsOn: a.startsOn,
+      index: Number(a.indexPct),
+      previous: Number(a.oldAmount),
+      amount: Number(a.newAmount),
+      text: a.body,
+      hash: a.hash,
+    },
+  });
+  if (!ok) throw new HttpError("O n8n não confirmou o envio. Tente de novo.", 503);
+  return rpc("contract_adjustment_notified", { p_id: a.id, p_to: c.signer.email });
 }
 
 export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now }) {
@@ -41,6 +97,12 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
         const p = new URL(request.url).searchParams;
         if (p.get("id")) return json({ contract: await rpc("contract_get", { p_id: uuid(p.get("id"), "Contrato") }), emailReady: webhookConfigurado(env) });
         if (p.get("setup")) return json(await rpc("contract_setup"));
+        if (p.get("due")) {
+          const dias = Number(p.get("due"));
+          if (!Number.isInteger(dias) || dias < 0 || dias > 366) throw new HttpError("Prazo inválido.", 400);
+          return json({ ...(await rpc("contract_adjustments_due", { p_days: dias })), emailReady: webhookConfigurado(env) });
+        }
+        if (p.get("adjustments")) return json(await rpc("contract_adjustments_list", { p_contract: uuid(p.get("adjustments"), "Contrato") }));
         const status = p.get("status") || "todos";
         if (!["rascunho", "enviado", "assinado", "cancelado", "todos"].includes(status)) throw new HttpError("Situação inválida.", 400);
         return json(await rpc("contracts_list", { p_status: status }));
@@ -69,7 +131,8 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
           ...base,
           proposalId: p.id,
           companyId: p.companyId,
-          templateId: setup.templates.find((t) => t.active)?.id || null,
+          // Modelo do tipo de cobrança (projeto ou mensal); nunca o de aditivo de reajuste.
+          templateId: modeloPadrao(setup.templates, p.snapshot?.public?.modalidade === "projeto"),
           client: { ...base.client, ...p.client, address: base.client.address },
           signer: { name: p.client.contactName || (p.client.kind === "pf" ? p.client.legalName : ""), email: p.client.email || "" },
           terms: {
@@ -78,6 +141,7 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
             planId: plano?.id || null,
             planName: plano?.nome || "",
             services: plano ? [...plano.servicos.map((s) => s.nome), ...plano.extras] : [],
+            billing: p.snapshot?.public?.modalidade === "projeto" ? "projeto" : "mensal",
             monthly: plano?.preco || null,
             // Implantação do plano + serviços avulsos da proposta (cobranças únicas).
             setupFee: Math.round(((plano?.implantacao || 0) + (p.snapshot?.public?.totalAvulsos || 0)) * 100) / 100,
@@ -117,6 +181,49 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
         );
         if (!ok) throw new HttpError("O n8n não confirmou o envio. Tente de novo ou copie o link.", 503);
         return json({ ok: true });
+      }
+      if (body.action === "adjust" || body.action === "adjustSkip") {
+        const c = await rpc("contract_get", { p_id: uuid(body.id, "Contrato") });
+        if (!c.canEdit) throw new HttpError("Você não tem permissão para isso.", 403);
+        const due = dataIso(body.due, "Data-base");
+        if (body.action === "adjustSkip") {
+          const adjustment = await rpc("contract_adjust", { p_contract: c.id, p_due: due, p_skip: true, p_pct: null, p_new: null, p_template: null, p_body: null, p_hash: null });
+          return json({ adjustment });
+        }
+        const pct = validar(percentualValido, body.pct);
+        const setup = await rpc("contract_setup");
+        const modelo = setup.templates.find((t) => t.id === body.templateId);
+        if (!modelo) throw new HttpError("Escolha o modelo do aditivo.", 400);
+        const pendente = (await rpc("contract_adjustments_due", { p_days: 30 })).adjustments.find((x) => x.contractId === c.id && x.dueOn === due);
+        if (!pendente) throw new HttpError("Este reajuste não está na lista dos próximos 30 dias. Recarregue a página.", 409);
+        const reajuste = { dueOn: due, pct, oldAmount: Number(pendente.currentAmount), newAmount: valorReajustado(pendente.currentAmount, pct) };
+        const texto = textoDoAditivo(c, modelo, reajuste, hojeBrasil(new Date(now())));
+        let adjustment = await rpc("contract_adjust", {
+          p_contract: c.id,
+          p_due: due,
+          p_skip: false,
+          p_pct: pct,
+          p_new: reajuste.newAmount,
+          p_template: modelo.id,
+          p_body: texto,
+          p_hash: hashDoTexto(texto),
+        });
+        let aviso = null;
+        if (body.notify === true) {
+          try {
+            adjustment = { ...adjustment, ...(await avisarReajuste({ env, fetchImpl, now }, rpc, c, adjustment)) };
+          } catch (e) {
+            aviso = e.message;
+          }
+        }
+        return json({ adjustment, emailError: aviso }, 201);
+      }
+      if (body.action === "adjustNotify") {
+        const c = await rpc("contract_get", { p_id: uuid(body.id, "Contrato") });
+        if (!c.canEdit) throw new HttpError("Você não tem permissão para isso.", 403);
+        const a = (await rpc("contract_adjustments_list", { p_contract: c.id })).items.find((x) => x.id === body.adjustment);
+        if (!a || a.skipped) throw new HttpError("Reajuste não encontrado.", 404);
+        return json({ adjustment: await avisarReajuste({ env, fetchImpl, now }, rpc, c, a) });
       }
       if (body.action === "settings") {
         return json({ settings: await rpc("contract_settings_save", { p_revision: revisao(body.revision), p_doc: validar(validarContratada, body.doc) }) });

@@ -182,7 +182,7 @@ configuração.
 As fases 0 a 9 estão concluídas. As próximas (10 a 17) estão na ordem sugerida: primeiro o que
 protege os dados, depois o que usa os dados que já existem. A ordem pode mudar conforme o uso.
 
-### 🔜 Fase 10 — Contratos: projeto e reajuste anual
+### ✅ Fase 10 — Contratos: projeto e reajuste anual (migração 018)
 Objetivo: o contrato gerar os dados certos e não perder a data do reajuste.
 - Contrato de projeto: ao assinar, o valor vira **receita avulsa** (pagamento único, ou parcelas
   com vencimento), e não mensalidade; a tela do contrato mostra "Valor do projeto" em vez de
@@ -191,6 +191,12 @@ Objetivo: o contrato gerar os dados certos e não perder a data do reajuste.
   30 dias, cálculo do novo valor pelo índice informado, aditivo gerado do modelo e aviso ao
   cliente por e-mail (n8n). O novo valor entra na mensalidade com vigência a partir da data.
 - Aviso no painel inicial: reajustes a fazer e contratos de projeto perto do fim do prazo.
+- Feito: cobrança "Mensal" ou "Projeto" no contrato (vem da modalidade da tabela da proposta);
+  projeto com valor, parcelas e campo `{{projeto.parcelas}}`; na assinatura, parcelas e implantação viram
+  receitas avulsas da Rentabilidade (implantação também nos mensais). Aba Contratos › Reajustes e
+  projetos: índice informado pela equipe, aditivo do modelo "Reajuste anual (aditivo)" com hash, nova
+  mensalidade a partir do mês da data-base, e-mail `cliente.reajuste` pelo n8n, opção "tratado fora do
+  sistema" e histórico no contrato. Painel inicial: indicador e lista de reajustes e fim de projetos.
 
 ### ⏳ Fase 11 — Segurança e cópia de segurança
 Objetivo: proteger o acesso e não perder dados se a VPS falhar.
