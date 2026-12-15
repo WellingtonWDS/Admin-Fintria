@@ -10,7 +10,8 @@ const SISTEMA = "https://admin.fintria.com.br";
 // Remetente de cada assunto ("Nome <endereço>"). Cada endereço precisa estar em "Enviar e-mail
 // como" na conta da credencial SMTP (ver docs/n8n.md). Editáveis no nó Configuração.
 const REMETENTES = [
-  ["remetenteSistema", "Fintria <no-reply@fintria.com.br>"], // avisos à equipe, resumo, lembretes, código
+  ["remetenteEquipe", "Fintria Admin <admin@fintria.com.br>"], // avisos à equipe, resumo diário, lembretes de tempo
+  ["remetenteSistema", "Fintria <no-reply@fintria.com.br>"], // código para assinar (cliente, sem resposta)
   ["remetenteComercial", "Fintria Comercial <comercial@fintria.com.br>"], // proposta
   ["remetenteContratos", "Fintria Comercial <comercial@fintria.com.br>"], // contrato para assinar e cópia assinada
   ["remetenteFinanceiro", "Fintria Financeiro <financeiro@fintria.com.br>"], // reajuste
@@ -109,7 +110,7 @@ function chamada(f, prefixo, x, y, corpoExpr) {
 }
 
 // Send Email (SMTP), em HTML. O remetente vem de $json.de (escolhido pelo assunto) ou, se vazio,
-// do remetenteSistema da Configuração. O Gmail só aceita um remetente cadastrado em "Enviar
+// do remetenteEquipe da Configuração (resumo e lembretes). O Gmail só aceita um remetente cadastrado em "Enviar
 // e-mail como" na conta da credencial; um endereço não cadastrado sai como a própria conta.
 const enviarEmail = (f, name, pos) =>
   no(
@@ -119,7 +120,7 @@ const enviarEmail = (f, name, pos) =>
     2.1,
     pos,
     {
-      fromEmail: "={{ $json.de || $('Configuração').first().json.remetenteSistema }}",
+      fromEmail: "={{ $json.de || $('Configuração').first().json.remetenteEquipe }}",
       toEmail: "={{ $json.para }}",
       subject: "={{ $json.assunto }}",
       emailFormat: "html",
@@ -172,7 +173,7 @@ const r = b.recipient || {};
 const ola = r.name ? 'Olá, ' + esc(String(r.name).split(' ')[0]) + '!' : 'Olá!';
 const prioridade = { alta: 'alta', media: 'média', baixa: 'baixa' };
 let destino = 'equipe';
-let de = 'remetenteSistema';
+let de = 'remetenteEquipe';
 let titulo = '';
 let corpo = '';
 let rodape = '';
@@ -213,6 +214,7 @@ switch (b.type) {
     break;
   case 'cliente.codigo':
     destino = 'cliente';
+    de = 'remetenteSistema';
     titulo = 'Seu código para assinar o contrato nº ' + d.number;
     corpo = p(ola) + p('Use o código abaixo para confirmar a assinatura do contrato nº ' + esc(d.number) + (d.contractor ? ' com <b>' + esc(d.contractor) + '</b>' : '') + '.') +
       '<p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:20px 0;color:' + COR.primaria + '">' + esc(d.code) + '</p>' +
@@ -267,7 +269,7 @@ switch (b.type) {
 if (!r.email) destino = 'ignorar';
 const html = destino === 'ignorar' ? '' : layout(titulo, corpo, rodape);
 const cfg = $('Configuração').first().json;
-return { json: { destino, tipo: b.type || '', id: b.id ?? null, de: cfg[de] || cfg.remetenteSistema || '', para: r.name ? r.name.replace(/[<>",]/g, '') + ' <' + r.email + '>' : r.email, assunto: titulo, html } };
+return { json: { destino, tipo: b.type || '', id: b.id ?? null, de: cfg[de] || cfg.remetenteEquipe || '', para: r.name ? r.name.replace(/[<>",]/g, '') + ' <' + r.email + '>' : r.email, assunto: titulo, html } };
 `;
   const assinaturaHeader = "String($json.headers['x-fintria-signature'] || '')";
   const nos = [

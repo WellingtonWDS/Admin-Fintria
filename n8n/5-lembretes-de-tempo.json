@@ -40,6 +40,12 @@
               "type": "string"
             },
             {
+              "id": "e1bb92e4-a95a-4a2b-8c8b-eaeb9068948f",
+              "name": "remetenteEquipe",
+              "value": "Fintria Admin <admin@fintria.com.br>",
+              "type": "string"
+            },
+            {
               "id": "f5ba0b4b-7280-4f09-88e3-2e68a27a8b89",
               "name": "remetenteSistema",
               "value": "Fintria <no-reply@fintria.com.br>",
@@ -180,7 +186,7 @@
         300
       ],
       "parameters": {
-        "fromEmail": "={{ $json.de || $('Configuração').first().json.remetenteSistema }}",
+        "fromEmail": "={{ $json.de || $('Configuração').first().json.remetenteEquipe }}",
         "toEmail": "={{ $json.para }}",
         "subject": "={{ $json.assunto }}",
         "emailFormat": "html",

@@ -60,7 +60,8 @@ Cada assunto sai de um endereço, definido no nó **Configuração** dos fluxos 
 
 | Campo | Padrão | Usado em |
 |---|---|---|
-| `remetenteSistema` | `Fintria <no-reply@fintria.com.br>` | avisos à equipe, resumo diário, lembretes de tempo e código para assinar |
+| `remetenteEquipe` | `Fintria Admin <admin@fintria.com.br>` | avisos à equipe, resumo diário e lembretes de tempo (tudo do sistema interno) |
+| `remetenteSistema` | `Fintria <no-reply@fintria.com.br>` | código para assinar o contrato (vai ao cliente e não espera resposta) |
 | `remetenteComercial` | `Fintria Comercial <comercial@fintria.com.br>` | link da proposta |
 | `remetenteContratos` | `Fintria Comercial <comercial@fintria.com.br>` | contrato para assinar e cópia do contrato assinado (troque por `legal@` se criar esse endereço) |
 | `remetenteFinanceiro` | `Fintria Financeiro <financeiro@fintria.com.br>` | aditivo de reajuste |
@@ -73,9 +74,11 @@ As respostas do cliente vão para o próprio remetente (ou para `responderPara`,
    verificação em duas etapas nela e crie uma **senha de app** em
    *Conta do Google › Segurança › Senhas de app* (no Workspace, o administrador precisa permitir).
 2. Nessa conta, em **Gmail › Configurações › Contas › Enviar e-mail como**, adicione cada
-   endereço da tabela (`no-reply@`, `comercial@`, `financeiro@`…). Se o endereço for alias da
+   endereço da tabela (`admin@`, `no-reply@`, `comercial@`, `financeiro@`…). Se o endereço for alias da
    própria conta, a confirmação é imediata; se for de outra caixa ou grupo, chega um e-mail de
-   confirmação nele.
+   confirmação nele. **Grupo que não aceita e-mail de fora:** a confirmação vem de um endereço
+   do Google (externo) e é recusada. Libere "Externo" em *Quem pode postar* só até confirmar, com
+   você como participante recebendo cada e-mail, e depois desfaça.
 3. Se um endereço **não** estiver em "Enviar e-mail como", o Gmail troca o remetente pela própria
    conta, sem erro: confira o primeiro e-mail de cada assunto.
 
@@ -116,7 +119,7 @@ Para cada arquivo da pasta `n8n/`:
    próprio nó diz qual).
 3. Abra o nó **Configuração** e ajuste:
    - `sistema`: endereço do Fintria Admin (padrão `https://admin.fintria.com.br`);
-   - `remetenteSistema`, `remetenteComercial`, `remetenteContratos` e `remetenteFinanceiro`
+   - `remetenteEquipe`, `remetenteSistema`, `remetenteComercial`, `remetenteContratos` e `remetenteFinanceiro`
      (fluxos 1, 2 e 5): remetente de cada assunto (ver "Remetentes" acima);
    - `responderPara` (fluxos 1, 2 e 5): opcional, endereço que recebe as respostas (ex.:
      `contato@fintria.com.br`). Vazio = as respostas vão para a própria conta de envio;
