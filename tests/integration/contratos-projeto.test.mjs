@@ -145,6 +145,70 @@ describe("contratos: projeto e reajuste anual", () => {
     assert.equal((await vend.request("/api/contracts", { action: "adjustSkip", id: c.id, due: hoje })).status, 409);
   });
 
+  test("registro de assinatura: trilha, evidências congeladas e cópia ao cliente", async () => {
+    const r = await vend.request("/api/contracts", {
+      action: "save",
+      contract: {
+        templateId: modelo("BPO Financeiro"),
+        client: { kind: "pj", document: "22.333.444/0001-81", legalName: "Padaria Registro Ltda", address: endereco },
+        signer: { name: "Bia Teste", email: "bia@padaria.test" },
+        terms: { billing: "mensal", planName: "Essencial", services: ["Contas a pagar"], monthly: 800, setupFee: 0, startDate: hoje, dueDay: 10, termMonths: 12 },
+      },
+    });
+    assert.equal(r.status, 201, r.text);
+    const e = await vend.request("/api/contracts", { action: "send", id: r.data.contract.id, revision: r.data.contract.revision });
+    const c = e.data.contract;
+    // Duas aberturas seguidas do mesmo IP contam uma vez.
+    assert.equal((await pub({ action: "contract", token: c.token })).status, 200);
+    assert.equal((await pub({ action: "contract", token: c.token })).status, 200);
+    assert.equal((await pub({ action: "code", token: c.token })).status, 200);
+    const codigo = recebidos.findLast((x) => x.type === "cliente.codigo").data.code;
+    const errado = codigo === "000000" ? "111111" : "000000";
+    assert.equal((await pub({ action: "sign", token: c.token, code: errado, name: "Bia Teste", cpf: CPF, hash: c.hash, agree: true })).status, 400);
+    const ok = await pub({ action: "sign", token: c.token, code: codigo, name: "Bia Teste", cpf: CPF, hash: c.hash, agree: true });
+    assert.equal(ok.status, 200, ok.text);
+    assert.equal(ok.data.copySent, true);
+    assert.match(ok.data.evidenceHash, /^[0-9a-f]{64}$/);
+
+    // Cópia ao cliente, com o texto e o registro.
+    const copia = recebidos.findLast((x) => x.type === "cliente.contrato_assinado");
+    assert.equal(copia.recipient.email, "bia@padaria.test");
+    assert.equal(copia.data.hash, c.hash);
+    assert.equal(copia.data.evidenceHash, ok.data.evidenceHash);
+    assert.equal(copia.data.cpf, "***.982.247-**");
+    assert.ok(copia.data.text.includes("Padaria Registro Ltda"));
+    assert.ok(copia.link.endsWith(`/cliente.html#contrato/${c.token}`));
+
+    // Trilha na equipe, em ordem; evidências congeladas e conferíveis pelo hash.
+    const t = (await leitor.request(`/api/contracts?events=${c.id}`)).data;
+    assert.deepEqual(
+      t.events.map((x) => x.kind),
+      ["enviado", "visualizado", "codigo_enviado", "codigo_incorreto", "assinado", "copia_enviada"],
+    );
+    assert.equal(t.events[0].by, "vendas");
+    assert.equal(t.evidenceHash, ok.data.evidenceHash);
+    assert.equal(t.evidence.hashDoTexto, c.hash);
+    assert.equal(t.evidence.aceite.cpf, CPF);
+    assert.equal(t.evidence.contratada.razaoSocial, "Fintria - Finanças Inteligentes Ltda");
+    assert.deepEqual(t.evidence.eventos.map((x) => x.evento), ["enviado", "visualizado", "codigo_enviado", "codigo_incorreto", "assinado"]);
+    assert.equal(db.psql(`SELECT encode(sha256(convert_to(evidence::text, 'UTF8')), 'hex') = evidence_hash FROM adm_private.contracts WHERE id = '${c.id}'`), "t");
+    assert.throws(() => db.psql(`UPDATE adm_private.contract_events SET ip = 'x' WHERE contract_id = '${c.id}'`), /não pode ser alterado/);
+    assert.throws(() => db.psql(`DELETE FROM adm_private.contract_events WHERE contract_id = '${c.id}'`), /não pode ser alterado/);
+
+    // Página do cliente mostra a trilha e o código do registro.
+    const v = (await pub({ action: "contract", token: c.token })).data.contract;
+    assert.equal(v.evidenceHash, ok.data.evidenceHash);
+    assert.ok(v.events.some((x) => x.kind === "assinado"));
+
+    // Equipe reenvia a cópia; leitor não pode.
+    assert.equal((await leitor.request("/api/contracts", { action: "sendCopy", id: c.id })).status, 403);
+    const de = await vend.request("/api/contracts", { action: "sendCopy", id: c.id });
+    assert.equal(de.status, 200, de.text);
+    const t2 = (await vend.request(`/api/contracts?events=${c.id}`)).data;
+    assert.equal(t2.events.filter((x) => x.kind === "copia_enviada").length, 2);
+    assert.equal(t2.evidenceHash, t.evidenceHash, "o registro congelado não muda");
+  });
+
   test("projeto de empresa que já tem mensalidade: não mexe na mensalidade nem no plano", async () => {
     const e = await admin.request("/api/companies", {
       action: "save",

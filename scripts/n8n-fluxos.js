@@ -230,6 +230,20 @@ switch (b.type) {
       p('Leia o texto no link. Para assinar, informe seu nome e CPF e confirme com o código que enviaremos para este e-mail.') + botao(b.link, 'Ler e assinar o contrato');
     rodape = 'Você recebeu este e-mail porque foi indicado(a) como responsável pela assinatura.';
     break;
+  case 'cliente.contrato_assinado':
+    destino = 'cliente';
+    titulo = 'Cópia do contrato nº ' + d.number + ' assinado';
+    corpo = p(ola) + p('O contrato nº ' + esc(d.number) + ' entre <b>' + esc(d.client) + '</b> e ' + esc(d.contractor || 'a Fintria') + ' foi aceito em ' + dataHora(d.signedAt) + '. Guarde este e-mail: ele é a sua cópia.') +
+      '<div style="font-size:13px;line-height:1.6;background:' + COR.fundo + ';border:1px solid ' + COR.borda + ';border-radius:8px;padding:14px;margin:0 0 14px">' +
+      '<b>Registro do aceite</b><br>Aceito por: ' + esc(d.name) + (d.cpf ? ' (CPF ' + esc(d.cpf) + ')' : '') + '<br>E-mail confirmado: ' + esc(d.email) +
+      '<br>Data e hora (Brasília): ' + dataHora(d.signedAt) + '<br>Endereço IP: ' + esc(d.ip) +
+      '<br>Código de verificação do texto (SHA-256): <code style="word-break:break-all">' + esc(d.hash) + '</code>' +
+      (d.evidenceHash ? '<br>Código de verificação do registro (SHA-256): <code style="word-break:break-all">' + esc(d.evidenceHash) + '</code>' : '') + '</div>' +
+      botao(b.link, 'Ver o contrato e o registro completo') +
+      p('Texto do contrato:') +
+      '<div style="white-space:pre-wrap;font-size:13px;line-height:1.5;border:1px solid ' + COR.borda + ';border-radius:8px;padding:14px;margin:0 0 14px">' + esc(String(d.text || '').replace(/^#\s+/gm, '')) + '</div>';
+    rodape = 'Você recebeu este e-mail porque aceitou eletronicamente este contrato. Se não foi você, responda a este e-mail imediatamente.';
+    break;
   case 'cliente.reajuste':
     destino = 'cliente';
     titulo = 'Reajuste anual do contrato nº ' + d.number;

@@ -5,9 +5,11 @@
 //      {action:"code", token}                                      manda o código de confirmação por e-mail
 //      {action:"sign", token, code, name, cpf, hash, agree}        aceite eletrônico
 import { createHash, randomInt } from "node:crypto";
+import { enviarCopiaAssinada } from "./contract-copy.js";
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
 import { enviarAvisos, mensagemN8n, webhookConfigurado } from "./n8n.js";
+import { origemDe } from "./proposals-api.js";
 import { empresaDoContrato, mascararEmail } from "../assets/js/shared/contratos.js";
 import { cpfValido, validarEmpresa } from "../assets/js/shared/empresas.js";
 import { emailValido, texto } from "../assets/js/shared/propostas.js";
@@ -26,6 +28,15 @@ function campo(fn) {
     return fn();
   } catch (e) {
     throw new HttpError(e.message, 400);
+  }
+}
+
+// Trilha do contrato (visualização, código enviado). Falha aqui não atrapalha o cliente.
+async function registrar(int, token, kind, request, details = {}) {
+  try {
+    await int("pub_contract_log", { p_token: token, p_kind: kind, p_ip: ipDe(request), p_user_agent: navegadorDe(request), p_details: details });
+  } catch {
+    // segue sem registrar
   }
 }
 
@@ -61,6 +72,7 @@ export function createPublicHandler({ env, fetchImpl = fetch, now = Date.now }) 
 
       if (body.action === "contract") {
         const c = await int("pub_contract", { p_token: body.token, p_view: true });
+        await registrar(int, body.token, "visualizado", request);
         const { id, companyId, ...resto } = c;
         return json({
           contract: {
@@ -83,6 +95,7 @@ export function createPublicHandler({ env, fetchImpl = fetch, now = Date.now }) 
           link: null,
         });
         if (!ok) throw new HttpError("Não foi possível enviar o código agora. Tente de novo em instantes.", 503);
+        await registrar(int, body.token, "codigo_enviado", request, { para: r.signer.email });
         return json({ sentTo: mascararEmail(r.signer.email) });
       }
 
@@ -117,7 +130,15 @@ export function createPublicHandler({ env, fetchImpl = fetch, now = Date.now }) 
         });
         if (!r.ok) throw new HttpError(r.error + (r.left > 0 ? ` Restam ${r.left} tentativas.` : ""), 400);
         await enviarAvisos(deps, 10);
-        return json(r);
+        // Cópia do contrato assinado, com o registro do aceite, para o e-mail de quem assinou.
+        let copia = false;
+        try {
+          const assinado = await int("pub_contract", { p_token: body.token, p_view: false });
+          copia = await enviarCopiaAssinada(deps, int, assinado, body.token, `${origemDe(env, request)}/cliente.html#contrato/${body.token}`);
+        } catch {
+          copia = false;
+        }
+        return json({ ...r, copySent: copia });
       }
       throw new HttpError("Ação inválida.", 400);
     } catch (error) {

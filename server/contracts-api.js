@@ -14,7 +14,10 @@
 //      {action:"adjust", id, due, pct, templateId, notify}  reajuste anual: aditivo + nova mensalidade
 //      {action:"adjustSkip", id, due}                  reajuste tratado fora do sistema
 //      {action:"adjustNotify", id, adjustment}         manda o aditivo ao cliente, pelo n8n
+//      {action:"sendCopy", id}                          reenvia ao cliente a cópia do contrato assinado
+//      GET ?events=<uuid>                               registro de assinatura (trilha e evidências)
 import { createHash } from "node:crypto";
+import { enviarCopiaAssinada } from "./contract-copy.js";
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
 import { mensagemN8n, webhookConfigurado } from "./n8n.js";
@@ -103,6 +106,7 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
           return json({ ...(await rpc("contract_adjustments_due", { p_days: dias })), emailReady: webhookConfigurado(env) });
         }
         if (p.get("adjustments")) return json(await rpc("contract_adjustments_list", { p_contract: uuid(p.get("adjustments"), "Contrato") }));
+        if (p.get("events")) return json(await rpc("contract_events", { p_contract: uuid(p.get("events"), "Contrato") }));
         const status = p.get("status") || "todos";
         if (!["rascunho", "enviado", "assinado", "cancelado", "todos"].includes(status)) throw new HttpError("Situação inválida.", 400);
         return json(await rpc("contracts_list", { p_status: status }));
@@ -224,6 +228,17 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
         const a = (await rpc("contract_adjustments_list", { p_contract: c.id })).items.find((x) => x.id === body.adjustment);
         if (!a || a.skipped) throw new HttpError("Reajuste não encontrado.", 404);
         return json({ adjustment: await avisarReajuste({ env, fetchImpl, now }, rpc, c, a) });
+      }
+      if (body.action === "sendCopy") {
+        const c = await rpc("contract_get", { p_id: uuid(body.id, "Contrato") });
+        if (!c.canEdit) throw new HttpError("Você não tem permissão para isso.", 403);
+        if (c.status !== "assinado" || !c.token) throw new HttpError("Só é possível mandar a cópia de um contrato assinado.", 400);
+        if (!webhookConfigurado(env)) throw new HttpError("Envio de e-mail indisponível: a integração com o n8n não está configurada.", 503);
+        const int = createDb(env, { fetchImpl, now }).integration;
+        const pub = await int("pub_contract", { p_token: c.token, p_view: false });
+        const ok = await enviarCopiaAssinada({ env, fetchImpl, now }, int, pub, c.token, `${origemDe(env, request)}/cliente.html#contrato/${c.token}`);
+        if (!ok) throw new HttpError("O n8n não confirmou o envio. Tente de novo.", 503);
+        return json({ ok: true, sentTo: c.signer.email });
       }
       if (body.action === "settings") {
         return json({ settings: await rpc("contract_settings_save", { p_revision: revisao(body.revision), p_doc: validar(validarContratada, body.doc) }) });

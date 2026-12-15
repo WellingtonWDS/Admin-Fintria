@@ -5,7 +5,7 @@ pasta [`n8n/`](../n8n):
 
 | Arquivo | O que faz |
 |---|---|
-| `1-avisos-e-mensagens.json` | recebe do sistema os avisos da equipe (tarefa atribuída ou reaberta, e-mail de cliente, proposta aceita ou recusada, contrato assinado) e as mensagens para o cliente (link da proposta, link do contrato, código para assinar, aditivo de reajuste) e manda os e-mails |
+| `1-avisos-e-mensagens.json` | recebe do sistema os avisos da equipe (tarefa atribuída ou reaberta, e-mail de cliente, proposta aceita ou recusada, contrato assinado) e as mensagens para o cliente (link da proposta, link do contrato, código para assinar, cópia do contrato assinado, aditivo de reajuste) e manda os e-mails |
 | `2-resumo-diario.json` | nos dias úteis, às 7h30, pede ao sistema o resumo de cada pessoa (atrasadas, tarefas do dia, checklist vencido, e-mails pendentes) e manda o e-mail |
 | `3-caixa-de-recebimento.json` | lê os e-mails da caixa escolhida (pode ser a caixa geral, que recebe cópia das outras), identifica a empresa pelo endereço `docs+<chave>@` ou pelo **remetente**, salva os anexos na pasta da empresa no Google Drive e registra o e-mail como **comunicação pendente**; o que não é de cliente é ignorado |
 | `4-reenviar-avisos.json` | opcional: a cada 15 minutos manda os avisos que ficaram na fila (por exemplo, depois de o n8n ficar fora do ar) |
@@ -186,6 +186,7 @@ equipe, responde antes (o sistema espera só 5 segundos e tentaria de novo, dupl
 | `cliente.codigo` | o cliente pede o código para assinar o contrato | `code` (6 números), `number`, `client`, `contractor` (razão social da Fintria), `validMinutes` (10) | — |
 | `cliente.proposta` | a equipe clica "Enviar por e-mail" na proposta | `number`, `client`, `validUntil`, `from` (quem fez a proposta) | link da proposta |
 | `cliente.contrato` | a equipe clica "Enviar por e-mail" no contrato | `number`, `client`, `contractor`, `from` | link para assinar |
+| `cliente.contrato_assinado` | logo após o cliente assinar (ou "Reenviar cópia ao cliente" no contrato) | `number`, `client`, `contractor`, `signedAt`, `name`, `cpf` (mascarado), `email`, `ip`, `hash` (do texto), `evidenceHash` (do registro), `text` (contrato) | página do contrato com o registro |
 | `cliente.reajuste` | a equipe registra o reajuste anual com "Enviar o aditivo por e-mail" (ou reenvia pelo contrato) | `number`, `client`, `contractor`, `dueOn` (data-base), `startsOn` (mês do novo valor), `index` (IPCA em %), `previous`, `amount` (nova mensalidade), `text` (aditivo), `hash` | — |
 
 O código é a prova de identidade do aceite: o fluxo não guarda as execuções que deram certo

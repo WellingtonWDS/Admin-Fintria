@@ -133,7 +133,7 @@ async function contrato() {
   document.title = `Contrato nº ${c.number} — Fintria`;
   const situacao =
     c.status === "assinado"
-      ? aviso("alert-ok", `Contrato aceito em ${dataHoraBr(c.signedAt)}. O registro do aceite está no fim do documento. Guarde uma cópia (Imprimir ou salvar em PDF).`)
+      ? aviso("alert-ok", `Contrato aceito em ${dataHoraBr(c.signedAt)}. O registro do aceite está no fim do documento, e uma cópia é enviada ao e-mail de quem assinou. Você também pode imprimir ou salvar em PDF.`)
       : c.status === "cancelado"
         ? aviso("alert-warn", "Este contrato foi cancelado pela Fintria.")
         : null;

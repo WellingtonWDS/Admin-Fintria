@@ -100,6 +100,24 @@ classifica as assinaturas eletrônicas (simples, avançada e qualificada), mas t
 entes públicos (arts. 1º e 2º). O sistema registra nome, CPF, e-mail, IP, navegador, data e hora, o
 código enviado por e-mail e o hash SHA-256 do texto. Isso fica descrito na cláusula 15.
 
+
+### Registro de assinatura (migração 019)
+
+Para reforçar a prova do aceite:
+
+- **Trilha de eventos:** cada contrato guarda, em ordem e com data, hora, IP e navegador: envio, link
+  aberto, código enviado (e para qual e-mail), código digitado errado, aceite e cópia enviada. A trilha só
+  recebe inclusões: o banco recusa alterar ou apagar um evento.
+- **Evidências congeladas:** no aceite, o sistema junta as partes, o hash do texto, os dados do aceite e a
+  trilha até aquele momento, e calcula o SHA-256 desse conjunto (código de verificação do registro). Para
+  conferir, recalcule o SHA-256 do conteúdo guardado: no banco,
+  `encode(sha256(convert_to(evidence::text, 'UTF8')), 'hex')` deve dar igual a `evidence_hash`.
+- **Cópia ao cliente:** logo após o aceite, quem assinou recebe por e-mail o texto do contrato, o registro
+  do aceite e os dois códigos de verificação (texto e registro). Isso deixa uma prova fora do sistema da
+  Fintria. A equipe pode reenviar a cópia pela tela do contrato.
+
+Continuam como pontos para o advogado: a conferência dos poderes de quem assina, a força de título
+executivo (CPC, art. 784) e, para cliente pessoa física, as regras do CDC.
 ## Decisões da Fintria antes de usar
 
 Os valores abaixo foram escolhidos como ponto de partida e podem ser trocados no texto do modelo:

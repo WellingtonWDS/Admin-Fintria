@@ -30,7 +30,7 @@ import {
 import { hojeBrasil } from "../../shared/tarefas.js";
 import { campoNumero, campoSelect, campoTexto, rotulo } from "../campos.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
-import { dataBr, dataHoraBr, documentoContrato } from "../documentos.js";
+import { dataBr, dataHoraBr, documentoContrato, trilhaDoAceite } from "../documentos.js";
 import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
 
 const ABAS = [
@@ -475,8 +475,10 @@ async function editor({ area }, id) {
 // ------------------------------------------------------------------------- detalhe ---
 async function detalhe({ area }, id) {
   let r;
+  let trilha = null;
   const carregar = async () => {
     r = await api(`/api/contracts?id=${id}`);
+    trilha = r.contract.status === "rascunho" ? null : await api(`/api/contracts?events=${id}`).catch(() => null);
     desenhar();
   };
   const acao = async (corpo, msg) => {
@@ -525,6 +527,8 @@ async function detalhe({ area }, id) {
           ),
         );
     }
+    if (c.canEdit && c.status === "assinado" && r.emailReady)
+      botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => acao({ action: "sendCopy", id: c.id }, `Cópia enviada para ${c.signer.email}.`) }, "Reenviar cópia ao cliente"));
     botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => window.print() }, "Imprimir / PDF"));
 
     let corpo = c.body;
@@ -595,7 +599,10 @@ async function detalhe({ area }, id) {
         ),
       ),
       c.status === "assinado" && !projeto(c.terms) ? blocoReajustes : null,
-      corpo ? documentoContrato({ number: c.number, body: corpo, hash: c.hash, signature: c.signature, rascunho: c.status === "rascunho" }) : h("p", { class: "muted" }, "Sem modelo escolhido."),
+      c.status === "enviado" && trilha?.events?.length ? h("div", { class: "no-print" }, trilhaDoAceite(null, trilha.events)) : null,
+      corpo
+        ? documentoContrato({ number: c.number, body: corpo, hash: c.hash, signature: c.signature, evidenceHash: trilha?.evidenceHash, events: trilha?.events, rascunho: c.status === "rascunho" })
+        : h("p", { class: "muted" }, "Sem modelo escolhido."),
     );
     if (c.status === "assinado" && !projeto(c.terms)) desenharReajustes(c);
   }

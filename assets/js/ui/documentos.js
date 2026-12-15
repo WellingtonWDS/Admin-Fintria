@@ -100,7 +100,7 @@ function ordemDeVitrine(planos) {
 }
 
 // Texto do contrato em blocos, com o código de verificação e, se houver, o registro do aceite.
-export function documentoContrato({ number, body, hash, signature, rascunho = false }) {
+export function documentoContrato({ number, body, hash, signature, evidenceHash = null, events = null, rascunho = false }) {
   return h(
     "article",
     { class: "doc doc-contract" },
@@ -110,6 +110,40 @@ export function documentoContrato({ number, body, hash, signature, rascunho = fa
     ),
     hash ? h("p", { class: "doc-hash" }, `Contrato nº ${number} · código de verificação (SHA-256 do texto): `, h("code", {}, hash)) : null,
     signature ? registroDoAceite(signature) : null,
+    signature && (evidenceHash || events?.length) ? trilhaDoAceite(evidenceHash, events) : null,
+  );
+}
+
+export const EVENTOS_CONTRATO = {
+  enviado: "Contrato enviado para assinatura",
+  visualizado: "Link aberto",
+  codigo_enviado: "Código de confirmação enviado por e-mail",
+  codigo_incorreto: "Código digitado errado",
+  assinado: "Contrato aceito",
+  copia_enviada: "Cópia enviada por e-mail a quem assinou",
+  copia_falhou: "Falha ao enviar a cópia por e-mail",
+  rascunho: "Envio desfeito (voltou para rascunho)",
+  cancelado: "Contrato cancelado",
+};
+
+// Registro de assinatura: eventos em ordem e o código que cobre o registro congelado no aceite.
+export function trilhaDoAceite(evidenceHash, events) {
+  return h(
+    "section",
+    { class: "doc-block doc-evidence" },
+    h("h2", { class: "doc-h2" }, "Registro de assinatura"),
+    events?.length
+      ? h(
+          "ol",
+          { class: "doc-list small" },
+          events.map((e) =>
+            h("li", {}, `${dataHoraBr(e.at)} — ${EVENTOS_CONTRATO[e.kind] || e.kind}`, e.ip ? ` · IP ${e.ip}` : "", e.details?.para ? ` · para ${e.details.para}` : "", e.by ? ` · por ${e.by}` : ""),
+          ),
+        )
+      : null,
+    evidenceHash
+      ? h("p", { class: "doc-hash" }, "Código de verificação do registro (SHA-256 das evidências congeladas no aceite): ", h("code", {}, evidenceHash))
+      : null,
   );
 }
 
