@@ -198,16 +198,13 @@ Objetivo: o contrato gerar os dados certos e não perder a data do reajuste.
   mensalidade a partir do mês da data-base, e-mail `cliente.reajuste` pelo n8n, opção "tratado fora do
   sistema" e histórico no contrato. Painel inicial: indicador e lista de reajustes e fim de projetos.
 
-### ⏳ Fase 11 — Segurança e saúde do sistema
-Objetivo: proteger o acesso e perceber logo quando algo parar de funcionar.
-- ✅ Verificação em duas etapas no login (aplicativo autenticador, código TOTP), obrigatória
+### ✅ Fase 11 — Verificação em duas etapas (migração 020)
+Objetivo: proteger o acesso.
+- Verificação em duas etapas no login (aplicativo autenticador, código TOTP), obrigatória
   (quando ligada em Usuários) para administradores e para quem acessa o cofre de senhas do
-  Apoio; 10 códigos de recuperação; o administrador pode redefinir a de quem perdeu o celular
-  (migração 020).
+  Apoio; 10 códigos de recuperação; o administrador pode redefinir a de quem perdeu o celular.
 - Cópia de segurança: já coberta pelo backup completo da VPS (decisão do responsável); o
   sistema não faz cópia própria.
-- Tela de saúde para o administrador: migrações que faltam aplicar na VPS, fila de avisos
-  parada e lembretes ou fluxos do n8n que pararam de rodar.
 
 ### ⏳ Fase 12 — Cliente acima do plano
 Objetivo: usar o tempo real para renegociar antes de o cliente dar prejuízo.
@@ -281,6 +278,8 @@ IA, WhatsApp. Ideias para depois: controle das mensalidades a receber da própri
 boleto por API de banco), leitura de extratos (Open Finance) e IA para classificar os e-mails
 recebidos. Itens do PlayBPO como produto (planos, checkout, indicação, benefícios,
 tour, chat de suporte, NPS) não se aplicam.
+- Tela de saúde do sistema para o administrador (saiu da Fase 11): migrações que faltam
+  aplicar na VPS, fila de avisos parada e lembretes ou fluxos do n8n que pararam de rodar.
 
 ## Arquivos (documentos, anexos, atas)
 
