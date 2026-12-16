@@ -12,7 +12,9 @@ const SENHA = "Provisoria123";
 const NOVA = "SenhaNova12345";
 
 before(async () => {
-  db = await startDb({ adminEmail: "admin@teste.local", adminPassword: "SenhaAdmin123" });
+  db = await startDb({ adminEmail: "admin@teste.local", adminPassword: "SenhaAdmin123", senhaProvisoria: true });
+  // Só a Ana fica com senha provisória; o admin já trocou.
+  db.psql("UPDATE adm_private.users SET must_change_password = false WHERE email = 'admin@teste.local';");
   server = createDevServer({
     env: { AUTH_SESSION_SECRET: randomBytes(32).toString("hex"), DB_API_URL: db.apiUrl, DB_JWT_SECRET: db.jwtSecret, DB_ALLOW_LOCAL_HTTP: "true" },
   });

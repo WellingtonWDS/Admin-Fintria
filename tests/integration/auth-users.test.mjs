@@ -10,7 +10,7 @@ let db, server, base;
 const ADMIN = { email: "admin@teste.local", password: "SenhaAdmin123", nova: "NovaSenhaAdmin456" };
 
 before(async () => {
-  db = await startDb({ adminEmail: ADMIN.email, adminPassword: ADMIN.password });
+  db = await startDb({ adminEmail: ADMIN.email, adminPassword: ADMIN.password, senhaProvisoria: true });
   const env = {
     AUTH_SESSION_SECRET: randomBytes(32).toString("hex"),
     DB_API_URL: db.apiUrl,
@@ -105,6 +105,10 @@ describe("login, sessão e usuários", () => {
     assert.equal(me.data.user.mustChangePassword, true);
     assert.deepEqual(me.data.user.modules.map((m) => [m.key, m.access]), [["empresas", "write"], ["precificacao", "write"], ["propostas", "write"], ["contratos", "write"], ["tarefas", "write"], ["agenda", "write"], ["rentabilidade", "write"], ["apoio", "write"]]);
     assert.equal((await a.request("/", null)).status, 200);
+    // Com a senha provisória, o banco recusa o resto da API (não só a tela).
+    const bloqueado = await a.request("/api/users");
+    assert.equal(bloqueado.status, 403);
+    assert.match(bloqueado.data.error, /senha provisória/);
   });
 
   test("troca de senha confere a atual e as regras", async () => {

@@ -20,7 +20,9 @@ function docker(args, input) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function startDb({ adminEmail = "admin@teste.local", adminPassword = "SenhaAdmin123" } = {}) {
+// senhaProvisoria: false (padrão) desliga a troca obrigatória da senha provisória, para os testes
+// usarem os usuários que criam sem trocar a senha; só os testes dessa regra ligam.
+export async function startDb({ adminEmail = "admin@teste.local", adminPassword = "SenhaAdmin123", senhaProvisoria = false } = {}) {
   const id = randomBytes(4).toString("hex");
   const network = `fa-test-${id}`;
   const pg = `fa-pg-${id}`;
@@ -51,6 +53,9 @@ export async function startDb({ adminEmail = "admin@teste.local", adminPassword 
     const migrations = (await readdir(join(root, "database/migrations"))).filter((f) => f.endsWith(".sql")).sort();
     for (const f of migrations) psql(await readFile(join(root, "database/migrations", f), "utf8"));
     psql(`ALTER ROLE adm_authenticator PASSWORD '${authPassword}';`);
+    if (!senhaProvisoria)
+      psql(`CREATE FUNCTION adm_private.teste_sem_senha_provisoria() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.must_change_password := false; RETURN NEW; END $$;
+        CREATE TRIGGER teste_sem_senha_provisoria BEFORE INSERT OR UPDATE ON adm_private.users FOR EACH ROW EXECUTE FUNCTION adm_private.teste_sem_senha_provisoria();`);
     psql(await readFile(join(root, "database/bootstrap-admin.sql"), "utf8"), {
       email: adminEmail,
       name: "Admin Teste",
