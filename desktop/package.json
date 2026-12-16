@@ -5,6 +5,7 @@
   "description": "Fintria Tempo: cronômetro do Fintria Admin na área de trabalho (Tauri)",
   "type": "module",
   "scripts": {
+    "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
     "icones": "tauri icon ../assets/img/icon-512.png"
