@@ -188,3 +188,24 @@ test("consultas de CNPJ e CEP (serviço externo simulado)", async () => {
   await assert.rejects(consultarCep(async () => { throw new Error("rede"); }, "01310100"), /indisponível/);
   assert.ok(chamadas.every((u) => u.startsWith("https://")));
 });
+
+test("CNPJ: com a BrasilAPI fora do ar, consulta a CNPJ.ws", async () => {
+  const fetchImpl = async (url) => {
+    if (url.startsWith("https://brasilapi.com.br/")) return new Response("bloqueado", { status: 403 });
+    if (url === "https://publica.cnpj.ws/cnpj/11222333000181")
+      return Response.json({
+        razao_social: "EMPRESA B LTDA",
+        simples: { simples: "Não", mei: "Sim" },
+        estabelecimento: { nome_fantasia: "B", situacao_cadastral: "Ativa", atividade_principal: { descricao: "Comércio" }, cep: "01310100", tipo_logradouro: "Avenida", logradouro: "Paulista", numero: "10", bairro: "Bela Vista", cidade: { nome: "São Paulo" }, estado: { sigla: "SP" }, ddd1: "11", telefone1: "33334444" },
+      });
+    return new Response("", { status: 404 });
+  };
+  const c = await consultarCnpj(fetchImpl, "11.222.333/0001-81");
+  assert.equal(c.legalName, "EMPRESA B LTDA");
+  assert.equal(c.taxRegime, "mei");
+  assert.equal(c.phone, "1133334444");
+  assert.equal(c.address.street, "Avenida Paulista");
+  assert.equal(c.address.city, "São Paulo");
+  // As duas fora do ar: avisa para preencher manualmente.
+  await assert.rejects(consultarCnpj(async () => new Response("", { status: 500 }), "11.222.333/0001-81"), /indisponível/);
+});
