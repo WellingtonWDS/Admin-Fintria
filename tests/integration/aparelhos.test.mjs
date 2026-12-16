@@ -191,6 +191,16 @@ describe("aplicativo da área de trabalho", () => {
     assert.equal((await ana.request("/api/time?view=current")).status, 200);
   });
 
+  test("redefinir a verificação em duas etapas desconecta os computadores", async () => {
+    const l = await app("/api/device", { action: "login", email: "ana@teste.local", password: "OutraSenha123", name: "PC 4" });
+    assert.equal(l.status, 200, l.text);
+    db.psql(`INSERT INTO adm_private.user_mfa (user_id, secret, enabled_at) VALUES ('${anaId}', 'v1:abc', now());`);
+    assert.equal((await app("/api/device", { action: "refresh", deviceToken: l.data.deviceToken })).status, 200);
+    const r = await admin.request("/api/users", { action: "mfaReset", id: anaId });
+    assert.equal(r.status, 200, r.text);
+    assert.equal((await app("/api/device", { action: "refresh", deviceToken: l.data.deviceToken })).status, 401);
+  });
+
   test("verificação em duas etapas: o aplicativo pede o código", async () => {
     // Admin sem verificação ativa entra normalmente; a pessoa com verificação recebe o ticket.
     db.psql(`INSERT INTO adm_private.user_mfa (user_id, secret, enabled_at) SELECT id, 'v1:abc', now() FROM adm_private.users WHERE email = 'admin@teste.local';`);
