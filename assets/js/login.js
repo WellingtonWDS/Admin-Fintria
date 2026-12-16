@@ -5,8 +5,9 @@ const erro = document.getElementById("erro");
 
 function destino() {
   const next = new URLSearchParams(location.search).get("next");
-  // Barra invertida: o navegador lê "/\site.com" como "//site.com" (outro site). Mesma regra de safeNext (server/guard.js).
-  return next && next.startsWith("/") && !next.startsWith("//") && !/[\\\r\n]/.test(next) && !next.startsWith("/api/") && !next.startsWith("/login.html")
+  // Barra invertida e caracteres de controle: "/\site.com" e "/<tab>/site.com" viram "//site.com" (outro site).
+  // Mesma regra de safeNext (server/guard.js).
+  return next && next.startsWith("/") && !next.startsWith("//") && !/[\\\u0000-\u001f\u007f]/.test(next) && !next.startsWith("/api/") && !next.startsWith("/login.html")
     ? next
     : "/";
 }

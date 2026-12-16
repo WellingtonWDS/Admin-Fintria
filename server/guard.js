@@ -17,7 +17,9 @@ export function safeNext(value) {
   return typeof value === "string" &&
     value.startsWith("/") &&
     !value.startsWith("//") &&
-    !/[\\\r\n]/.test(value) &&
+    // Barra invertida e caracteres de controle (tab, quebra de linha): o navegador os ignora ou troca
+    // por "/", e "/\t/site.com" vira "//site.com" (outro site).
+    !/[\\\u0000-\u001f\u007f]/.test(value) &&
     !value.startsWith("/login.html") &&
     !value.startsWith("/api/")
     ? value

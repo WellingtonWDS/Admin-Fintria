@@ -41,7 +41,7 @@ test("guard: páginas protegidas vão para o login; recursos públicos passam", 
 
 test("safeNext só aceita caminhos internos", () => {
   assert.equal(safeNext("/#/usuarios"), "/#/usuarios");
-  for (const v of ["//evil.com", "https://evil.com", "/api/users", "/login.html", "/\\evil", null]) assert.equal(safeNext(v), "/");
+  for (const v of ["//evil.com", "https://evil.com", "/api/users", "/login.html", "/\\evil", "/\t/evil.com", "/\n/evil.com", "/\u0000/evil.com", null]) assert.equal(safeNext(v), "/");
 });
 
 test("token do aplicativo (Bearer) e cookie não servem um no lugar do outro", async () => {
