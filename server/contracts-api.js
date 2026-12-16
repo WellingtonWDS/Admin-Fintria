@@ -149,6 +149,8 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
             monthly: plano?.preco || null,
             // Implantação do plano + serviços avulsos da proposta (cobranças únicas).
             setupFee: Math.round(((plano?.implantacao || 0) + (p.snapshot?.public?.totalAvulsos || 0)) * 100) / 100,
+            // Parcelas da proposta: valores prontos; os vencimentos se definem no contrato.
+            installments: plano?.parcelas?.map((amount) => ({ dueDate: null, amount })) || [],
           },
         });
         const contract = await rpc("contract_save", { p_id: null, p_revision: null, p_proposal: c.proposalId, p_company: c.companyId, p_template: c.templateId, p_doc: docDe(c) });

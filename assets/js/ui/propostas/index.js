@@ -163,6 +163,7 @@ async function editor({ area }, id, pre = null) {
   const blocoCliente = h("div", { class: "stack-sm" });
   const blocoDiag = h("div", { class: "stack-sm" });
   const blocoPlanos = h("div", { class: "stack" });
+  const blocoCondicoes = h("div", { class: "card" });
   const faixa = h("div", { class: "price-strip", "aria-live": "polite" });
   const barra = barraSalvar({ podeEditar: true, aoSalvar: salvar, aoDescartar: () => ((p = clonar(inicial)), montar()), info: salvo ? infoAtualizacao(salvo.updatedBy, salvo.updatedAt) : "Proposta nova" });
   const mudou = () => {
@@ -184,6 +185,7 @@ async function editor({ area }, id, pre = null) {
     p.offers = p.offers.filter((o) => tabela.planos.some((x) => x.id === o.planId));
     if (!p.offers.length) p.offers = tabela.planos.map((x) => ({ planId: x.id, price: null, setupPrice: null }));
     colocar(blocoDiag, ...camposDiagnostico(tabela, p.answers, mudou));
+    montarCondicoes();
     calcular();
   }
 
@@ -207,6 +209,55 @@ async function editor({ area }, id, pre = null) {
       : null;
     colocar(blocoCliente, empresaSel, ...camposCliente(p.client, () => barra.marcar(true)));
     carregarTabela();
+  }
+
+  // Desconto, plano recomendado e parcelas (estes valem para todos os planos oferecidos).
+  function montarCondicoes() {
+    const oferecidos = tabela.planos.filter((x) => p.offers.some((o) => o.planId === x.id));
+    const padrao = tabela.planos.find((x) => x.recomendado);
+    const desconto = campoNumero({
+      valor: p.discountPct,
+      nulo: true,
+      placeholder: "0,00",
+      aoMudar: (v) => {
+        p.discountPct = v;
+        mudou();
+      },
+    });
+    const parcelas = campoSelect({
+      valor: p.installments || 1,
+      opcoes: Array.from({ length: 24 }, (_, i) => [i + 1, i ? `${i + 1}x` : "À vista (1x)"]),
+      aoMudar: (v) => {
+        p.installments = Number(v);
+        mudou();
+      },
+    });
+    colocar(
+      blocoCondicoes,
+      h(
+        "div",
+        { class: "card-body" },
+        h(
+          "div",
+          { class: "two" },
+          rotulo("Desconto (%)", desconto, "O cliente vê o valor cheio riscado e o valor com desconto."),
+          rotulo(
+            "Plano recomendado",
+            campoSelect({
+              valor: p.recommendedPlanId ?? "",
+              opcoes: [["", padrao ? `O da tabela (${padrao.nome})` : "Nenhum"], ...oferecidos.map((x) => [x.id, x.nome])],
+              aoMudar: (v) => {
+                p.recommendedPlanId = v || null;
+                mudou();
+              },
+            }),
+          ),
+        ),
+        tabela.modalidade === "projeto"
+          ? rotulo("Pagamento do projeto", parcelas, "Parcelas iguais. Viram as parcelas do contrato (vencimentos definidos lá) e, na assinatura, receitas na Rentabilidade.")
+          : null,
+      ),
+    );
   }
 
   // Faixa de preços (fixa no topo em telas estreitas): só os planos oferecidos, com o preço oferecido.
@@ -240,6 +291,7 @@ async function editor({ area }, id, pre = null) {
           onchange: (e) => {
             if (e.target.checked) p.offers = tabela.planos.filter((x) => x.id === plano.id || p.offers.some((o) => o.planId === x.id)).map((x) => p.offers.find((o) => o.planId === x.id) || { planId: x.id, price: null, setupPrice: null });
             else p.offers = p.offers.filter((o) => o.planId !== plano.id);
+            montarCondicoes();
             mudou();
           },
         });
@@ -282,11 +334,11 @@ async function editor({ area }, id, pre = null) {
         let situacao = badge(int);
         return h(
           "div",
-          { class: `card offer-edit${oferecido ? "" : " off"}${plano.recomendado ? " recommended" : ""}` },
+          { class: `card offer-edit${oferecido ? "" : " off"}${pub.recomendado ? " recommended" : ""}` },
           h(
             "div",
             { class: "card-body" },
-            h("div", { class: "row between" }, h("label", { class: "switch" }, marca, h("strong", {}, plano.nome)), plano.recomendado ? h("span", { class: "badge badge-brand" }, "Recomendado") : null),
+            h("div", { class: "row between" }, h("label", { class: "switch" }, marca, h("strong", {}, plano.nome)), pub.recomendado ? h("span", { class: "badge badge-brand" }, "Recomendado") : null),
             h(
               "div",
               { class: "two" },
@@ -294,6 +346,7 @@ async function editor({ area }, id, pre = null) {
               rotulo("Preço oferecido (R$)", ajuste, margemOferecida),
             ),
             tabela.modalidade === "projeto" ? null : h("div", { class: "two" }, rotulo("Implantação oferecida (R$)", ajusteImpl, implCalculada), h("span", { class: "hint" }, `Tempo da implantação: ${formatarHoras(int.implantacaoMinutos)}`)),
+            pub.precoCheio ? h("p", { class: "hint" }, `Com ${formatarNumero(p.discountPct, 2)}% de desconto: ${formatarMoeda(pub.preco)}${sufixoPreco(tabela.modalidade)}`) : null,
             situacao,
             pub.servicos.length ? h("p", { class: "hint" }, pub.servicos.map((s) => s.nome).join(" · ")) : null,
           ),
@@ -336,7 +389,7 @@ async function editor({ area }, id, pre = null) {
   });
   const validade = h("input", { class: "input", type: "date", value: p.validUntil, onchange: (e) => ((p.validUntil = e.target.value), barra.marcar(true)) });
   const intro = h("textarea", { class: "input", rows: 4, maxlength: 4000, placeholder: "Apresentação para o cliente (opcional)", oninput: (e) => ((p.intro = e.target.value), barra.marcar(true)) }, p.intro);
-  const cond = h("textarea", { class: "input", rows: 3, maxlength: 4000, placeholder: "Ex.: início em até 15 dias após o aceite; pagamento por boleto.", oninput: (e) => ((p.conditions = e.target.value), barra.marcar(true)) }, p.conditions);
+  const cond = h("textarea", { class: "input", rows: 3, maxlength: 4000, placeholder: "Ex.: início em até 15 dias após o aceite; pagamento por boleto. (Desconto e parcelas ficam em Diagnóstico e planos.)", oninput: (e) => ((p.conditions = e.target.value), barra.marcar(true)) }, p.conditions);
 
   colocar(
     area,
@@ -353,7 +406,7 @@ async function editor({ area }, id, pre = null) {
           { class: "split split-sim" },
           faixa,
           h("section", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Diagnóstico"), rotulo("Tabela de preço", tabelaSel), blocoDiag)),
-          h("div", { class: "stack sim-sticky" }, h("h2", { class: "small-title" }, "Planos oferecidos"), blocoPlanos),
+          h("div", { class: "stack sim-sticky" }, h("h2", { class: "small-title" }, "Planos oferecidos"), blocoCondicoes, blocoPlanos),
         ),
       },
       {

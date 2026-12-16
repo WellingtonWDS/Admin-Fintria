@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validarCustos, validarTabela } from "../../assets/js/shared/precificacao.js";
-import { montarOferta, planoDaProposta, propostaVazia, validarCliente, validarProposta } from "../../assets/js/shared/propostas.js";
+import { dividirEmParcelas, montarOferta, planoDaProposta, propostaVazia, validarCliente, validarProposta } from "../../assets/js/shared/propostas.js";
 import {
   blocosDoContrato,
   camposDesconhecidos,
@@ -98,6 +98,27 @@ test("montarOferta: implantação calculada, % sobre o preço oferecido e isenç
   assert.equal(o.public.planos[0].implantacaoIsenta, true);
   assert.equal(o.internal.planos[0].implantacaoAjustada, true);
   assert.ok(!JSON.stringify(o.public).match(/minutos|custo|margem|calculad/i));
+});
+
+test("desconto, recomendado da proposta e parcelas do projeto", () => {
+  const p = { ...propostaVazia("2026-12-01"), tableId: "11111111-1111-4111-8111-111111111111" };
+  p.client.legalName = "Padaria Boa Ltda";
+  p.offers = [{ planId: "ess", price: 3125 }, { planId: "exe", price: 2000 }];
+  assert.throws(() => validarProposta({ ...p, discountPct: 100 }), /Desconto/);
+  assert.throws(() => validarProposta({ ...p, installments: 30 }), /Parcelas/);
+  // Recomendado que não está na oferta volta para o da tabela.
+  assert.equal(validarProposta({ ...p, recommendedPlanId: "outro" }).recommendedPlanId, null);
+  const v = validarProposta({ ...p, discountPct: "10", recommendedPlanId: "ess", installments: 3 });
+  const answers = { regimeId: "sn", faturamento: 1000, criterios: {}, extras: [] };
+  let o = montarOferta(custos, tabela, { ...v, answers });
+  assert.deepEqual(o.public.planos.map((x) => [x.id, x.recomendado, x.precoCheio, x.preco, x.parcelas]), [
+    ["ess", true, 3125, 2812.5, null],
+    ["exe", false, 2000, 1800, null],
+  ]);
+  assert.equal(o.public.descontoPct, 10);
+  o = montarOferta(custos, validarTabela({ ...tabela, modalidade: "projeto" }), { ...v, answers });
+  assert.deepEqual(o.public.planos[0].parcelas, [937.5, 937.5, 937.5]);
+  assert.deepEqual(dividirEmParcelas(100, 3), [33.33, 33.33, 33.34]);
 });
 
 test("planoDaProposta: escolhido, senão recomendado, senão o primeiro", () => {

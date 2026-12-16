@@ -105,7 +105,20 @@ export function propostaVazia(hoje) {
     validUntil: somarDias(hoje, VALIDADE_PADRAO_DIAS),
     intro: "",
     conditions: "",
+    discountPct: null,
+    recommendedPlanId: null,
+    installments: 1,
   };
+}
+
+// Valor com desconto (%), em centavos exatos.
+export const comDesconto = (preco, pct) => (pct ? Math.round(preco * (100 - pct)) / 100 : preco);
+
+// Parcelas iguais; a última leva a diferença dos centavos.
+export function dividirEmParcelas(total, n) {
+  const centavos = Math.round(total * 100);
+  const parte = Math.floor(centavos / n);
+  return Array.from({ length: n }, (_, i) => (i === n - 1 ? centavos - parte * (n - 1) : parte) / 100);
 }
 
 // offers: [{ planId, price, setupPrice }] — nulo = usa o valor calculado (setupPrice 0 = implantação isenta).
@@ -130,6 +143,15 @@ export function validarProposta(p) {
     return { planId: o.planId, price, setupPrice };
   });
   if (offers.length > 10 || new Set(offers.map((o) => o.planId)).size !== offers.length) falha("Planos repetidos.");
+  let discountPct = null;
+  if (p.discountPct !== null && p.discountPct !== undefined && p.discountPct !== "" && Number(p.discountPct) !== 0) {
+    discountPct = Number(p.discountPct);
+    if (!Number.isFinite(discountPct) || discountPct < 0 || discountPct >= 100) falha("Desconto: informe um percentual entre 0 e 99,99.");
+    discountPct = Math.round(discountPct * 100) / 100;
+  }
+  const installments = p.installments === null || p.installments === undefined || p.installments === "" ? 1 : Number(p.installments);
+  if (!Number.isInteger(installments) || installments < 1 || installments > 24) falha("Parcelas: de 1 a 24.");
+  const rec = typeof p.recommendedPlanId === "string" && offers.some((o) => o.planId === p.recommendedPlanId) ? p.recommendedPlanId : null;
   return {
     client: validarCliente(p.client),
     companyId: uuidOuNulo(p.companyId, "Empresa"),
@@ -139,6 +161,9 @@ export function validarProposta(p) {
     validUntil: dataValida(p.validUntil, "Validade"),
     intro: texto(p.intro, 4000, "Apresentação", { linhas: true }),
     conditions: texto(p.conditions, 4000, "Condições", { linhas: true }),
+    discountPct,
+    recommendedPlanId: rec,
+    installments,
   };
 }
 
@@ -151,8 +176,13 @@ export function montarOferta(custos, tabela, proposta) {
   const ofertas = proposta.offers.map((o) => ({ o, p: r.planos.find((x) => x.plano.id === o.planId) })).filter((x) => x.p);
   const publico = [];
   const interno = [];
+  const desconto = proposta.discountPct || 0;
+  // Recomendado: o escolhido na proposta (se oferecido) ou o da tabela.
+  const recId = ofertas.some((x) => x.p.plano.id === proposta.recommendedPlanId) ? proposta.recommendedPlanId : null;
+  const parcelas = tabela.modalidade === "projeto" ? proposta.installments || 1 : 1;
   for (const { o, p } of ofertas) {
-    const preco = o.price ?? p.preco;
+    const precoCheio = o.price ?? p.preco;
+    const preco = comDesconto(precoCheio, desconto);
     const analise = analisarPreco(r.hora, p, preco);
     // A parte em % da mensalidade acompanha o preço oferecido.
     const implCalculada = precoImplantacao(p.implantacao, preco, tabela.arredondarPara).preco;
@@ -160,17 +190,19 @@ export function montarOferta(custos, tabela, proposta) {
     publico.push({
       id: p.plano.id,
       nome: p.plano.nome,
-      recomendado: p.plano.recomendado,
+      recomendado: recId ? p.plano.id === recId : p.plano.recomendado,
       servicos: p.plano.servicos.map((s) => servicos.get(s.servicoId)).filter(Boolean).map((s) => ({ nome: s.nome, descricao: s.descricao })),
       extras: extrasMensais,
       preco,
+      precoCheio: desconto ? precoCheio : null,
+      parcelas: parcelas > 1 ? dividirEmParcelas(preco, parcelas) : null,
       implantacao,
       implantacaoIsenta: implantacao === 0 && implCalculada > 0,
     });
     interno.push({
       id: p.plano.id,
       precoCalculado: p.preco,
-      ajustado: o.price !== null && o.price !== p.preco,
+      ajustado: preco !== p.preco,
       minutos: p.minutos,
       custo: p.custo,
       margemPct: analise.margemPct,
@@ -192,6 +224,7 @@ export function montarOferta(custos, tabela, proposta) {
       totalAvulsos: r.totalAvulsos,
       regime: regime?.nome || "",
       modalidade: tabela.modalidade || "mensal",
+      descontoPct: desconto || null,
     },
     internal: {
       planos: interno,

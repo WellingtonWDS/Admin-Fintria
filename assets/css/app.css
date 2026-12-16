@@ -1041,7 +1041,13 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
 .offer-inherit { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--ink-2); }
 .offer-setup { margin: -4px 0 0; font-size: 0.85rem; color: var(--ink-2); }
 /* Plano recomendado: o único com cor forte, maior e no centro; os outros ficam neutros. */
-.offer-grid.tem-destaque { align-items: center; padding-top: 14px; }
+/* Recomendado sozinho na linha de cima (lista em 2 colunas); os demais alinhados abaixo. */
+.offer-grid.tem-destaque { display: flex; flex-wrap: wrap; padding-top: 14px; }
+.offer-grid.tem-destaque .offer-card { flex: 1 1 230px; }
+.offer-grid.tem-destaque .offer-card.recommended { flex-basis: 100%; }
+.offer-card.recommended .offer-list { display: block; columns: 2 220px; column-gap: 28px; }
+.offer-card.recommended .offer-list li { break-inside: avoid; margin-bottom: 6px; }
+.offer-from { margin: 0; font-size: 0.85rem; color: var(--ink-3); }
 .offer-card.recommended { background: var(--surface); border: 2px solid var(--fintria-secundaria); box-shadow: 0 14px 34px rgb(33 93 193 / 18%); padding-top: 26px; z-index: 1; }
 .offer-card.recommended h3 { color: var(--fintria-primaria); font-size: 1.2rem; }
 .offer-card.recommended .price { color: var(--fintria-secundaria); font-size: 2.1rem; }
@@ -1050,7 +1056,6 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 :root[data-theme="dark"] .offer-card.recommended h3 { color: var(--ink); }
 :root[data-theme="dark"] .offer-card.recommended .price { color: var(--brand-700); }
-@media (min-width: 900px) { .offer-grid.tem-destaque .offer-card.recommended { transform: scale(1.04); } }
 .offer-card.chosen { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok); }
 .offer-card > .btn { margin-top: auto; }
 .offer-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9rem; }
@@ -1079,7 +1084,18 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
   .page:has(.doc) .page-head, .client-bar, .client-foot { display: none !important; }
   .doc { border: 0 !important; box-shadow: none !important; padding: 0 !important; max-width: none; }
   .client-main { padding: 0; max-width: none; }
-  .offer-card { break-inside: avoid; transform: none !important; }
+  /* Proposta numa folha: margens e letras menores, cartões compactos. */
+  @page { size: A4; margin: 10mm; }
+  .doc-proposta { gap: 10px !important; font-size: 10px; }
+  .doc-proposta .doc-head { padding-bottom: 8px; }
+  .doc-proposta .doc-text { line-height: 1.4; }
+  .doc-proposta .doc-h2 { margin: 0; font-size: 12px; }
+  .offer-grid { gap: 8px; padding-top: 10px !important; }
+  .offer-card { break-inside: avoid; transform: none !important; padding: 10px 12px; gap: 5px; }
+  .offer-card.recommended { padding-top: 16px; }
+  .offer-card .price { font-size: 1.4rem !important; }
+  .offer-list { gap: 2px; font-size: 9.5px; }
+  .offer-card.recommended .offer-list li { margin-bottom: 2px; }
   .offer-card.recommended { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .doc-h2 { break-after: avoid; }
   .doc-evidence { break-inside: avoid; }

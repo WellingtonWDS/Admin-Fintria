@@ -53,7 +53,15 @@ async function calcular(rpc, proposta) {
   return { ...montarOferta(custos, tabela, proposta), tableName: t.name, tableRevision: t.revision };
 }
 
-const docDe = (p) => ({ answers: p.answers, offers: p.offers, intro: p.intro, conditions: p.conditions });
+const docDe = (p) => ({
+  answers: p.answers,
+  offers: p.offers,
+  intro: p.intro,
+  conditions: p.conditions,
+  discountPct: p.discountPct,
+  recommendedPlanId: p.recommendedPlanId,
+  installments: p.installments,
+});
 const propostaDe = (r) => ({ client: r.client, companyId: r.companyId, tableId: r.tableId, validUntil: r.validUntil, ...r.doc });
 
 export function createProposalsHandler({ env, fetchImpl = fetch, now = Date.now }) {

@@ -27,7 +27,7 @@ export function documentoProposta(d, { acao, destaque } = {}) {
   const oferta = d.offer || { planos: [], avulsos: [] };
   return h(
     "article",
-    { class: "doc" },
+    { class: "doc doc-proposta" },
     marca(`Proposta comercial nº ${d.number ?? "—"}`, `Válida até ${dataBr(d.validUntil)}`),
     h(
       "dl",
@@ -54,7 +54,9 @@ export function documentoProposta(d, { acao, destaque } = {}) {
           { class: `offer-card${p.recomendado ? " recommended" : ""}${destaque === p.id ? " chosen" : ""}` },
           p.recomendado ? h("div", { class: "offer-ribbon" }, destaque === p.id ? "Escolhido" : "Recomendado para você") : null,
           h("div", { class: "offer-top" }, h("h3", {}, p.nome), destaque === p.id && !p.recomendado ? h("span", { class: "badge badge-ok" }, "Escolhido") : null),
+          p.precoCheio ? h("p", { class: "offer-from" }, "De ", h("s", {}, formatarMoeda(p.precoCheio)), ` · ${formatarPercentual(oferta.descontoPct)} de desconto`) : null,
           h("div", { class: "price" }, formatarMoeda(p.preco), h("small", {}, sufixoPreco(oferta.modalidade))),
+          p.parcelas?.length > 1 ? h("p", { class: "offer-setup" }, textoParcelas(p.parcelas)) : null,
           p.implantacao > 0
             ? h("p", { class: "offer-setup" }, `+ implantação de ${formatarMoeda(p.implantacao)} (cobrança única)`)
             : p.implantacaoIsenta
@@ -88,14 +90,21 @@ export function documentoProposta(d, { acao, destaque } = {}) {
   );
 }
 
-// Ordem de vitrine: com 3 planos ou mais, o recomendado vai para o centro (onde o olho pousa
-// primeiro). "anterior" é o plano que vem antes na tabela (para o "Tudo do X, mais:").
+const formatarPercentual = (n) => `${Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
+// "em 3x de R$ 1.000,00" ou, quando a última parcela leva a diferença dos centavos, os dois valores.
+export function textoParcelas(ps) {
+  const [a] = ps;
+  const b = ps[ps.length - 1];
+  return a === b ? `em ${ps.length}x de ${formatarMoeda(a)}` : `em ${ps.length} parcelas: ${ps.length - 1}x de ${formatarMoeda(a)} e 1x de ${formatarMoeda(b)}`;
+}
+
+// Ordem de vitrine: o recomendado primeiro (ocupa a linha de cima); os demais na ordem da tabela,
+// lado a lado. "anterior" é o plano que vem antes na tabela (para o "Tudo do X, mais:").
 function ordemDeVitrine(planos) {
   const itens = planos.map((p, i) => ({ p, anterior: planos[i - 1] || null }));
   const rec = itens.findIndex((x) => x.p.recomendado);
-  if (planos.length < 3 || rec < 0) return itens;
-  const [destacado] = itens.splice(rec, 1);
-  itens.splice(Math.floor(itens.length / 2), 0, destacado);
+  if (rec > 0) itens.unshift(...itens.splice(rec, 1));
   return itens;
 }
 
