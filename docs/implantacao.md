@@ -241,6 +241,13 @@ não crie outros arquivos em `api/`.
 A função roda na região `arn1`, para ficar perto da VPS. Se a VPS
 estiver em outro lugar, ajuste `regions` no `vercel.json`.
 
+### Aplicativo de tempo para Windows (Fintria Tempo)
+
+Não precisa de nada na VPS nem na Vercel além da migração 024. O instalador é gerado pelo GitHub
+Actions quando uma tag `tempo-v*` é criada, e a assinatura de código e a atualização automática
+são opcionais (segredos no GitHub). O passo a passo está em
+[`aplicativo-tempo.md`](aplicativo-tempo.md).
+
 ## 7. Conferência final
 
 - `https://admin.fintria.com.br` abre a tela de login.

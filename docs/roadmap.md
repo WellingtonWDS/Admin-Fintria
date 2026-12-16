@@ -230,7 +230,7 @@ Objetivo: a empresa nascer pronta para o trabalho quando o contrato é assinado.
 - Empresa cadastrada à mão: botão "Preparar pelo plano atual".
 - Contrato de projeto não mexe na implantação (correção na migração 023).
 
-### ⏳ Fase 14 — App de tempo na área de trabalho
+### ✅ Fase 14 — App de tempo na área de trabalho
 Objetivo: registrar o tempo sem abrir o navegador, para o tempo real ficar completo.
 - Aplicativo instalável (Windows primeiro; macOS depois) que roda em segundo plano: ícone na
   bandeja do sistema e uma **barra pequena logo acima da barra de tarefas**, sempre visível,
@@ -251,6 +251,14 @@ Objetivo: registrar o tempo sem abrir o navegador, para o tempo real ficar compl
   código, chave do aparelho, token curto renovado pela chave), `/api/time` e `/api/tasks` com
   `Authorization: Bearer`, envio dos períodos feitos sem internet sem sobrepor, lembretes de
   tempo entregues ao aplicativo e computadores conectados em Minha conta.
+- ✅ 14b: aplicativo **Fintria Tempo** (Tauri 2, pasta `desktop/`) para Windows — barra acima
+  da barra de tarefas (recolhível), painel com tarefas de hoje e empresas recentes, bandeja,
+  atalhos Ctrl+Alt+T e Ctrl+Alt+P, chave no Gerenciador de Credenciais, tempo sem internet,
+  pergunta sobre tempo sem uso (inclusive computador suspenso), lembretes como aviso do
+  Windows, "Fechar o dia" no navegador, abrir com o Windows e sugestão opcional pela janela
+  ativa. Instalador gerado pelo GitHub Actions ao criar a tag `tempo-v*` (ver
+  `docs/aplicativo-tempo.md`); assinatura de código e atualização automática ligam quando os
+  segredos forem configurados no GitHub. macOS fica para depois.
 
 ### ⏳ Fase 15 — CRM
 Objetivo: acompanhar o comercial do primeiro contato até o contrato.

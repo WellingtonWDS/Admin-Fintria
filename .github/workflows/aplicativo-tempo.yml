@@ -1,0 +1,61 @@
+# Instalador do Fintria Tempo para Windows (Fase 14). Roda ao criar uma tag "tempo-v*"
+# (ex.: tempo-v0.1.0, a mesma versão de desktop/src-tauri/tauri.conf.json) ou pelo botão
+# "Run workflow". Publica o instalador em Releases, que é o link "Baixar o aplicativo" de
+# Minha conta. Configuração opcional (Settings › Secrets and variables › Actions) em
+# docs/aplicativo-tempo.md.
+name: Aplicativo de tempo (Windows)
+
+on:
+  push:
+    tags: ["tempo-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+      - name: Dependências
+        working-directory: desktop
+        run: npm ci
+      - name: Certificado de assinatura de código (se configurado)
+        if: ${{ env.WINDOWS_CERTIFICATE != '' }}
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "certificado.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $senha = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $senha
+          Remove-Item $pfx
+          "WINDOWS_CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Configuração da compilação
+        working-directory: desktop
+        run: node scripts/config-ci.mjs
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop
+          args: --config tauri.ci.json
+          tagName: tempo-v__VERSION__
+          releaseName: Fintria Tempo __VERSION__
+          releaseBody: Instalador do aplicativo de tempo para Windows. Baixe o arquivo .exe abaixo e execute (não precisa de administrador).
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

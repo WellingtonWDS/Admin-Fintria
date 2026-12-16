@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissões da janela do Fintria Tempo",
+  "windows": ["barra"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    {
+      "identifier": "http:default",
+      "allow": [{ "url": "https://admin.fintria.com.br/api/*" }, { "url": "http://localhost:*/api/*" }, { "url": "http://127.0.0.1:*/api/*" }]
+    },
+    "notification:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://admin.fintria.com.br/*" }, { "url": "https://github.com/WellingtonWDS/*" }, { "url": "http://localhost:*/*" }]
+    },
+    "autostart:default",
+    "updater:default",
+    "process:allow-restart"
+  ]
+}
