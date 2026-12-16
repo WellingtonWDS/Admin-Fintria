@@ -218,14 +218,16 @@ Objetivo: usar o tempo real para renegociar antes de o cliente dar prejuízo.
   empresa, a tabela, as respostas do diagnóstico da última proposta dela e só o plano sugerido,
   sem implantação.
 
-### ⏳ Fase 13 — Implantação automática ao assinar
+### ✅ Fase 13 — Implantação automática ao assinar (migração 022)
 Objetivo: a empresa nascer pronta para o trabalho quando o contrato é assinado.
-- Tarefa padrão ligada a um serviço (migração 015) passa a ser a rotina daquele serviço: ao
-  assinar, a empresa recebe as rotinas dos serviços do plano contratado e o checklist de
-  implantação; o gestor só escolhe os responsáveis.
-- Tarefas de implantação com prazo (ex.: coletar acessos, cadastrar contas) e aviso ao
-  responsável (n8n).
-- Troca de plano por aditivo ajusta as rotinas (adiciona as novas, pergunta sobre as que saem).
+- Ao assinar, a empresa recebe como rotinas as tarefas padrão ligadas aos serviços do plano
+  contratado (sem responsável) e o checklist de implantação ganha prazo contado do início do
+  contrato. Fica uma implantação pendente (aviso em Tarefas › Hoje e por e-mail).
+- Tarefas › empresa › **Implantação**: o gestor escolhe os responsáveis das rotinas e do
+  checklist e conclui; cada pessoa recebe o aviso (n8n), o do checklist com o prazo.
+- Troca de plano (contrato novo de quem já é cliente): entram as rotinas dos serviços novos e a
+  implantação pergunta o que fazer com as rotinas de serviços que saíram (manter ou encerrar).
+- Empresa cadastrada à mão: botão "Preparar pelo plano atual".
 
 ### ⏳ Fase 14 — App de tempo na área de trabalho
 Objetivo: registrar o tempo sem abrir o navegador, para o tempo real ficar completo.

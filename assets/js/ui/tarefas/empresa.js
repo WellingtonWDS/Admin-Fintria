@@ -1,5 +1,5 @@
 // Empresa no módulo Tarefas: tarefas do dia, rotinas (o que se repete), checklist de
-// implantação, e-mails recebidos e calendário do mês. Cada aba tem endereço próprio
+// implantação, implantação (responsáveis ao assinar), e-mails recebidos e calendário do mês. Cada aba tem endereço próprio
 // (#/m/tarefas/empresa/<id>/<aba>), assim o aviso de alterações não salvas vale ao trocar.
 import { api } from "../../api.js";
 import { colocar, h, icon, openDialog, toast } from "../../dom.js";
@@ -8,6 +8,7 @@ import { DIAS_SEMANA, formatarDataCurta, formatarDataLonga, somarDias } from "..
 import { iniciarAoEntrar } from "../cronometro.js";
 import { painelComunicacoes } from "./comunicacoes.js";
 import { abrirTarefa, blocosTarefas, navegadorData, nomePessoa, novaAvulsa, vazio } from "./comum.js";
+import { renderImplantacao } from "./implantacao.js";
 import { renderRotinas } from "./rotinas.js";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -16,6 +17,7 @@ const ABAS = [
   ["dia", "Tarefas"],
   ["rotinas", "Rotinas"],
   ["checklist", "Checklist"],
+  ["implantacao", "Implantação"],
   ["comunicacoes", "E-mails"],
   ["calendario", "Calendário"],
 ];
@@ -92,6 +94,7 @@ export async function renderAmbiente(ctx, id, abaInicial) {
     if (atual && abas.scrollWidth > abas.clientWidth) abas.scrollLeft += atual.getBoundingClientRect().left - abas.getBoundingClientRect().left - 16;
     if (aba === "calendario") return desenharCalendario();
     if (aba === "checklist") return desenharChecklist();
+    if (aba === "implantacao") return renderImplantacao({ ...ctx, area: conteudo }, id).catch(erroCarga);
     if (aba === "comunicacoes") return painelComunicacoes(conteudo, id).catch(erroCarga);
     if (aba === "rotinas") return renderRotinas({ ...ctx, area: conteudo }, id).catch(erroCarga);
     desenharDia();

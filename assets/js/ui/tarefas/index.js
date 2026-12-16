@@ -2,7 +2,7 @@
 //   Hoje           #/m/tarefas                     tarefas do dia e atrasadas, agrupadas por empresa
 //   Empresas       #/m/tarefas/empresas            painel das empresas
 //                  #/m/tarefas/comunicacoes        e-mails recebidos de todas as empresas
-//                  #/m/tarefas/empresa/<id>[/<aba>] empresa: tarefas, rotinas, checklist, e-mails, calendário
+//                  #/m/tarefas/empresa/<id>[/<aba>] empresa: tarefas, rotinas, checklist, implantação, e-mails, calendário
 //   Tempo          #/m/tarefas/fechar[/<data>]     fechar o dia (lançar o tempo que faltou)
 //                  #/m/tarefas/tempo               registros e relatórios de tempo
 //   Relatórios     #/m/tarefas/relatorios          prazos, reaberturas e checklists

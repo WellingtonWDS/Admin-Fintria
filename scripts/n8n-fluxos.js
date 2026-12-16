@@ -212,6 +212,17 @@ switch (b.type) {
           : ', com mensalidade de ' + moeda(d.monthly) + ' a partir de ' + dataBr(d.startDate) + '.')) +
       p('Confira a ficha da empresa (equipe, rotinas e acessos).') + botao(b.link, 'Abrir o contrato');
     break;
+  case 'implantacao.pendente':
+    titulo = (d.change ? 'Troca de plano: ' : 'Implantação: ') + (d.company || '') + ' — escolha os responsáveis';
+    corpo = p(ola) + p((d.contractNumber ? 'O contrato nº ' + esc(d.contractNumber) + ' foi assinado e a' : 'A') + ' empresa <b>' + esc(d.company) + '</b> está pronta para a ' + (d.change ? 'troca de plano' : 'implantação') + (d.plan ? ' (plano <b>' + esc(d.plan) + '</b>)' : '') + ', com início em ' + dataBr(d.startDate) + '.') +
+      p((d.added ? esc(d.added) + ' rotina(s) dos serviços do plano entraram sem responsável. ' : '') + (d.leaving ? esc(d.leaving) + ' rotina(s) de serviços que saíram do plano esperam a sua decisão. ' : '') + 'Escolha os responsáveis das rotinas e do checklist de implantação e conclua.') +
+      botao(b.link, 'Abrir a implantação');
+    break;
+  case 'checklist.atribuido':
+    titulo = 'Implantação de ' + (d.company || '') + ': ' + (d.item || '');
+    corpo = p(ola) + p((d.by ? esc(d.by) + ' passou' : 'Foi passado') + ' para você o item <b>' + esc(d.item) + '</b> do checklist de implantação da empresa <b>' + esc(d.company) + '</b>.') +
+      (d.description ? p(esc(d.description)) : '') + (d.due ? p('Prazo: <b>' + dataBr(d.due) + '</b>') : '') + botao(b.link, 'Abrir o checklist');
+    break;
   case 'cliente.codigo':
     destino = 'cliente';
     de = 'remetenteSistema';

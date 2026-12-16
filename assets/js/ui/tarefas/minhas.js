@@ -5,6 +5,7 @@ import { colocar, h, icon, toast } from "../../dom.js";
 import { formatarDataCurta, formatarDataLonga } from "../../shared/tarefas.js";
 import { blocosTarefas, navegadorData, novaAvulsa, vazio } from "./comum.js";
 import { itemChecklist } from "./empresa.js";
+import { avisoImplantacoes } from "./implantacao.js";
 
 const CHAVE_PESSOA = "fintria.tarefas.pessoa";
 
@@ -16,7 +17,9 @@ export async function renderMinhas(ctx) {
 
   const conteudo = h("div", { class: "stack" });
   const topo = h("div", { class: "section-head" });
-  colocar(area, topo, conteudo);
+  const aviso = h("div");
+  colocar(area, aviso, topo, conteudo);
+  avisoImplantacoes().then((el) => colocar(aviso, el));
 
   async function carregar() {
     const q = new URLSearchParams({ view: "day", user: pessoa });

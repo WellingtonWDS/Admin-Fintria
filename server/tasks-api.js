@@ -6,11 +6,14 @@
 //      ?view=routines&company=<id>                                       rotinas para edição (+ catálogo de serviços)
 //      ?view=config[&year=AAAA]                                          configuração, feriados e catálogo de serviços
 //      ?view=report&from=&to=[&company=<id>][&user=all|none|<id>]          relatórios (prazos, reaberturas, checklists)
+//      ?view=onboarding&company=<id>                                     implantação da empresa (Fase 13)
+//      ?view=onboardings                                                 implantações pendentes (aviso em Hoje)
 // POST {action:"task", company, routine, key, op, value} | {action:"completeMany", items} |
 //      {action:"saveRoutines", company, revision, doc} | {action:"addTask", company, task} |
 //      {action:"saveConfig", revision, doc} | {action:"checklistSave", company, id?, item} |
 //      {action:"checklistToggle", company, id, done} | {action:"checklistDelete", company, id} |
-//      {action:"checklistApply", company}
+//      {action:"checklistApply", company} |
+//      {action:"onboardingPrepare", company} | {action:"onboardingFinish", id, routines, checklist, leaving}
 import { createDb } from "./db.js";
 import { listarReaberturas, relatorioChecklists, relatorioTarefas } from "../assets/js/shared/relatorios.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
@@ -128,6 +131,12 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
         const p = new URL(request.url).searchParams;
         const view = p.get("view") || "day";
         const company = p.get("company") ? uuid(p.get("company")) : null;
+
+        if (view === "onboarding") {
+          if (!company) throw new HttpError("Empresa inválida.", 400);
+          return json(await rpc("onboarding_get", { p_company: company }));
+        }
+        if (view === "onboardings") return json({ items: await rpc("onboarding_list") });
 
         if (view === "day") {
           const dia = p.get("date") ? data(p.get("date")) : hoje;
@@ -296,6 +305,25 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
         return json({ ok: true });
       }
       if (body.action === "checklistApply") return json({ added: await rpc("checklist_apply", { p_company: uuid(body.company) }) });
+      if (body.action === "onboardingPrepare") return json({ onboarding: await rpc("onboarding_prepare", { p_company: uuid(body.company) }) });
+      if (body.action === "onboardingFinish") {
+        // Mapas { id: pessoa|null } e { id: "manter"|"encerrar" } (até 300 itens cada).
+        const mapa = (v, rotulo, chave, valor) => {
+          const o = v === undefined || v === null ? {} : v;
+          if (typeof o !== "object" || Array.isArray(o) || Object.keys(o).length > 300) throw new HttpError(`${rotulo}: dados inválidos.`, 400);
+          for (const [k, x] of Object.entries(o)) if (!chave.test(k) || !valor(x)) throw new HttpError(`${rotulo}: dados inválidos.`, 400);
+          return o;
+        };
+        const pessoaOuNada = (x) => x === null || (typeof x === "string" && UUID.test(x));
+        return json({
+          onboarding: await rpc("onboarding_finish", {
+            p_id: uuid(body.id, "Implantação"),
+            p_routines: mapa(body.routines, "Rotinas", ROTINA, pessoaOuNada),
+            p_checklist: mapa(body.checklist, "Checklist", UUID, pessoaOuNada),
+            p_leaving: mapa(body.leaving, "Rotinas que saem", ROTINA, (x) => x === "manter" || x === "encerrar"),
+          }),
+        });
+      }
       throw new HttpError("Ação inválida.", 400);
     } catch (error) {
       return errorResponse(error);
