@@ -5,7 +5,8 @@ const erro = document.getElementById("erro");
 
 function destino() {
   const next = new URLSearchParams(location.search).get("next");
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/api/") && !next.startsWith("/login.html")
+  // Barra invertida: o navegador lê "/\site.com" como "//site.com" (outro site). Mesma regra de safeNext (server/guard.js).
+  return next && next.startsWith("/") && !next.startsWith("//") && !/[\\\r\n]/.test(next) && !next.startsWith("/api/") && !next.startsWith("/login.html")
     ? next
     : "/";
 }

@@ -93,6 +93,10 @@ test("montarOferta: implantação calculada, % sobre o preço oferecido e isenç
   assert.equal(o.internal.planos[0].implantacaoCalculada, 700);
   assert.equal(o.public.planos[1].implantacao, 0);
   assert.equal(o.public.planos[1].implantacaoIsenta, false);
+  // Desconto não muda a implantação (segue o preço cheio).
+  o = montarOferta(custos, t, { answers, offers: [{ planId: "exe", price: 1000 }], discountPct: 10 });
+  assert.equal(o.public.planos[0].preco, 900);
+  assert.equal(o.public.planos[0].implantacao, 700);
   o = montarOferta(custos, t, { answers, offers: [{ planId: "exe", price: 1000, setupPrice: 0 }] });
   assert.equal(o.public.planos[0].implantacao, 0);
   assert.equal(o.public.planos[0].implantacaoIsenta, true);

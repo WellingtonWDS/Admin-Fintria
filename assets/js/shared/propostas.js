@@ -185,7 +185,8 @@ export function montarOferta(custos, tabela, proposta) {
     const preco = comDesconto(precoCheio, desconto);
     const analise = analisarPreco(r.hora, p, preco);
     // A parte em % da mensalidade acompanha o preço oferecido.
-    const implCalculada = precoImplantacao(p.implantacao, preco, tabela.arredondarPara).preco;
+    // O desconto vale só para o preço do plano: a implantação segue o preço cheio.
+    const implCalculada = precoImplantacao(p.implantacao, precoCheio, tabela.arredondarPara).preco;
     const implantacao = o.setupPrice ?? implCalculada;
     publico.push({
       id: p.plano.id,
