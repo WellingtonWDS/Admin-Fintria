@@ -228,6 +228,7 @@ Objetivo: a empresa nascer pronta para o trabalho quando o contrato é assinado.
 - Troca de plano (contrato novo de quem já é cliente): entram as rotinas dos serviços novos e a
   implantação pergunta o que fazer com as rotinas de serviços que saíram (manter ou encerrar).
 - Empresa cadastrada à mão: botão "Preparar pelo plano atual".
+- Contrato de projeto não mexe na implantação (correção na migração 023).
 
 ### ⏳ Fase 14 — App de tempo na área de trabalho
 Objetivo: registrar o tempo sem abrir o navegador, para o tempo real ficar completo.

@@ -117,7 +117,7 @@ const avisos = (tipo) => db.psql(`SELECT coalesce(string_agg(u.email, ',' ORDER 
 
 describe("implantação ao assinar", () => {
   test("contrato novo, responsáveis, troca de plano e preparar pelo plano", async () => {
-    assert.match(db.psql("SELECT string_agg(version, ',' ORDER BY version) FROM adm_private.schema_migrations;"), /(^|,)022_implantacao(,|$)/);
+    assert.match(db.psql("SELECT string_agg(version, ',' ORDER BY version) FROM adm_private.schema_migrations;"), /(^|,)023_implantacao_projeto(,|$)/);
     const inicio = somarDias(hoje, 3);
 
     // 1) Contrato novo no plano Estratégico (pagar, conciliação, nfs…): três rotinas e o checklist com prazo.
@@ -174,6 +174,25 @@ describe("implantação ao assinar", () => {
     const rot3 = (await gestor.request(`/api/tasks?view=routines&company=${empresa}`)).data.doc.rotinas;
     assert.equal(rot3.find((r) => r.id === nfs).ativa, false, "ainda não tinha começado: fica inativa");
     assert.equal(rot3.filter((r) => r.ativa && r.fim === null).length, 2);
+
+    // 3b) Contrato de projeto da mesma empresa: não é troca de plano, nada muda na implantação.
+    const antes = db.psql(`SELECT count(*) FROM adm_private.company_onboarding WHERE company_id = '${empresa}';`);
+    const projeto = await vend.request("/api/contracts", {
+      action: "save",
+      contract: {
+        templateId: modelo("Projeto"),
+        client: { kind: "pj", document: DOC, legalName: "Padaria Aurora Ltda", address: endereco },
+        signer: { name: "Bia Teste", email: "bia@padaria.test" },
+        terms: { billing: "projeto", tableId: tabela.id, planId: "essencial", planName: "Precificação", services: ["Diagnóstico"], monthly: 3000, setupFee: 0, startDate: hoje, termMonths: 1, installments: [] },
+      },
+    });
+    assert.equal(projeto.status, 201, projeto.text);
+    const env = await vend.request("/api/contracts", { action: "send", id: projeto.data.contract.id, revision: projeto.data.contract.revision });
+    const pc = env.data.contract;
+    assert.equal((await pub({ action: "code", token: pc.token })).status, 200);
+    const cod2 = recebidos.findLast((x) => x.type === "cliente.codigo").data.code;
+    assert.equal((await pub({ action: "sign", token: pc.token, code: cod2, name: "Bia Teste", cpf: CPF, hash: pc.hash, agree: true })).status, 200);
+    assert.equal(db.psql(`SELECT count(*) FROM adm_private.company_onboarding WHERE company_id = '${empresa}';`), antes, "projeto não abre implantação");
 
     // 4) Preparar pelo plano atual: nada a fazer (409); empresa sem plano (400); empresa à mão com plano.
     assert.equal((await gestor.request("/api/tasks", { action: "onboardingPrepare", company: empresa })).status, 409);
