@@ -1,5 +1,6 @@
 // /api/profit — módulo Rentabilidade.
 // GET  ?month=AAAA-MM[&admin=1][&inactive=1]   visão do mês + 12 meses de tendência e projeção
+//      ?view=review&month=…[&above=120&below=60&months=3]   revisão de planos (real × previsto)
 // POST {action:"month", month, source:"custos"|"informado", amount?, notes?}
 //      {action:"extraAdd", company, month, description, amount} | {action:"extraDelete", id}
 //      {action:"planned", company, minutes|null}
@@ -10,6 +11,7 @@ import { readSession } from "./session.js";
 import { calcularHora } from "../assets/js/shared/precificacao.js";
 import { hojeBrasil } from "../assets/js/shared/tarefas.js";
 import { calcularMes, mesIso, somarMeses, tendencia, validarAvulsa, validarGasto } from "../assets/js/shared/rentabilidade.js";
+import { janelaRevisao, revisarPlanos } from "../assets/js/shared/revisao-planos.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MES = /^(20\d\d)-(0[1-9]|1[0-2])$/;
@@ -43,6 +45,20 @@ export function createProfitHandler({ env, fetchImpl = fetch, now = Date.now }) 
         const p = new URL(request.url).searchParams;
         const alvo = p.get("month") ? mes(p.get("month")) : mesIso(hoje);
         const opcoes = { horasAdmin: p.get("admin") === "1", desativadas: p.get("inactive") === "1" };
+        if (p.get("view") === "review") {
+          const janela = janelaRevisao(alvo, hoje);
+          const periodo = { p_from: janela[0], p_to: janela.at(-1) };
+          const [d, review] = await Promise.all([rpc("profit_data", periodo), rpc("profit_review_data", periodo)]);
+          const limites = { acimaPct: p.get("above"), abaixoPct: p.get("below"), meses: p.get("months") };
+          return json({
+            today: hoje,
+            month: alvo,
+            options: opcoes,
+            hasCosts: !!d.costs,
+            canPropose: !!review.canPropose,
+            review: revisarPlanos(d, review, { alvo, hoje, opcoes, limites }),
+          });
+        }
         const meses = Array.from({ length: 12 }, (_, i) => somarMeses(alvo, i - 11));
         const d = await rpc("profit_data", { p_from: meses[0], p_to: alvo });
         const r = calcularMes(d, alvo, opcoes, hoje);

@@ -299,7 +299,7 @@ function tabelaEmpresas(dados, recarregar) {
   );
 }
 
-function cabecalho(titulo, sub, close) {
+export function cabecalho(titulo, sub, close) {
   return h(
     "div",
     { class: "dialog-head" },

@@ -206,14 +206,17 @@ Objetivo: proteger o acesso.
 - Cópia de segurança: já coberta pelo backup completo da VPS (decisão do responsável); o
   sistema não faz cópia própria.
 
-### ⏳ Fase 12 — Cliente acima do plano
+### ✅ Fase 12 — Cliente acima do plano (migração 021)
 Objetivo: usar o tempo real para renegociar antes de o cliente dar prejuízo.
-- Por empresa: tempo real × tempo previsto no plano contratado, mês a mês, por serviço
-  (dados da Rentabilidade e do Tempo real por serviço).
-- Lista "Clientes para revisar": acima de um limite (ex.: 120%) por 3 meses seguidos, com a
-  margem real e o preço que a tabela daria hoje.
-- Botão "Propor novo plano": cria a proposta já preenchida com o plano e o preço sugeridos.
-- Também o contrário: clientes muito abaixo do plano (risco de achar caro e cancelar).
+- Rentabilidade › **Revisar planos**: tempo real × previsto nos últimos 6 meses fechados, mês a
+  mês, e por serviço (tarefas ligadas a um serviço; o que não tem serviço aparece à parte).
+- Lista "Clientes para revisar": acima do limite (padrão 120%) por N meses seguidos (padrão 3),
+  com a margem real, o preço pelo tempo real e o plano sugerido (o menor plano da tabela que
+  cobre o tempo real). Limites ajustáveis na tela.
+- "Muito abaixo do plano" (padrão: abaixo de 60%) e "Em observação" (começaram a sair do plano).
+- Botão "Propor novo plano" (quem tem Propostas com edição): abre a proposta já preenchida com a
+  empresa, a tabela, as respostas do diagnóstico da última proposta dela e só o plano sugerido,
+  sem implantação.
 
 ### ⏳ Fase 13 — Implantação automática ao assinar
 Objetivo: a empresa nascer pronta para o trabalho quando o contrato é assinado.

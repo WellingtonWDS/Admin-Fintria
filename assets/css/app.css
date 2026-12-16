@@ -731,6 +731,14 @@ table.panel th { white-space: nowrap; }
 .rent-bar .date-title { white-space: nowrap; }
 .rent-table td:first-child { min-width: 200px; }
 .rent-table td .chips { margin-top: 4px; }
+.rent-table td.rev-sugestao { min-width: 220px; }
+.rent-table td.rev-sugestao > p { margin: 4px 0 0; }
+.rent-table td.rev-sugestao .row { margin-top: 8px; gap: 6px; }
+.rent-table td.nowrap { white-space: nowrap; }
+details.card > summary.card-head { cursor: pointer; list-style: none; }
+details.card > summary.card-head::-webkit-details-marker { display: none; }
+details.card > summary.card-head h2::before { content: "▸ "; color: var(--ink-3); }
+details.card[open] > summary.card-head h2::before { content: "▾ "; }
 .rent-table tfoot td { font-weight: 650; border-top: 2px solid var(--line-2); }
 .big-num { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--brand-700); }
 .block { display: block; }
@@ -1189,3 +1197,6 @@ dialog:has(.dialog-wide) { width: min(760px, calc(100vw - 32px)); }
 .codigos-recuperacao { columns: 2; gap: 24px; margin: 0; padding-left: 24px; font-size: 1rem; line-height: 1.9; }
 .codigos-recuperacao code { letter-spacing: 0.06em; }
 .btn-link { background: none; border: 0; padding: 0; color: var(--brand-600, #215dc1); font: inherit; font-size: 0.9rem; cursor: pointer; text-align: left; text-decoration: underline; }
+
+/* Revisar planos: janela do tempo por serviço (6 meses lado a lado). */
+dialog:has(.dialog-revisao) { width: min(1080px, calc(100vw - 32px)); }

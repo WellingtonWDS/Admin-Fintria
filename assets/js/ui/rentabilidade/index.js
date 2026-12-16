@@ -1,10 +1,11 @@
-// Módulo Rentabilidade: visão do mês, tendência (12 meses + projeção) e simulador.
-// #/m/rentabilidade[/mes|tendencia|simulador]
+// Módulo Rentabilidade: visão do mês, tendência (12 meses + projeção), revisão de planos e simulador.
+// #/m/rentabilidade[/mes|tendencia|revisar|simulador]
 // Os cálculos vêm de /api/profit (assets/js/shared/rentabilidade.js no servidor).
 import { api } from "../../api.js";
 import { colocar, h, toast } from "../../dom.js";
 import { rotuloMesLongo, somarMeses } from "../../shared/rentabilidade.js";
 import { renderMes } from "./mes.js";
+import { renderRevisao } from "./revisao.js";
 import { renderSimulador } from "./simulador.js";
 import { renderTendencia } from "./tendencia.js";
 
@@ -12,6 +13,7 @@ const CHAVE = "fintria.rentabilidade";
 const ABAS = [
   ["mes", "Visão do mês"],
   ["tendencia", "Tendência e indicadores"],
+  ["revisar", "Revisar planos"],
   ["simulador", "Simulador"],
 ];
 
@@ -94,6 +96,7 @@ export async function renderRentabilidade(ctx) {
     );
     const c = { ...ctx, area: conteudo, dados, recarregar: carregar };
     if (estado.aba === "tendencia") return renderTendencia(c);
+    if (estado.aba === "revisar") return renderRevisao(c);
     if (estado.aba === "simulador") return renderSimulador(c);
     return renderMes(c);
   }

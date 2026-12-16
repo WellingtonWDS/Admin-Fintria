@@ -1,6 +1,7 @@
 // Módulo Propostas.
 // #/m/propostas               lista
 // #/m/propostas/nova          nova proposta
+// #/m/propostas/nova/<empresa>/<plano>[/<preço>]   nova proposta já preenchida (Rentabilidade › Revisar planos)
 // #/m/propostas/<id>          proposta (situação, link do cliente, documento)
 // #/m/propostas/<id>/editar   editar o rascunho
 import { api } from "../../api.js";
@@ -17,11 +18,11 @@ import { avisosDoCalculo, camposDiagnostico, faixaPrecos } from "../precificacao
 import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
 
 export async function renderPropostas(ctx) {
-  const [id, sub] = ctx.rota || [];
+  const [id, sub, plano, preco] = ctx.rota || [];
   const area = h("div", { class: "stack" });
   anexar(ctx.page, area);
   const c = { ...ctx, area };
-  if (id === "nova") return editor(c, null);
+  if (id === "nova") return editor(c, null, sub ? { empresa: sub, plano, preco } : null);
   if (id && sub === "editar") return editor(c, id);
   if (id) return detalhe(c, id);
   return lista(c);
@@ -102,7 +103,38 @@ async function lista({ area }) {
 }
 
 // -------------------------------------------------------------------------- editor ---
-async function editor({ area }, id) {
+// Proposta nova para um cliente que já existe: dados da empresa, tabela do plano atual,
+// respostas do diagnóstico da última proposta dela (aceita, de preferência) e só o plano sugerido,
+// sem implantação. Devolve o aviso mostrado no topo do editor.
+async function preencherDaEmpresa(base, pre, empresas, ativas) {
+  const e = empresas?.find((x) => x.id === pre.empresa);
+  if (!e) return h("div", { class: "alert alert-warn" }, "A empresa da revisão de planos não foi encontrada. Preencha a proposta normalmente.");
+  base.companyId = e.id;
+  Object.assign(base.client, { kind: e.kind, document: e.document || "", legalName: e.legalName, tradeName: e.tradeName, taxRegime: e.taxRegime, segment: e.segment });
+  let anterior = null;
+  try {
+    const itens = (await api("/api/proposals?status=todas")).items.filter((x) => x.companyId === e.id);
+    itens.sort((a, b) => Number(b.status === "aceita") - Number(a.status === "aceita") || b.number - a.number);
+    if (itens[0]) anterior = (await api(`/api/proposals?id=${itens[0].id}`)).proposal;
+  } catch {
+    anterior = null;
+  }
+  const tabelaId = [e.pricingTableId, anterior?.tableId].find((t) => t && ativas.some((x) => x.id === t));
+  if (tabelaId) base.tableId = tabelaId;
+  if (anterior && anterior.tableId === base.tableId && anterior.doc?.answers) base.answers = clonar(anterior.doc.answers);
+  const preco = Number(pre.preco);
+  base.offers = [{ planId: pre.plano, price: Number.isFinite(preco) && preco > 0 ? preco : null, setupPrice: 0 }];
+  return h(
+    "div",
+    { class: "alert alert-ok" },
+    `Proposta preenchida pela revisão de planos para ${e.tradeName || e.legalName}: plano sugerido, sem implantação (o cliente já está ativo). `,
+    anterior && anterior.tableId === base.tableId
+      ? `As respostas do diagnóstico vieram da proposta nº ${anterior.number}: confira se ainda valem.`
+      : "Nenhuma proposta anterior desta empresa com esta tabela: preencha o diagnóstico.",
+  );
+}
+
+async function editor({ area }, id, pre = null) {
   const [geral, atual, empresas] = await Promise.all([api("/api/pricing"), id ? api(`/api/proposals?id=${id}`) : null, empresasVisiveis()]);
   const salvo = atual?.proposal;
   if (salvo && salvo.status !== "rascunho") {
@@ -124,6 +156,7 @@ async function editor({ area }, id) {
   const inicial = salvo
     ? { client: salvo.client, companyId: salvo.companyId, tableId: salvo.tableId, validUntil: salvo.validUntil, ...salvo.doc }
     : { ...propostaVazia(hojeBrasil()), tableId: ativas[0].id };
+  const avisoRevisao = !salvo && pre ? await preencherDaEmpresa(inicial, pre, empresas, ativas) : null;
   let p = clonar(inicial);
   let tabela = null;
   const erro = erroBox();
@@ -309,6 +342,7 @@ async function editor({ area }, id) {
     area,
     h("a", { class: "muted small back", href: salvo ? `#/m/propostas/${salvo.id}` : "#/m/propostas" }, salvo ? `‹ Proposta nº ${salvo.number}` : "‹ Propostas"),
     h("div", { class: "section-head" }, h("h2", {}, salvo ? `Proposta nº ${salvo.number} (rascunho)` : "Nova proposta")),
+    avisoRevisao,
     erro.el,
     etapas([
       { titulo: "Cliente", el: h("section", { class: "card form-wide" }, h("div", { class: "card-body" }, h("h2", {}, "Cliente"), blocoCliente)) },
