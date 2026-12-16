@@ -7,6 +7,7 @@
 // Verificação em duas etapas: GET ?view=mfa; POST {action:"mfaStart"} (segredo e QR code),
 //      {action:"mfaEnable", code} (devolve os 10 códigos de recuperação, mostrados uma vez só),
 //      {action:"mfaRecovery", code} (novos códigos) | {action:"mfaDisable", code}.
+// Aplicativo da área de trabalho: GET ?view=devices; POST {action:"deviceRevoke", id}.
 import { createDb } from "./db.js";
 import { bucket, createIdentity } from "./identity.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
@@ -61,6 +62,7 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
       if (request.method === "GET") {
         const view = new URL(request.url).searchParams.get("view");
         if (view === "mfa") return json({ mfa: await rpc("mfa_status") });
+        if (view === "devices") return json({ devices: await rpc("device_list") });
         if (view === "reminders") return json({ ...(await rpc("reminders_get")), publicKey: vapidConfigurado(env) ? env.VAPID_PUBLIC_KEY : null });
         if (view !== "prefs") throw new HttpError("Consulta inválida.", 400);
         return json({ prefs: await rpc("notify_prefs_get") });
@@ -99,6 +101,10 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
         const res = await enviarParaAparelhos(aparelhos, { title: "Aviso de teste", body: "Tudo certo: os lembretes de tempo vão chegar aqui.", url: "/#/conta", tag: "teste" }, env, { fetchImpl, now });
         await rpc("push_results", { p_results: res.map(({ id, ok, gone }) => ({ id, ok, gone })) });
         return json({ sent: res.filter((x) => x.ok).length, total: res.length });
+      }
+      if (body.action === "deviceRevoke") {
+        if (typeof body.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id)) throw new HttpError("Aparelho inválido.", 400);
+        return json({ devices: await rpc("device_revoke", { p_id: body.id.toLowerCase() }) });
       }
       if (body.action === "prefs") {
         if (typeof body.events !== "boolean" || typeof body.digest !== "boolean") throw new HttpError("Preferências inválidas.", 400);

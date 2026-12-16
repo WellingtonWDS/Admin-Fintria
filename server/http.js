@@ -1,4 +1,5 @@
 // Utilitários HTTP comuns às rotas /api/*.
+import { bearerToken } from "./session.js";
 export const JSON_HEADERS = {
   "Cache-Control": "private, no-store",
   "Content-Type": "application/json; charset=utf-8",
@@ -24,10 +25,14 @@ export function errorResponse(error, extra = {}) {
 }
 
 // Gravações: só POST, da mesma origem e em JSON (proteção contra CSRF).
-export async function readWrite(request, limit = 8192) {
+// bearer: a rota também atende o aplicativo da área de trabalho, que se identifica pelo cabeçalho
+// Authorization (outro site não consegue enviá-lo sem CORS, que a API não libera); nesse caso,
+// sem cookie, a origem não é exigida.
+export async function readWrite(request, limit = 8192, { bearer = false } = {}) {
   if (request.method !== "POST") throw new HttpError("Método não permitido.", 405);
   const url = new URL(request.url);
-  if (request.headers.get("origin") !== url.origin) throw new HttpError("Origem inválida.", 403);
+  const doAplicativo = bearer && bearerToken(request) && !request.headers.get("cookie");
+  if (!doAplicativo && request.headers.get("origin") !== url.origin) throw new HttpError("Origem inválida.", 403);
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     throw new HttpError("Formato inválido.", 415);
   const raw = await request.text();

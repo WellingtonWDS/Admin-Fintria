@@ -17,7 +17,15 @@ function decode(value) {
   return Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
 }
 
-export async function issueSession(env, identity, now = Date.now()) {
+const chaveSessao = (env, uso) => hmacKey(env.AUTH_SESSION_SECRET, uso);
+// Token do aplicativo (Authorization: Bearer): mesmo formato do cookie, assinado com outra chave
+// derivada, para que um não sirva no lugar do outro.
+const chaveAparelho = (env, uso) => hmacKey(`${env.AUTH_SESSION_SECRET}:device`, uso);
+
+export const issueSession = (env, identity, now = Date.now()) => emitir(env, identity, now, chaveSessao);
+export const issueBearer = (env, identity, now = Date.now()) => emitir(env, identity, now, chaveAparelho);
+
+async function emitir(env, identity, now, chave) {
   const payload = base64url(
     encoder.encode(
       JSON.stringify({
@@ -28,24 +36,40 @@ export async function issueSession(env, identity, now = Date.now()) {
       }),
     ),
   );
-  const signature = await crypto.subtle.sign("HMAC", await hmacKey(env.AUTH_SESSION_SECRET, ["sign"]), encoder.encode(payload));
+  const signature = await crypto.subtle.sign("HMAC", await chave(env, ["sign"]), encoder.encode(payload));
   return `${payload}.${base64url(signature)}`;
 }
 
 export async function readSession(cookieHeader, env, now = Date.now()) {
+  const token = cookieHeader
+    ?.split(";")
+    .map((v) => v.trim())
+    .find((v) => v.startsWith(COOKIE + "="))
+    ?.slice(COOKIE.length + 1);
+  return ler(token, env, now, chaveSessao);
+}
+
+// "Authorization: Bearer <token>" do aplicativo da área de trabalho.
+export function bearerToken(request) {
+  const m = /^Bearer ([\w.-]{20,1024})$/.exec(request.headers.get("authorization") || "");
+  return m ? m[1] : null;
+}
+export const readBearer = (request, env, now = Date.now()) => ler(bearerToken(request), env, now, chaveAparelho);
+
+// Sessão da requisição: cookie do navegador ou, sem cookie, o token do aplicativo.
+export async function requestSession(request, env, now = Date.now()) {
+  return (await readSession(request.headers.get("cookie"), env, now)) || (await readBearer(request, env, now));
+}
+
+async function ler(token, env, now, chave) {
   try {
     if (!configured(env)) return null;
-    const token = cookieHeader
-      ?.split(";")
-      .map((v) => v.trim())
-      .find((v) => v.startsWith(COOKIE + "="))
-      ?.slice(COOKIE.length + 1);
     if (!token || token.length > 1024) return null;
     const parts = token.split(".");
     if (parts.length !== 2) return null;
     const ok = await crypto.subtle.verify(
       "HMAC",
-      await hmacKey(env.AUTH_SESSION_SECRET, ["verify"]),
+      await chave(env, ["verify"]),
       decode(parts[1]),
       encoder.encode(parts[0]),
     );

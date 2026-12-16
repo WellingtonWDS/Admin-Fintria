@@ -4,6 +4,7 @@ import { createAuthHandler } from "./auth-api.js";
 import { createCommsHandler } from "./comms-api.js";
 import { createCompaniesHandler } from "./companies-api.js";
 import { createContractsHandler } from "./contracts-api.js";
+import { createDeviceHandler } from "./device-api.js";
 import { createGoogleHandler } from "./google-api.js";
 import { enviarAvisos } from "./n8n.js";
 import { createN8nHandler } from "./n8n-api.js";
@@ -16,7 +17,7 @@ import { createTasksHandler } from "./tasks-api.js";
 import { createTimeHandler } from "./time-api.js";
 import { createUsersHandler } from "./users-api.js";
 
-// Novas rotas de módulos entram aqui (e ganham um arquivo em api/ para a Vercel).
+// Novas rotas de módulos entram aqui e em API_PATHS (na Vercel, api/index.js atende todas).
 export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
   const deps = { env, fetchImpl, now };
   // Depois de uma gravação que pode gerar avisos (tarefa atribuída, reaberta, comunicação
@@ -43,6 +44,7 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
     "/api/proposals": createProposalsHandler(deps),
     "/api/contracts": createContractsHandler(deps),
     "/api/public": createPublicHandler(deps),
+    "/api/device": createDeviceHandler(deps),
   };
   return async (request) => {
     const handler = routes[new URL(request.url).pathname];
@@ -50,4 +52,4 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
   };
 }
 
-export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit", "/api/support", "/api/agenda", "/api/google", "/api/comms", "/api/n8n", "/api/proposals", "/api/contracts", "/api/public"];
+export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit", "/api/support", "/api/agenda", "/api/google", "/api/comms", "/api/n8n", "/api/proposals", "/api/contracts", "/api/public", "/api/device"];

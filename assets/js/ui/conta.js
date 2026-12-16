@@ -71,6 +71,7 @@ export function renderConta({ user, page, refreshUser }) {
     aparencia(),
     user.mustChangePassword || user.mfa?.setupRequired ? null : lembretes(user),
     user.mustChangePassword || user.mfa?.setupRequired ? null : avisos(),
+    user.mustChangePassword || user.mfa?.setupRequired ? null : aplicativo(user),
     h("div", { class: "card" }, h("div", { class: "card-body" }, h("h2", {}, "Trocar senha"), h("p", { class: "muted small" }, "Ao trocar, as suas sessões abertas em outros aparelhos são encerradas."), form)),
   );
 }
@@ -268,6 +269,74 @@ function lembretes(user) {
       h("div", { class: "stack-sm" }, situacao, acoes),
       form,
       instalarBox,
+    ),
+  );
+}
+
+// Aplicativo de tempo da área de trabalho (Fase 14): download e computadores conectados.
+const DOWNLOAD_APP = "https://github.com/WellingtonWDS/admin-fintria/releases/latest";
+const quando = (iso) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+
+function aplicativo(user) {
+  if (!user.modules.some((m) => m.key === "tarefas" && m.available)) return null;
+  const lista = h("div", { class: "stack-sm" }, h("p", { class: "muted small" }, "Carregando…"));
+  function desenhar(devices) {
+    colocar(
+      lista,
+      devices.length
+        ? h(
+            "ul",
+            { class: "lista-aparelhos" },
+            devices.map((d) =>
+              h(
+                "li",
+                { class: "row" },
+                icon("monitor"),
+                h("div", { class: "stack-sm grow" }, h("strong", {}, d.name), h("span", { class: "muted small" }, [d.platform, d.version && `versão ${d.version}`, `conectado em ${quando(d.createdAt)}`, `último uso ${quando(d.lastUsedAt)}`].filter(Boolean).join(" · "))),
+                h(
+                  "button",
+                  {
+                    class: "btn btn-sm btn-ghost",
+                    type: "button",
+                    onclick: async (e) => {
+                      if (!confirm(`Desconectar "${d.name}"? O aplicativo nesse computador vai pedir e-mail e senha de novo.`)) return;
+                      e.currentTarget.disabled = true;
+                      try {
+                        desenhar((await api("/api/account", { action: "deviceRevoke", id: d.id })).devices);
+                        toast("Computador desconectado.");
+                      } catch (ex) {
+                        toast(ex.message, "error");
+                        e.currentTarget.disabled = false;
+                      }
+                    },
+                  },
+                  "Desconectar",
+                ),
+              ),
+            ),
+          )
+        : h("p", { class: "muted small" }, "Nenhum computador conectado."),
+    );
+  }
+  api("/api/account?view=devices")
+    .then((r) => desenhar(r.devices))
+    .catch((e) => colocar(lista, h("p", { class: "muted small" }, e.message)));
+  return h(
+    "div",
+    { class: "card", id: "aplicativo" },
+    h(
+      "div",
+      { class: "card-body stack" },
+      h(
+        "div",
+        {},
+        h("h2", {}, "Aplicativo de tempo"),
+        h("p", { class: "muted small" }, "Para Windows: fica na bandeja e numa barra pequena acima da barra de tarefas, com a empresa e o tempo correndo. Inicie, pause e troque de empresa sem abrir o navegador, inclusive sem internet."),
+      ),
+      h("div", { class: "row" }, h("a", { class: "btn", href: DOWNLOAD_APP, target: "_blank", rel: "noopener" }, icon("download"), "Baixar o aplicativo")),
+      h("strong", {}, "Computadores conectados"),
+      lista,
+      h("p", { class: "muted small" }, "Ao trocar a senha, todos os computadores são desconectados."),
     ),
   );
 }

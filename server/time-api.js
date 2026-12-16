@@ -9,9 +9,12 @@
 //      {action:"fill", items:[{company, date, start, end, routine?, key?, note?}]}  vários períodos (Fechar o dia)
 //      {action:"delete", id} | {action:"reviewOk", id}
 //      {action:"settings", maxHours, startOnEnter, perTask}
+//      {action:"sync", items:[{id, company, routine?, key?, start, end, note?}], close?:{id, at}}
+//        períodos do aplicativo da área de trabalho registrados sem internet (só a parte livre entra)
+// Também atende o aplicativo da área de trabalho (Authorization: Bearer, ver /api/device).
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
-import { readSession } from "./session.js";
+import { requestSession } from "./session.js";
 import { isoValida } from "../assets/js/shared/tarefas.js";
 import { resumirTempo, validarLancamento, validarPeriodo } from "../assets/js/shared/tempo.js";
 
@@ -27,8 +30,8 @@ export function createTimeHandler({ env, fetchImpl = fetch, now = Date.now }) {
   return async (request) => {
     try {
       allow(request, ["GET", "POST"]);
-      const body = request.method === "POST" ? await readWrite(request, 16384) : null;
-      const session = await readSession(request.headers.get("cookie"), env, now());
+      const body = request.method === "POST" ? await readWrite(request, 16384, { bearer: true }) : null;
+      const session = await requestSession(request, env, now());
       if (!session) throw new HttpError("Sessão expirada. Entre novamente.", 401);
       const rpc = createDb(env, { fetchImpl, now }).actor(session);
 
@@ -86,6 +89,28 @@ export function createTimeHandler({ env, fetchImpl = fetch, now = Date.now }) {
           return out;
         });
         return json(await rpc("time_fill", { p_items }), 201);
+      }
+      if (body.action === "sync") {
+        const itens = body.items;
+        if (!Array.isArray(itens) || itens.length > 100) throw new HttpError("Envie até 100 períodos.", 400);
+        const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+        const p_items = itens.map((it, i) => {
+          const rot = `Período ${i + 1}: `;
+          if (!it || typeof it !== "object" || !ISO.test(it.start || "") || !ISO.test(it.end || "")) throw new HttpError(`${rot}horários inválidos.`, 400);
+          const out = { id: uuid(it.id, `${rot}identificador`), company: uuid(it.company, `${rot}empresa`), start: it.start, end: it.end };
+          if (it.routine !== undefined && it.routine !== null) {
+            if (typeof it.routine !== "string" || !ROTINA.test(it.routine) || !isoValida(it.key)) throw new HttpError(`${rot}tarefa inválida.`, 400);
+            Object.assign(out, { routine: it.routine, key: it.key });
+          }
+          if (typeof it.note === "string" && it.note.trim()) out.note = it.note.trim().slice(0, 500);
+          return out;
+        });
+        let p_close = null;
+        if (body.close !== undefined && body.close !== null) {
+          if (typeof body.close !== "object" || !ISO.test(body.close.at || "")) throw new HttpError("Encerramento inválido.", 400);
+          p_close = { id: uuid(body.close.id, "Cronômetro"), at: body.close.at };
+        }
+        return json(await rpc("time_sync", { p_items, p_close }));
       }
       if (body.action === "quick") {
         const minutos = Number(body.minutes);

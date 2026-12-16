@@ -247,6 +247,10 @@ Objetivo: registrar o tempo sem abrir o navegador, para o tempo real ficar compl
   automática. Tecnologia sugerida: Tauri (leve, usa o navegador do sistema).
 - Opcional, só se a pessoa ativar: sugerir a empresa pelo título da janela ativa (ex.: nome do
   cliente no ERP), analisado no próprio computador, sem enviar nada.
+- ✅ 14a (migração 024): acesso por aparelho no servidor — `/api/device` (login com senha e
+  código, chave do aparelho, token curto renovado pela chave), `/api/time` e `/api/tasks` com
+  `Authorization: Bearer`, envio dos períodos feitos sem internet sem sobrepor, lembretes de
+  tempo entregues ao aplicativo e computadores conectados em Minha conta.
 
 ### ⏳ Fase 15 — CRM
 Objetivo: acompanhar o comercial do primeiro contato até o contrato.

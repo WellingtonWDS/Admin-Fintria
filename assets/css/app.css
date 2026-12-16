@@ -1200,3 +1200,7 @@ dialog:has(.dialog-wide) { width: min(760px, calc(100vw - 32px)); }
 
 /* Revisar planos: janela do tempo por serviço (6 meses lado a lado). */
 dialog:has(.dialog-revisao) { width: min(1080px, calc(100vw - 32px)); }
+
+/* Minha conta › Aplicativo de tempo: computadores conectados */
+.lista-aparelhos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lista-aparelhos li { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); align-items: center; }

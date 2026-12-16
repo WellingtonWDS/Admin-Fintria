@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { guard, safeNext } from "../../server/guard.js";
-import { COOKIE, SESSION_MS, issueSession, readSession } from "../../server/session.js";
+import { COOKIE, SESSION_MS, issueBearer, issueSession, readBearer, readSession, requestSession } from "../../server/session.js";
 
 const env = { AUTH_SESSION_SECRET: "x".repeat(40) };
 const ids = { userId: crypto.randomUUID(), sessionId: crypto.randomUUID() };
@@ -42,4 +42,18 @@ test("guard: páginas protegidas vão para o login; recursos públicos passam", 
 test("safeNext só aceita caminhos internos", () => {
   assert.equal(safeNext("/#/usuarios"), "/#/usuarios");
   for (const v of ["//evil.com", "https://evil.com", "/api/users", "/login.html", "/\\evil", null]) assert.equal(safeNext(v), "/");
+});
+
+test("token do aplicativo (Bearer) e cookie não servem um no lugar do outro", async () => {
+  const now = Date.now();
+  const identidade = { ...ids, expiresAt: now + SESSION_MS };
+  const bearer = await issueBearer(env, identidade, now);
+  const cookie = await issueSession(env, identidade, now);
+  const req = (h) => new Request("https://admin.test/api/time", { headers: h });
+  assert.deepEqual(await readBearer(req({ authorization: `Bearer ${bearer}` }), env, now), { ...ids, exp: now + SESSION_MS });
+  assert.equal(await readBearer(req({ authorization: `Bearer ${cookie}` }), env, now), null);
+  assert.equal(await readSession(cookieDe(bearer), env, now), null);
+  assert.equal(await readBearer(req({ authorization: `Basic ${bearer}` }), env, now), null);
+  assert.deepEqual(await requestSession(req({ cookie: cookieDe(cookie) }), env, now), { ...ids, exp: now + SESSION_MS });
+  assert.deepEqual(await requestSession(req({ authorization: `Bearer ${bearer}` }), env, now), { ...ids, exp: now + SESSION_MS });
 });

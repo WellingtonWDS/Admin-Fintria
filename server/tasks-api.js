@@ -17,7 +17,7 @@
 import { createDb } from "./db.js";
 import { listarReaberturas, relatorioChecklists, relatorioTarefas } from "../assets/js/shared/relatorios.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
-import { readSession } from "./session.js";
+import { requestSession } from "./session.js";
 import {
   criarCalendario,
   diasEntre,
@@ -80,8 +80,8 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
   return async (request) => {
     try {
       allow(request, ["GET", "POST"]);
-      const body = request.method === "POST" ? await readWrite(request, TASKS_BODY_LIMIT) : null;
-      const session = await readSession(request.headers.get("cookie"), env, now());
+      const body = request.method === "POST" ? await readWrite(request, TASKS_BODY_LIMIT, { bearer: true }) : null;
+      const session = await requestSession(request, env, now());
       if (!session) throw new HttpError("Sessão expirada. Entre novamente.", 401);
       const rpc = createDb(env, { fetchImpl, now }).actor(session);
       const hoje = hojeBrasil(new Date(now()));
