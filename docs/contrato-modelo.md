@@ -159,6 +159,29 @@ na aplicação.
 ao fundo. Na impressão ou no PDF, a marca se repete em todas as páginas. O timbre é só visual: não entra no
 texto aceito nem no código de verificação.
 
+## Parcelas de projeto por etapa (migração 030)
+
+No projeto, cada parcela pode vencer:
+
+- **na assinatura:** "em até 5 dias úteis após a assinatura deste contrato";
+- **após a aceitação de uma etapa:** "em até 5 dias úteis após a aceitação da entrega da Etapa N (Cláusula
+  Quinta)";
+- **numa data.**
+
+O vencimento continua objetivo sem uma data no calendário. A Cláusula Quinta define quando a entrega está
+aceita: o cliente aprova, ou não responde no prazo (na pessoa física, depois de um lembrete). A cláusula
+8.2 dos modelos de projeto explica isso e diz que a Fintria envia a cobrança quando a etapa é aceita.
+
+**No sistema:**
+- **No editor do contrato,** cada parcela tem "quando vence". O botão "Dividir em 50% / 50%" faz metade na
+  assinatura e metade após a Etapa 3. O contrato criado de uma proposta com parcelas já vem assim: a 1ª na
+  assinatura e as demais após a etapa de mesmo número.
+- **Na assinatura,** só as parcelas "na assinatura" ou com data viram receita avulsa na Rentabilidade.
+- **No contrato assinado,** cada parcela ligada a uma etapa tem o botão **"Etapa N entregue e aceita"**.
+  Ele lança a parcela como receita avulsa no mês em que a etapa foi aceita e registra o evento na trilha do
+  contrato. Depois, a equipe envia a cobrança ao cliente.
+- **Contratos › Reajustes e projetos e o painel inicial** listam as parcelas que esperam uma etapa.
+
 ## Contratação eletrônica
 
 Entre empresas privadas, vale o art. 10, § 2º, da MP 2.200-2/2001: as partes podem admitir outro meio

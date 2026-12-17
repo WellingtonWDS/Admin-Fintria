@@ -208,7 +208,7 @@ switch (b.type) {
     corpo = p(ola) + p('<b>' + esc(d.name) + '</b> assinou o contrato nº ' + esc(d.number) + '.') +
       p((d.newCompany ? 'A empresa <b>' + esc(d.company) + '</b> foi criada como ativa' : 'A empresa <b>' + esc(d.company) + '</b> passou para ativa') +
         (d.billing === 'projeto'
-          ? '. É um projeto de ' + moeda(d.monthly) + ', com início em ' + dataBr(d.startDate) + (d.endDate ? ' e fim em ' + dataBr(d.endDate) : '') + '; as parcelas entraram como receitas avulsas na Rentabilidade.'
+          ? '. É um projeto de ' + moeda(d.monthly) + ', com início em ' + dataBr(d.startDate) + (d.endDate ? ' e fim em ' + dataBr(d.endDate) : '') + '. As parcelas na assinatura ou com data entraram como receitas avulsas na Rentabilidade; as ligadas a uma etapa entram quando a etapa for marcada como aceita no contrato.'
           : ', com mensalidade de ' + moeda(d.monthly) + ' a partir de ' + dataBr(d.startDate) + '.')) +
       p('Confira a ficha da empresa (equipe, rotinas e acessos).') + botao(b.link, 'Abrir o contrato');
     break;

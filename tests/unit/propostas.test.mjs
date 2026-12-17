@@ -239,3 +239,15 @@ test("modelo indicado: pessoa física usa o de pessoa física; aditivo nunca", a
   assert.match(problemaDoModelo({ kind: "pj" }, modelos[1], modelos), /só serve para cliente com CPF/);
   assert.equal(problemaDoModelo({ kind: "pj" }, modelos[0], modelos), null);
 });
+
+test("parcelas do projeto: gatilho, pendências e texto do vencimento", async () => {
+  const { validarContrato, pendenciasDoContrato, vencimentoDaParcela, parcelasDoProjeto } = await import("../../assets/js/shared/contratos.js");
+  const base = { client: { kind: "pj", legalName: "X" }, terms: { billing: "projeto", monthly: 1000, startDate: "2027-01-10" } };
+  const v = validarContrato({ ...base, terms: { ...base.terms, installments: [{ trigger: "assinatura", amount: 400 }, { trigger: "etapa", stage: null, amount: 600 }, { dueDate: "2027-03-01", amount: 1 }] } });
+  assert.deepEqual(v.terms.installments.map((x) => x.trigger), ["assinatura", "etapa", "data"]);
+  assert.ok(pendenciasDoContrato(v, {}).some((p) => /número da etapa/.test(p)));
+  assert.match(vencimentoDaParcela({ trigger: "etapa", stage: 2 }), /aceitação da entrega da Etapa 2/);
+  assert.match(vencimentoDaParcela({ trigger: "assinatura" }), /após a assinatura/);
+  assert.match(vencimentoDaParcela({ dueDate: "2027-03-01" }), /01\/03\/2027/);
+  assert.deepEqual(parcelasDoProjeto({ monthly: 1000, startDate: "2027-01-10", installments: [] }), [{ trigger: "data", stage: null, dueDate: "2027-01-10", amount: 1000 }]);
+});

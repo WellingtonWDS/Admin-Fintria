@@ -15,6 +15,8 @@
 //      {action:"adjustSkip", id, due}                  reajuste tratado fora do sistema
 //      {action:"adjustNotify", id, adjustment}         manda o aditivo ao cliente, pelo n8n
 //      {action:"sendCopy", id}                          reenvia ao cliente a cópia do contrato assinado
+//      {action:"stageDone", id, index}                 etapa aceita: lança a parcela ligada a ela
+//      GET ?installments=<uuid>                         parcelas do projeto e se já foram lançadas
 //      GET ?events=<uuid>                               registro de assinatura (trilha e evidências)
 import { createHash } from "node:crypto";
 import { enviarCopiaAssinada } from "./contract-copy.js";
@@ -104,6 +106,7 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
         }
         if (p.get("adjustments")) return json(await rpc("contract_adjustments_list", { p_contract: uuid(p.get("adjustments"), "Contrato") }));
         if (p.get("events")) return json(await rpc("contract_events", { p_contract: uuid(p.get("events"), "Contrato") }));
+        if (p.get("installments")) return json(await rpc("contract_installments", { p_contract: uuid(p.get("installments"), "Contrato") }));
         const status = p.get("status") || "todos";
         if (!["rascunho", "enviado", "assinado", "cancelado", "todos"].includes(status)) throw new HttpError("Situação inválida.", 400);
         return json(await rpc("contracts_list", { p_status: status }));
@@ -147,7 +150,11 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
             // Implantação do plano + serviços avulsos da proposta (cobranças únicas).
             setupFee: Math.round(((plano?.implantacao || 0) + (p.snapshot?.public?.totalAvulsos || 0)) * 100) / 100,
             // Parcelas da proposta: valores prontos; os vencimentos se definem no contrato.
-            installments: plano?.parcelas?.map((amount) => ({ dueDate: null, amount })) || [],
+            // Parcelas da proposta: a 1ª na assinatura; as demais, após a aceitação da etapa de mesmo número.
+            installments:
+              plano?.parcelas?.length > 1
+                ? plano.parcelas.map((amount, i) => (i === 0 ? { trigger: "assinatura", stage: null, dueDate: null, amount } : { trigger: "etapa", stage: i + 1, dueDate: null, amount }))
+                : [],
           },
         });
         const contract = await rpc("contract_save", { p_id: null, p_revision: null, p_proposal: c.proposalId, p_company: c.companyId, p_template: c.templateId, p_doc: docDe(c) });
@@ -229,6 +236,11 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
         const a = (await rpc("contract_adjustments_list", { p_contract: c.id })).items.find((x) => x.id === body.adjustment);
         if (!a || a.skipped) throw new HttpError("Reajuste não encontrado.", 404);
         return json({ adjustment: await avisarReajuste({ env, fetchImpl, now }, rpc, c, a) });
+      }
+      if (body.action === "stageDone") {
+        const indice = Number(body.index);
+        if (!Number.isInteger(indice) || indice < 1 || indice > 24) throw new HttpError("Parcela inválida.", 400);
+        return json(await rpc("contract_stage_done", { p_contract: uuid(body.id, "Contrato"), p_index: indice }));
       }
       if (body.action === "sendCopy") {
         const c = await rpc("contract_get", { p_id: uuid(body.id, "Contrato") });

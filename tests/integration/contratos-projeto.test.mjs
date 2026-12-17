@@ -265,6 +265,54 @@ describe("contratos: projeto e reajuste anual", () => {
     assert.deepEqual((await admin.request(`/api/companies?id=${c.companyId}`)).data.company.fees.map((f) => Number(f.amount)), [350]);
   });
 
+  test("parcelas por etapa: só a da assinatura entra ao assinar; a da etapa, quando ela é aceita", async () => {
+    const c = await assinado({
+      templateId: modelo("Projeto (ex.: Precificação)"),
+      client: { kind: "pj", document: "33.444.555/0001-81", legalName: "Mercado Etapas Ltda", address: endereco },
+      signer: { name: "Rui Teste", email: "rui@mercado.test" },
+      terms: {
+        billing: "projeto",
+        planName: "Precificação",
+        services: ["Diagnóstico"],
+        monthly: 5000,
+        setupFee: 0,
+        startDate: hoje,
+        termMonths: 3,
+        installments: [
+          { trigger: "assinatura", amount: 1500 },
+          { trigger: "etapa", stage: 2, amount: 2000 },
+          { trigger: "etapa", stage: 3, amount: 1500 },
+        ],
+      },
+    });
+    const texto = sem(c.body);
+    assert.ok(texto.includes("1ª parcela: R$ 1.500,00, em até 5 (cinco) dias úteis após a assinatura deste contrato"), texto);
+    assert.ok(texto.includes("2ª parcela: R$ 2.000,00, em até 5 (cinco) dias úteis após a aceitação da entrega da Etapa 2 (Cláusula Quinta)"));
+    assert.ok(texto.includes("A parcela ligada a uma etapa vence depois da aceitação da entrega dessa etapa"));
+    const hojeBr = hoje.split("-").reverse().join("/");
+    const mes = `${hoje.slice(0, 7)}-01`;
+    assert.deepEqual(receitas(c.companyId).filter((x) => x.includes(`nº ${c.number} `)), [`${mes}|1500.00|Contrato nº ${c.number} — parcela 1/3 (na assinatura)`]);
+
+    let p = (await leitor.request(`/api/contracts?installments=${c.id}`)).data.items;
+    assert.deepEqual(p.map((x) => [x.trigger, x.stage, x.amount, !!x.releasedOn]), [["assinatura", null, 1500, true], ["etapa", 2, 2000, false], ["etapa", 3, 1500, false]]);
+    let d = (await vend.request("/api/contracts?due=30")).data;
+    assert.deepEqual(d.stages.filter((x) => x.contractId === c.id).map((x) => [x.index, x.stage, x.amount]), [[2, 2, 2000], [3, 3, 1500]]);
+
+    // Leitor não lança; parcela da assinatura não é de etapa; etapa aceita lança a parcela do mês.
+    assert.equal((await leitor.request("/api/contracts", { action: "stageDone", id: c.id, index: 2 })).status, 403);
+    assert.equal((await vend.request("/api/contracts", { action: "stageDone", id: c.id, index: 1 })).status, 400);
+    const ok = await vend.request("/api/contracts", { action: "stageDone", id: c.id, index: 2 });
+    assert.equal(ok.status, 200, ok.text);
+    assert.equal(ok.data.items[1].releasedOn, hoje);
+    assert.equal((await vend.request("/api/contracts", { action: "stageDone", id: c.id, index: 2 })).status, 409);
+    assert.ok(receitas(c.companyId).includes(`${mes}|2000.00|Contrato nº ${c.number} — parcela 2/3 (Etapa 2 aceita em ${hojeBr})`));
+    d = (await vend.request("/api/contracts?due=30")).data;
+    assert.deepEqual(d.stages.filter((x) => x.contractId === c.id).map((x) => x.index), [3]);
+    const t = (await vend.request(`/api/contracts?events=${c.id}`)).data;
+    assert.equal(t.events.at(-1).kind, "etapa_aceita");
+    assert.equal(t.events.at(-1).details.etapa, 2);
+  });
+
   test("projeto de empresa que já tem mensalidade: não mexe na mensalidade nem no plano", async () => {
     const e = await admin.request("/api/companies", {
       action: "save",

@@ -316,8 +316,9 @@ async function blocoContratos(kpis, paineis) {
     atrasados ? `${atrasados} com a data-base vencida` : d.projects.length ? `${d.projects.length} projeto${d.projects.length > 1 ? "s" : ""} terminando` : "Próximos 30 dias",
     atrasados ? "alerta" : "",
   );
-  if (!d.adjustments.length && !d.projects.length) return;
-  const p = painel(paineis, { titulo: "Reajustes e fim de projetos", iconName: "signature", href: "#/m/contratos/reajustes", linkTexto: "Abrir" });
+  const etapas = d.stages || [];
+  if (!d.adjustments.length && !d.projects.length && !etapas.length) return;
+  const p = painel(paineis, { titulo: "Reajustes, etapas e fim de projetos", iconName: "signature", href: "#/m/contratos/reajustes", linkTexto: "Abrir" });
   const itens = [
     ...d.adjustments.map((x) => ({
       quando: x.dueOn,
@@ -335,6 +336,15 @@ async function blocoContratos(kpis, paineis) {
         titulo: x.tradeName || x.client || x.company || "—",
         sub: `Projeto (contrato nº ${x.number}) termina em ${formatarDataCurta(x.endsOn)}`,
         badge: h("span", { class: "badge badge-brand" }, "Projeto"),
+      }),
+    })),
+    ...etapas.map((x) => ({
+      quando: "",
+      el: linha({
+        href: `#/m/contratos/${x.contractId}`,
+        titulo: x.tradeName || x.client || x.company || "—",
+        sub: `Contrato nº ${x.number}: ${x.index}ª parcela aguarda a Etapa ${x.stage ?? "?"}`,
+        badge: h("span", { class: "badge" }, "Etapa"),
       }),
     })),
   ].sort((a, b) => (a.quando < b.quando ? -1 : a.quando > b.quando ? 1 : 0));

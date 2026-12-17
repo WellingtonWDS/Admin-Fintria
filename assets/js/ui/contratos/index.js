@@ -14,6 +14,7 @@ import { formatarMoeda, validarTabela } from "../../shared/precificacao.js";
 import {
   CAMPOS,
   COBRANCAS,
+  GATILHOS_PARCELA,
   MAX_PARCELAS,
   SITUACOES_CONTRATO,
   camposDesconhecidos,
@@ -28,6 +29,7 @@ import {
   formatarPercentual,
   parcelasDoProjeto,
   valorReajustado,
+  vencimentoDaParcela,
 } from "../../shared/contratos.js";
 import { hojeBrasil } from "../../shared/tarefas.js";
 import { campoNumero, campoSelect, campoTexto, rotulo } from "../campos.js";
@@ -269,8 +271,22 @@ async function editor({ area }, id) {
           "div",
           { class: "row" },
           h("span", { class: "muted small" }, `${i + 1}ª`),
-          campoData(h("input", { class: "input", type: "date", value: x.dueDate || "", "aria-label": `Vencimento da parcela ${i + 1}`, onchange: (e) => ((x.dueDate = e.target.value || null), alterar()) })),
-          campoNumero({ valor: x.amount, nulo: true, aoMudar: (v) => ((x.amount = v), mudou(), resumo()) }),
+          campoSelect({
+            valor: x.trigger || "data",
+            opcoes: GATILHOS_PARCELA,
+            "aria-label": `Quando vence a parcela ${i + 1}`,
+            aoMudar: (v) => {
+              x.trigger = v;
+              if (v === "etapa" && !x.stage) x.stage = i + 1;
+              alterar();
+            },
+          }),
+          (x.trigger || "data") === "etapa"
+            ? campoNumero({ valor: x.stage, casas: 0, nulo: true, "aria-label": `Etapa da parcela ${i + 1}`, placeholder: "Etapa", aoMudar: (v) => ((x.stage = v), mudou()) })
+            : (x.trigger || "data") === "data"
+              ? campoData(h("input", { class: "input", type: "date", value: x.dueDate || "", "aria-label": `Vencimento da parcela ${i + 1}`, onchange: (e) => ((x.dueDate = e.target.value || null), alterar()) }))
+              : null,
+          campoNumero({ valor: x.amount, nulo: true, "aria-label": `Valor da parcela ${i + 1}`, aoMudar: (v) => ((x.amount = v), mudou(), resumo()) }),
           h("button", { class: "btn btn-sm btn-ghost", type: "button", title: "Tirar a parcela", onclick: () => (lista.splice(i, 1), alterar()) }, icon("trash")),
         ),
       );
@@ -290,7 +306,14 @@ async function editor({ area }, id) {
         h(
           "div",
           { class: "row" },
-          lista.length < MAX_PARCELAS ? h("button", { class: "btn btn-sm", type: "button", onclick: () => (lista.push({ dueDate: null, amount: null }), alterar()) }, icon("plus"), "Adicionar parcela") : null,
+          lista.length < MAX_PARCELAS
+            ? h(
+                "button",
+                { class: "btn btn-sm", type: "button", onclick: () => (lista.push(lista.length ? { trigger: "etapa", stage: lista.length + 1, dueDate: null, amount: null } : { trigger: "assinatura", stage: null, dueDate: null, amount: null }), alterar()) },
+                icon("plus"),
+                "Adicionar parcela",
+              )
+            : null,
           t.monthly
             ? h(
                 "button",
@@ -300,8 +323,8 @@ async function editor({ area }, id) {
                   onclick: () => {
                     const metade = Math.round((t.monthly / 2) * 100) / 100;
                     t.installments = [
-                      { dueDate: t.startDate, amount: metade },
-                      { dueDate: null, amount: Math.round((t.monthly - metade) * 100) / 100 },
+                      { trigger: "assinatura", stage: null, dueDate: null, amount: metade },
+                      { trigger: "etapa", stage: 3, dueDate: null, amount: Math.round((t.monthly - metade) * 100) / 100 },
                     ];
                     alterar();
                   },
@@ -492,11 +515,48 @@ async function editor({ area }, id) {
 async function detalhe({ area }, id) {
   let r;
   let trilha = null;
+  let parcelas = null;
   const carregar = async () => {
     r = await api(`/api/contracts?id=${id}`);
     trilha = r.contract.status === "rascunho" ? null : await api(`/api/contracts?events=${id}`).catch(() => null);
+    parcelas = r.contract.status === "assinado" && projeto(r.contract.terms) ? (await api(`/api/contracts?installments=${id}`).catch(() => null))?.items : null;
     desenhar();
   };
+  // Parcelas do projeto: quando vencem e, depois da assinatura, se já foram lançadas na Rentabilidade.
+  const blocoParcelas = h("div", { class: "stack-sm" });
+  function desenharParcelas(c) {
+    const lista = parcelas || parcelasDoProjeto(c.terms).map((x, i) => ({ ...x, index: i + 1 }));
+    colocar(
+      blocoParcelas,
+      lista.map((x, i, l) =>
+        h(
+          "div",
+          { class: "row" },
+          h("span", {}, `${l.length === 1 ? "Única" : `${i + 1}ª`}: ${formatarMoeda(x.amount)}, ${vencimentoDaParcela(x)}`),
+          parcelas
+            ? x.releasedOn
+              ? h("span", { class: "badge badge-brand" }, `Lançada em ${dataBr(x.releasedOn)}`)
+              : [
+                  h("span", { class: "badge badge-warn" }, `Aguardando a Etapa ${x.stage ?? "?"}`),
+                  c.canEdit
+                    ? h(
+                        "button",
+                        {
+                          class: "btn btn-sm",
+                          type: "button",
+                          onclick: () =>
+                            confirm(`Confirmar que a Etapa ${x.stage} foi entregue e aceita? A ${i + 1}ª parcela (${formatarMoeda(x.amount)}) entra como receita avulsa deste mês.`) &&
+                            acao({ action: "stageDone", id: c.id, index: x.index }, "Parcela lançada na Rentabilidade. Envie a cobrança ao cliente."),
+                        },
+                        `Etapa ${x.stage ?? "?"} entregue e aceita`,
+                      )
+                    : null,
+                ]
+            : null,
+        ),
+      ),
+    );
+  }
   const acao = async (corpo, msg) => {
     try {
       await api("/api/contracts", corpo);
@@ -601,7 +661,7 @@ async function detalhe({ area }, id) {
                   h("dt", {}, "Valor do projeto"),
                   h("dd", {}, c.terms?.monthly ? `${formatarMoeda(c.terms.monthly)} · início ${dataBr(c.terms.startDate)}${c.terms.termMonths ? ` · ${c.terms.termMonths} ${c.terms.termMonths === 1 ? "mês" : "meses"}` : ""}` : "—"),
                   c.terms?.monthly
-                    ? [h("dt", {}, "Parcelas"), h("dd", {}, parcelasDoProjeto(c.terms).map((x, i, l) => h("div", {}, `${l.length === 1 ? "Única" : `${i + 1}ª`}: ${formatarMoeda(x.amount)} em ${dataBr(x.dueDate)}`)))]
+                    ? [h("dt", {}, "Parcelas"), h("dd", {}, blocoParcelas)]
                     : null,
                 ]
               : [
@@ -621,6 +681,7 @@ async function detalhe({ area }, id) {
         : h("p", { class: "muted" }, "Sem modelo escolhido."),
     );
     if (c.status === "assinado" && !projeto(c.terms)) desenharReajustes(c);
+    if (projeto(c.terms)) desenharParcelas(c);
   }
 
   // Histórico de reajustes do contrato (aditivos), com o aviso ao cliente.
@@ -731,6 +792,30 @@ async function reajustes({ area }) {
                 ),
               )
             : h("p", { class: "muted" }, "Nenhum projeto termina nos próximos 30 dias."),
+        ),
+      ),
+      h(
+        "section",
+        { class: "card" },
+        h(
+          "div",
+          { class: "card-body stack-sm" },
+          h("h2", {}, "Parcelas aguardando etapa"),
+          h("p", { class: "muted small" }, "Parcelas de projeto que vencem depois da aceitação de uma etapa. Quando a etapa for aceita, marque no contrato para lançar a parcela e envie a cobrança."),
+          (d.stages || []).length
+            ? h(
+                "ul",
+                { class: "stack-sm" },
+                d.stages.map((x) =>
+                  h(
+                    "li",
+                    {},
+                    h("a", { href: `#/m/contratos/${x.contractId}` }, h("strong", {}, `Contrato nº ${x.number} — ${x.tradeName || x.client || x.company || "—"}`)),
+                    ` · ${x.index}ª de ${x.total} parcelas · ${formatarMoeda(x.amount)} · após a Etapa ${x.stage ?? "?"}`,
+                  ),
+                ),
+              )
+            : h("p", { class: "muted" }, "Nenhuma parcela aguardando etapa."),
         ),
       ),
     );

@@ -10,6 +10,13 @@ export const COBRANCAS = [
   ["projeto", "Projeto (valor único)"],
 ];
 export const MAX_PARCELAS = 24;
+// Quando vence cada parcela do projeto: na assinatura, depois da aceitação de uma etapa ou numa data.
+export const GATILHOS_PARCELA = [
+  ["assinatura", "Na assinatura"],
+  ["etapa", "Após a aceitação de uma etapa"],
+  ["data", "Numa data"],
+];
+const gatilhoDe = (x) => (GATILHOS_PARCELA.some(([k]) => k === x?.trigger) ? x.trigger : "data");
 
 export const SITUACOES_CONTRATO = [
   ["rascunho", "Rascunho"],
@@ -99,10 +106,15 @@ export function validarContrato(c) {
       // Só no projeto; vazio = parcela única na data de início.
       installments:
         billing === "projeto"
-          ? parcelas.map((x, i) => ({
-              dueDate: dataValida(x?.dueDate, `Parcela ${i + 1}: vencimento`, false),
-              amount: numero(x?.amount, `Parcela ${i + 1}: valor`, { nulo: true }),
-            }))
+          ? parcelas.map((x, i) => {
+              const trigger = gatilhoDe(x);
+              return {
+                trigger,
+                stage: trigger === "etapa" ? numero(x?.stage, `Parcela ${i + 1}: etapa`, { min: 1, max: 20, inteiro: true, nulo: true }) : null,
+                dueDate: trigger === "data" ? dataValida(x?.dueDate, `Parcela ${i + 1}: vencimento`, false) : null,
+                amount: numero(x?.amount, `Parcela ${i + 1}: valor`, { nulo: true }),
+              };
+            })
           : [],
       notes: texto(t.notes, 4000, "Observações", { linhas: true }),
     },
@@ -122,7 +134,10 @@ export function pendenciasDoContrato(c, contratada) {
   if (!c.terms.monthly) p.push(projeto ? "Valor do projeto" : "Mensalidade");
   if (!c.terms.startDate) p.push("Data de início");
   if (projeto && c.terms.installments?.length) {
-    if (c.terms.installments.some((x) => !x.dueDate || !x.amount)) p.push("Parcelas: data e valor de todas");
+    const ps = c.terms.installments;
+    if (ps.some((x) => !x.amount)) p.push("Parcelas: valor de todas");
+    else if (ps.some((x) => gatilhoDe(x) === "data" && !x.dueDate)) p.push("Parcelas: data das parcelas com vencimento numa data");
+    else if (ps.some((x) => gatilhoDe(x) === "etapa" && !x.stage)) p.push("Parcelas: número da etapa das parcelas ligadas a uma etapa");
     else {
       const soma = Math.round(c.terms.installments.reduce((s, x) => s + x.amount, 0) * 100) / 100;
       if (c.terms.monthly && Math.abs(soma - c.terms.monthly) >= 0.005) p.push(`Parcelas: a soma (${formatarMoeda(soma)}) deve ser igual ao valor do projeto`);
@@ -251,8 +266,15 @@ export function enderecoTexto(a) {
 // Valores de cada campo para um contrato.
 // Parcelas do projeto: as do contrato ou, sem elas, uma só na data de início.
 export function parcelasDoProjeto(terms) {
-  const lista = (terms.installments || []).filter((x) => x.dueDate && x.amount);
-  return lista.length ? lista : [{ dueDate: terms.startDate, amount: terms.monthly }];
+  const lista = (terms.installments || []).map((x) => ({ ...x, trigger: gatilhoDe(x) })).filter((x) => x.amount);
+  return lista.length ? lista : [{ trigger: "data", stage: null, dueDate: terms.startDate, amount: terms.monthly }];
+}
+
+// Quando a parcela vence, em texto (contrato e telas).
+export function vencimentoDaParcela(x) {
+  if (gatilhoDe(x) === "assinatura") return "em até 5 (cinco) dias úteis após a assinatura deste contrato";
+  if (gatilhoDe(x) === "etapa") return `em até 5 (cinco) dias úteis após a aceitação da entrega da Etapa ${x.stage ?? "(a definir)"} (Cláusula Quinta)`;
+  return `com vencimento em ${x.dueDate ? dataCurta(x.dueDate) : "(a definir)"}`;
 }
 
 // Reajuste anual: variação negativa não reduz o valor. Conta em centavos e centésimos de ponto
@@ -311,7 +333,7 @@ export function camposDoContrato({ numero, client, signer, terms }, contratada, 
       ? (() => {
           const ps = parcelasDoProjeto(terms);
           return ps
-            .map((x, i) => `- ${ps.length === 1 ? "Parcela única" : `${i + 1}ª parcela`}: ${formatarMoeda(x.amount)}, com vencimento em ${x.dueDate ? dataCurta(x.dueDate) : "(a definir)"}`)
+            .map((x, i) => `- ${ps.length === 1 ? "Parcela única" : `${i + 1}ª parcela`}: ${formatarMoeda(x.amount)}, ${vencimentoDaParcela(x)}`)
             .join("\n");
         })()
       : "- (parcelas a definir)",
