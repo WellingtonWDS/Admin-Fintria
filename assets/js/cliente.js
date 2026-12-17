@@ -3,7 +3,7 @@
 import { colocar, h, openDialog, toast } from "./dom.js";
 import { formatarDocumento } from "./shared/empresas.js";
 import { porPeriodo } from "./shared/precificacao.js";
-import { dataBr, dataHoraBr, documentoContrato, documentoProposta } from "./ui/documentos.js";
+import { baixarPdf, dataBr, dataHoraBr, documentoContrato, documentoProposta } from "./ui/documentos.js";
 
 const app = document.getElementById("app");
 const [tipo, token] = location.hash.replace(/^#/, "").split("/");
@@ -42,15 +42,16 @@ async function proposta() {
           : p.expired
             ? aviso("alert-warn", `Esta proposta venceu em ${dataBr(p.validUntil)}. ${p.from?.name ? `Fale com ${p.from.name}` : "Fale com a Fintria"} para receber uma nova.`)
             : null;
+  const doc = documentoProposta(p, {
+    destaque: p.status === "aceita" ? p.decision.planId : null,
+    // Botão cheio só no plano recomendado; nos outros, contorno (o destaque conduz a escolha).
+    acao: aberta ? (plano) => h("button", { class: `btn ${plano.recomendado ? "btn-primary" : ""} btn-block no-print`, type: "button", onclick: () => aceitar(p, plano) }, plano.recomendado ? "Quero este plano" : "Escolher este plano") : null,
+  });
   colocar(
     app,
-    h("div", { class: "row between no-print client-bar" }, h("span", { class: "muted small" }, "Proposta enviada pela Fintria"), imprimir()),
+    h("div", { class: "row between no-print client-bar" }, h("span", { class: "muted small" }, "Proposta enviada pela Fintria"), h("button", { class: "btn btn-sm no-print", type: "button", onclick: () => baixarPdf(doc, `Proposta ${p.number} - Fintria`) }, "Baixar PDF")),
     situacao,
-    documentoProposta(p, {
-      destaque: p.status === "aceita" ? p.decision.planId : null,
-      // Botão cheio só no plano recomendado; nos outros, contorno (o destaque conduz a escolha).
-      acao: aberta ? (plano) => h("button", { class: `btn ${plano.recomendado ? "btn-primary" : ""} btn-block no-print`, type: "button", onclick: () => aceitar(p, plano) }, plano.recomendado ? "Quero este plano" : "Escolher este plano") : null,
-    }),
+    doc,
     aberta
       ? h(
           "div",

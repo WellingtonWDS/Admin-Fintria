@@ -1084,19 +1084,12 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
   .page:has(.doc) .page-head, .client-bar, .client-foot { display: none !important; }
   .doc { border: 0 !important; box-shadow: none !important; padding: 0 !important; max-width: none; }
   .client-main { padding: 0; max-width: none; }
-  /* Proposta numa folha: margens e letras menores, cartões compactos. */
-  @page { size: A4; margin: 10mm; }
-  .doc-proposta { gap: 10px !important; font-size: 10px; }
-  .doc-proposta .doc-head { padding-bottom: 8px; }
-  .doc-proposta .doc-text { line-height: 1.4; }
-  .doc-proposta .doc-h2 { margin: 0; font-size: 12px; }
-  .offer-grid { gap: 8px; padding-top: 10px !important; }
-  .offer-card { break-inside: avoid; transform: none !important; padding: 10px 12px; gap: 5px; }
-  .offer-card.recommended { padding-top: 16px; }
-  .offer-card .price { font-size: 1.4rem !important; }
-  .offer-list { gap: 2px; font-size: 9.5px; }
-  .offer-card.recommended .offer-list li { margin-bottom: 2px; }
-  .offer-card.recommended { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Proposta: igual à tela (largura de 920px), numa folha A4 sem margem, para o navegador não pôr
+     cabeçalho e rodapé com data e link. baixarPdf (documentos.js) calcula o zoom que faz caber. */
+  @page proposta { size: A4; margin: 0; }
+  .doc-proposta { page: proposta; width: 920px; max-width: none; font-size: 15px; padding: 32px 36px !important; zoom: var(--zoom-pdf, 0.86); }
+  .doc-proposta * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .offer-card { break-inside: avoid; }
   .doc-h2 { break-after: avoid; }
   .doc-evidence { break-inside: avoid; }
 }

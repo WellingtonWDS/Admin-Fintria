@@ -99,6 +99,22 @@ export function textoParcelas(ps) {
   return a === b ? `em ${ps.length}x de ${formatarMoeda(a)}` : `em ${ps.length} parcelas: ${ps.length - 1}x de ${formatarMoeda(a)} e 1x de ${formatarMoeda(b)}`;
 }
 
+// "Baixar PDF": a impressão do navegador (destino "Salvar como PDF"), igual à prévia da tela e numa
+// folha A4. O título da página vira o nome sugerido do arquivo.
+const A4 = { largura: 794, altura: 1122 }; // px a 96 dpi
+const LARGURA_DOC = 920;
+export function baixarPdf(doc, nome) {
+  const titulo = document.title;
+  doc.style.width = `${LARGURA_DOC}px`;
+  const altura = doc.offsetHeight;
+  doc.style.width = "";
+  // Folga de 2% para diferenças de arredondamento entre a tela e a impressão.
+  doc.style.setProperty("--zoom-pdf", String(Math.min(A4.largura / LARGURA_DOC, (A4.altura / altura) * 0.98)));
+  document.title = nome.replace(/[\\/:*?"<>|]+/g, " ").trim();
+  addEventListener("afterprint", () => (document.title = titulo), { once: true });
+  window.print();
+}
+
 // Ordem de vitrine: o recomendado primeiro (ocupa a linha de cima); os demais na ordem da tabela,
 // lado a lado. "anterior" é o plano que vem antes na tabela (para o "Tudo do X, mais:").
 function ordemDeVitrine(planos) {

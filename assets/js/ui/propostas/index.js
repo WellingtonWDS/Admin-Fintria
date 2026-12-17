@@ -13,7 +13,7 @@ import { SITUACOES_PROPOSTA, montarOferta, propostaVazia } from "../../shared/pr
 import { hojeBrasil } from "../../shared/tarefas.js";
 import { campoNumero, campoSelect, rotulo } from "../campos.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
-import { dataBr, dataHoraBr, documentoProposta } from "../documentos.js";
+import { baixarPdf, dataBr, dataHoraBr, documentoProposta } from "../documentos.js";
 import { avisosDoCalculo, camposDiagnostico, faixaPrecos } from "../precificacao/simulador.js";
 import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
 
@@ -487,7 +487,11 @@ async function detalhe({ area }, id) {
       if (!["aceita", "cancelada"].includes(p.status))
         botoes.push(h("button", { class: "btn btn-sm btn-danger", type: "button", onclick: () => confirm("Cancelar esta proposta? O link deixa de funcionar.") && acao({ action: "status", id: p.id, revision: p.revision, status: "cancelada" }, "Proposta cancelada.") }, "Cancelar"));
     }
-    botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => window.print() }, "Imprimir / PDF"));
+    const doc = documentoProposta(
+      { number: p.number, client: p.client, validUntil: p.validUntil, intro: p.doc.intro, conditions: p.doc.conditions, offer: p.snapshot.public, from: { name: p.createdBy } },
+      { destaque: p.status === "aceita" ? p.decision?.planId : null },
+    );
+    botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => baixarPdf(doc, `Proposta ${p.number} - ${p.client.tradeName || p.client.legalName}`) }, icon("download"), "Baixar PDF"));
 
     const d = p.decision;
     const internos = p.snapshot.internal?.planos || [];
@@ -566,10 +570,7 @@ async function detalhe({ area }, id) {
             : null,
         ),
       ),
-      documentoProposta(
-        { number: p.number, client: p.client, validUntil: p.validUntil, intro: p.doc.intro, conditions: p.doc.conditions, offer: p.snapshot.public, from: { name: p.createdBy } },
-        { destaque: p.status === "aceita" ? d?.planId : null },
-      ),
+      doc,
     );
   }
   await carregar();
