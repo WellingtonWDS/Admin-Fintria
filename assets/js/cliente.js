@@ -3,7 +3,7 @@
 import { colocar, h, openDialog, toast } from "./dom.js";
 import { formatarDocumento } from "./shared/empresas.js";
 import { porPeriodo } from "./shared/precificacao.js";
-import { baixarPdf, dataBr, dataHoraBr, documentoContrato, documentoProposta } from "./ui/documentos.js";
+import { baixarPdf, dataBr, dataHoraBr, documentoContrato, documentoProposta, imprimir } from "./ui/documentos.js";
 
 const app = document.getElementById("app");
 const [tipo, token] = location.hash.replace(/^#/, "").split("/");
@@ -20,7 +20,7 @@ async function pub(body) {
   return d;
 }
 
-const imprimir = () => h("button", { class: "btn btn-sm no-print", type: "button", onclick: () => window.print() }, "Imprimir ou salvar em PDF");
+const botaoImprimir = (nome) => h("button", { class: "btn btn-sm no-print", type: "button", onclick: () => imprimir(nome) }, "Imprimir ou salvar em PDF");
 const aviso = (classe, ...t) => h("div", { class: `alert ${classe} no-print` }, ...t);
 
 function falhou(e) {
@@ -140,7 +140,7 @@ async function contrato() {
         : null;
   colocar(
     app,
-    h("div", { class: "row between no-print client-bar" }, h("span", { class: "muted small" }, `Contrato enviado por ${c.contractor || "Fintria"}`), imprimir()),
+    h("div", { class: "row between no-print client-bar" }, h("span", { class: "muted small" }, `Contrato enviado por ${c.contractor || "Fintria"}`), botaoImprimir(`Contrato ${c.number}`)),
     situacao,
     documentoContrato(c),
     c.status === "enviado" ? painelAceite(c, codeReady) : null,

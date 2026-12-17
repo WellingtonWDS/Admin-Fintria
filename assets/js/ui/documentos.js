@@ -99,6 +99,16 @@ export function textoParcelas(ps) {
   return a === b ? `em ${ps.length}x de ${formatarMoeda(a)}` : `em ${ps.length} parcelas: ${ps.length - 1}x de ${formatarMoeda(a)} e 1x de ${formatarMoeda(b)}`;
 }
 
+// Imprimir / salvar em PDF. O título da página vira o nome sugerido do arquivo; o cabeçalho e o
+// rodapé do navegador não saem (folha sem margem, ver app.css). Use sempre esta função (ou
+// baixarPdf, na proposta) para imprimir.
+export function imprimir(nome) {
+  const titulo = document.title;
+  if (nome) document.title = nome.replace(/[\\/:*?"<>|]+/g, " ").trim();
+  addEventListener("afterprint", () => (document.title = titulo), { once: true });
+  window.print();
+}
+
 // "Baixar PDF": a impressão do navegador (destino "Salvar como PDF"), igual à prévia da tela e numa
 // folha A4. O título da página vira o nome sugerido do arquivo.
 const A4 = { largura: 794, altura: 1122 }; // px a 96 dpi

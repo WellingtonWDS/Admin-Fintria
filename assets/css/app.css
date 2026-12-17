@@ -1100,6 +1100,16 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
   .doc-contract * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
+/* Toda impressão sai sem o cabeçalho e o rodapé do navegador (data, título, link e número da página):
+   a folha não tem margem, e a margem é recriada por dentro, em todas as páginas (box-decoration-break).
+   Novos modos de impressão devem seguir esta regra (ver docs/impressao.md). */
+@media print {
+  @page { size: A4; margin: 0; }
+  .page, .client-main { padding: 14mm 15mm 12mm !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  /* A proposta já ocupa a folha inteira, com a margem dela (página "proposta"). */
+  .page:has(.doc-proposta), .client-main:has(.doc-proposta) { padding: 0 !important; }
+}
+
 /* Campo de data com atalhos ---------------------------------------------------------- */
 .date-field { display: flex; align-items: stretch; min-width: 0; }
 .date-field > .input { flex: 1 1 auto; min-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }

@@ -34,7 +34,7 @@ import {
 import { hojeBrasil } from "../../shared/tarefas.js";
 import { campoNumero, campoSelect, campoTexto, rotulo } from "../campos.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
-import { dataBr, dataHoraBr, documentoContrato, trilhaDoAceite } from "../documentos.js";
+import { dataBr, dataHoraBr, documentoContrato, imprimir, trilhaDoAceite } from "../documentos.js";
 import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
 
 const ABAS = [
@@ -605,7 +605,7 @@ async function detalhe({ area }, id) {
     }
     if (c.canEdit && c.status === "assinado" && r.emailReady)
       botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => acao({ action: "sendCopy", id: c.id }, `Cópia enviada para ${c.signer.email}.`) }, "Reenviar cópia ao cliente"));
-    botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => window.print() }, "Imprimir / PDF"));
+    botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => imprimir(`Contrato ${c.number} - ${c.client?.tradeName || c.client?.legalName || ""}`) }, "Imprimir / PDF"));
 
     let corpo = c.body;
     if (!corpo && c.template) {
