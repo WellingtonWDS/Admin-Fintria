@@ -218,3 +218,24 @@ test("mascararEmail", () => {
   assert.equal(mascararEmail("ab@x.com"), "a**@x.com");
   assert.equal(mascararEmail("sem-arroba"), "");
 });
+
+test("modelo indicado: pessoa física usa o de pessoa física; aditivo nunca", async () => {
+  const { modeloPadrao, problemaDoModelo } = await import("../../assets/js/shared/contratos.js");
+  const modelos = [
+    { id: "a", name: "BPO Financeiro — Condições Gerais", active: true },
+    { id: "b", name: "BPO Financeiro — Pessoa física (consumidor)", active: true },
+    { id: "c", name: "Projeto (ex.: Precificação)", active: true },
+    { id: "d", name: "Reajuste anual (aditivo)", active: true },
+    { id: "e", name: "Antigo pessoa fisica", active: false },
+    { id: "f", name: "Projeto — Pessoa física (consumidor)", active: true },
+  ];
+  assert.equal(modeloPadrao(modelos), "a");
+  assert.equal(modeloPadrao(modelos, { pf: true }), "b");
+  assert.equal(modeloPadrao(modelos, { projeto: true }), "c");
+  assert.equal(modeloPadrao(modelos, { pf: true, projeto: true }), "f");
+  assert.equal(modeloPadrao(modelos.filter((m) => m.id !== "b" && m.id !== "f"), { pf: true }), "a", "sem modelo de pessoa física, usa um comum");
+  assert.match(problemaDoModelo({ kind: "pf" }, modelos[0], modelos), /pessoa física/);
+  assert.equal(problemaDoModelo({ kind: "pf" }, modelos[1], modelos), null);
+  assert.match(problemaDoModelo({ kind: "pj" }, modelos[1], modelos), /só serve para cliente com CPF/);
+  assert.equal(problemaDoModelo({ kind: "pj" }, modelos[0], modelos), null);
+});

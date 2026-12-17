@@ -213,6 +213,54 @@ describe("contratos: projeto e reajuste anual", () => {
     assert.equal(t2.evidenceHash, t.evidenceHash, "o registro congelado não muda");
   });
 
+  test("cliente pessoa física: exige o modelo de pessoa física (consumidor)", async () => {
+    const doc = {
+      templateId: modelo("BPO Financeiro — Condições"),
+      client: { kind: "pf", document: "529.982.247-25", legalName: "Carla Teste", address: endereco },
+      signer: { name: "Carla Teste", email: "carla@pessoal.test" },
+      terms: { billing: "mensal", planName: "Essencial", services: ["Contas a pagar"], monthly: 350, setupFee: 0, startDate: hoje, dueDay: 10, termMonths: 12 },
+    };
+    const r = await vend.request("/api/contracts", { action: "save", contract: doc });
+    assert.equal(r.status, 201, r.text);
+    const falta = await vend.request("/api/contracts", { action: "send", id: r.data.contract.id, revision: r.data.contract.revision });
+    assert.equal(falta.status, 400);
+    assert.match(falta.data.error, /pessoa física/);
+
+    // O modelo de pessoa física, por sua vez, não serve para empresa.
+    const pj = await vend.request("/api/contracts", {
+      action: "save",
+      contract: { ...doc, templateId: modelo("BPO Financeiro — Pessoa física"), client: { kind: "pj", document: "22.333.444/0001-81", legalName: "Outra Ltda", address: endereco } },
+    });
+    const erroPj = await vend.request("/api/contracts", { action: "send", id: pj.data.contract.id, revision: pj.data.contract.revision });
+    assert.equal(erroPj.status, 400);
+    assert.match(erroPj.data.error, /só serve para cliente com CPF/);
+
+    const c = await assinado({ ...doc, templateId: modelo("BPO Financeiro — Pessoa física") });
+    const texto = sem(c.body);
+    assert.ok(texto.includes("inscrito(a) no CPF sob o nº 529.982.247-25"));
+    assert.ok(texto.includes("foro do domicílio do CLIENTE"));
+    assert.ok(texto.includes("desistir deste contrato em até 7 (sete) dias"));
+    assert.ok(!texto.includes("limitada ao valor total das mensalidades"));
+    assert.ok(!texto.includes("{{"));
+    const emp = (await admin.request(`/api/companies?id=${c.companyId}`)).data.company;
+    assert.equal(emp.kind, "pf");
+    assert.deepEqual(emp.fees.map((f) => Number(f.amount)), [350]);
+    // Projeto de pessoa física: modelo próprio, parcelas como receita avulsa, sem nova mensalidade.
+    const p = await assinado({
+      templateId: modelo("Projeto — Pessoa física"),
+      client: { kind: "pf", document: "529.982.247-25", legalName: "Carla Teste", address: endereco },
+      signer: { name: "Carla Teste", email: "carla@pessoal.test" },
+      terms: { billing: "projeto", planName: "Organização financeira", services: ["Diagnóstico", "Plano"], monthly: 1200, setupFee: 0, startDate: hoje, termMonths: 2, installments: [] },
+    });
+    const tp = sem(p.body);
+    assert.ok(tp.includes("POR PROJETO — PESSOA FÍSICA"));
+    assert.ok(tp.includes("Parcela única: R$ 1.200,00"));
+    assert.ok(tp.includes("foro do domicílio do CLIENTE"));
+    assert.ok(!tp.includes("{{"));
+    assert.equal(p.companyId, c.companyId);
+    assert.deepEqual((await admin.request(`/api/companies?id=${c.companyId}`)).data.company.fees.map((f) => Number(f.amount)), [350]);
+  });
+
   test("projeto de empresa que já tem mensalidade: não mexe na mensalidade nem no plano", async () => {
     const e = await admin.request("/api/companies", {
       action: "save",

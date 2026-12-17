@@ -26,8 +26,10 @@ import { readSession } from "./session.js";
 import {
   camposDoContrato,
   contratoVazio,
+  modeloPadrao,
   montarContrato,
   pendenciasDoContrato,
+  problemaDoModelo,
   percentualValido,
   validarContratada,
   validarContrato,
@@ -57,11 +59,6 @@ const dataIso = (v, rotulo) => {
   if (typeof v !== "string" || !isoValida(v)) throw new HttpError(`${rotulo}: data inválida.`, 400);
   return v;
 };
-
-function modeloPadrao(modelos, projeto) {
-  const ativos = modelos.filter((t) => t.active && !/reajuste|aditivo/i.test(t.name));
-  return (ativos.find((t) => /projeto/i.test(t.name) === projeto) || ativos[0])?.id || null;
-}
 
 // Manda o aditivo a quem assinou o contrato. Devolve o reajuste marcado como avisado.
 async function avisarReajuste(deps, rpc, c, a) {
@@ -136,7 +133,7 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
           proposalId: p.id,
           companyId: p.companyId,
           // Modelo do tipo de cobrança (projeto ou mensal); nunca o de aditivo de reajuste.
-          templateId: modeloPadrao(setup.templates, p.snapshot?.public?.modalidade === "projeto"),
+          templateId: modeloPadrao(setup.templates, { projeto: p.snapshot?.public?.modalidade === "projeto", pf: p.client?.kind === "pf" }),
           client: { ...base.client, ...p.client, address: base.client.address },
           signer: { name: p.client.contactName || (p.client.kind === "pf" ? p.client.legalName : ""), email: p.client.email || "" },
           terms: {
@@ -163,6 +160,8 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
         if (!c.template) throw new HttpError("Escolha o modelo do contrato.", 400);
         const dados = validar(validarContrato, { ...c.doc, proposalId: c.proposalId, companyId: c.companyId, templateId: c.templateId });
         const faltam = pendenciasDoContrato(dados, c.settings);
+        const problema = problemaDoModelo(dados.client, c.template, (await rpc("contract_setup")).templates);
+        if (problema) faltam.push(problema);
         if (faltam.length) throw new HttpError(`Para enviar, preencha: ${faltam.join("; ")}.`, 400);
         const texto = textoDoContrato(c, hojeBrasil(new Date(now())));
         const contract = await rpc("contract_send", { p_id: c.id, p_revision: revisao(body.revision), p_body: texto, p_hash: hashDoTexto(texto), p_token: novoToken() });

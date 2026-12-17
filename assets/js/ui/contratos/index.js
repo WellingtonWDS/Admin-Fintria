@@ -23,6 +23,8 @@ import {
   montarContrato,
   pendenciasDaContratada,
   pendenciasDoContrato,
+  modeloPadrao,
+  problemaDoModelo,
   formatarPercentual,
   parcelasDoProjeto,
   valorReajustado,
@@ -160,7 +162,7 @@ async function editor({ area }, id) {
         signer: { ...base.signer, ...salvo.doc.signer },
         terms: { ...base.terms, ...salvo.doc.terms },
       }
-    : { ...base, templateId: modelosAtivos[0]?.id || null };
+    : { ...base, templateId: modeloPadrao(setup.templates) };
   let c = clonar(inicial);
   const erro = erroBox();
   const blocoCliente = h("div", { class: "stack-sm" });
@@ -404,9 +406,23 @@ async function editor({ area }, id) {
     desenharPrevia();
   }
 
+  // Cliente pessoa física usa o modelo de pessoa física (e vice-versa): troca sozinho e avisa.
+  function ajustarModelo() {
+    const atual = setup.templates.find((t) => t.id === c.templateId);
+    if (!problemaDoModelo(c.client, atual, setup.templates)) return;
+    const novo = modeloPadrao(setup.templates, { pf: c.client.kind === "pf", projeto: c.terms.billing === "projeto" });
+    if (!novo || novo === c.templateId) return;
+    c.templateId = novo;
+    modeloSel.value = novo;
+    toast(`Modelo trocado para "${setup.templates.find((t) => t.id === novo).name}", próprio para este cliente.`);
+  }
+
   function desenharPrevia() {
+    ajustarModelo();
     const modelo = setup.templates.find((t) => t.id === c.templateId);
     const faltam = pendenciasDoContrato(c, setup.settings.doc);
+    const problema = problemaDoModelo(c.client, modelo, setup.templates);
+    if (problema) faltam.push(problema);
     let corpo = "";
     try {
       corpo = modelo ? montarContrato(modelo.body, camposDoContrato({ numero: salvo?.number, client: c.client, signer: c.signer, terms: c.terms }, setup.settings.doc, hojeBrasil())) : "";

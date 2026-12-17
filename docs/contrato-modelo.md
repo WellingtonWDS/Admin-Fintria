@@ -92,6 +92,39 @@ O aditivo só formaliza um reajuste que já está previsto no contrato, por isso
 Peça ao advogado para confirmar que o aviso por e-mail basta. Se não bastar, o aditivo pode ser enviado
 como um contrato comum para aceite.
 
+## Modelos para pessoa física (migração 028)
+
+Cliente com CPF pode ser consumidor (Código de Defesa do Consumidor). Para ele há dois modelos:
+
+- **"BPO Financeiro — Pessoa física (consumidor)":** serviço mensal (BPO financeiro pessoal: contas a
+  pagar, recebimentos, conciliação, orçamento, relatórios e documentos para o imposto de renda).
+- **"Projeto — Pessoa física (consumidor)":** projeto com começo, meio e fim. O anexo é de organização
+  financeira pessoal (diagnóstico 30%, plano 40%, apresentação e treinamento 30%). Para outro projeto,
+  troque só o resumo e o anexo.
+
+Diferenças em relação aos modelos de empresa:
+
+- **Sem teto de responsabilidade:** o CDC considera abusiva a cláusula que limita a responsabilidade do
+  fornecedor. O texto diz que nenhuma cláusula limita os direitos do CDC.
+- **Foro no domicílio do cliente.**
+- **Desistência em 7 dias da assinatura** (contratação a distância), sem multa e com devolução integral
+  em até 10 dias.
+- **Proteção de dados:** a Fintria trata os dados do próprio cliente. Não há a divisão controlador/operador
+  das empresas. O texto lista os direitos do titular.
+- **Escopo:** não inclui declaração de imposto de renda nem recomendação de investimentos (que exige
+  registro próprio).
+- **Projeto:** a entrega só é considerada aceita sem resposta depois de um lembrete por e-mail e de mais 5
+  dias úteis.
+
+**No sistema:** quando o cliente do contrato tem CPF, o editor troca sozinho para o modelo de pessoa física
+(o de projeto, se a cobrança for "Projeto") e avisa. O contrato criado a partir de uma proposta já vem com
+esse modelo. O envio é recusado se o modelo não combinar com o cliente: CPF com modelo de empresa, ou CNPJ
+com modelo de pessoa física. O sistema reconhece o modelo pelo nome: mantenha "Pessoa física" no nome
+desses modelos e "Projeto" no de projeto.
+
+**Para o advogado:** confirmar o prazo e a forma da devolução na desistência, e se um serviço iniciado
+dentro dos 7 dias pode ser cobrado proporcionalmente.
+
 ## Contratação eletrônica
 
 Entre empresas privadas, vale o art. 10, § 2º, da MP 2.200-2/2001: as partes podem admitir outro meio

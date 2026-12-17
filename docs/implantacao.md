@@ -286,6 +286,7 @@ são opcionais (segredos no GitHub). O passo a passo está em
 | `025_aparelhos_duas_etapas.sql` | Correção da Fase 14a | Redefinir (Admin) ou desligar a verificação em duas etapas também desconecta os computadores com o aplicativo de tempo. Só um gatilho novo. Aplicar logo depois da 024. Sem variáveis novas |
 | `026_senha_provisoria.sql` | Correção de segurança | Com a senha provisória, o banco só aceita ver a própria conta, trocar a senha e sair (antes só a tela bloqueava). Sem variáveis novas |
 | `027_codigo_30min.sql` | Código do aceite vale 30 minutos | O código de confirmação para assinar o contrato passa a valer 30 minutos (antes, 10), contados do pedido do cliente. Só a função `pub_contract_code`. Pode ser aplicada a qualquer momento; reimportar `n8n/1-avisos-e-mensagens.json` (o texto do e-mail diz "30 minutos"). Sem variáveis novas na Vercel |
+| `028_modelo_pessoa_fisica.sql` | Modelos para pessoa física | Dois modelos de contrato para cliente com CPF (consumidor): "BPO Financeiro — Pessoa física (consumidor)" e "Projeto — Pessoa física (consumidor)" (ver `docs/contrato-modelo.md`). Só dados. O sistema passa a escolher e exigir esses modelos para cliente pessoa física, então aplique junto com o deploy da Vercel. Sem variáveis novas |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:

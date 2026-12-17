@@ -133,6 +133,29 @@ export function pendenciasDoContrato(c, contratada) {
   return p;
 }
 
+// Modelos: o de pessoa física (consumidor) e os de aditivo são reconhecidos pelo nome.
+export const modeloPessoaFisica = (t) => /pessoa f[ií]sica/i.test(t?.name || "");
+export const modeloDeAditivo = (t) => /reajuste|aditivo/i.test(t?.name || "");
+
+// Modelo indicado para um contrato: pessoa física (CPF) usa o modelo de pessoa física; os demais
+// não usam. Projeto prefere o modelo de projeto. Nunca o de aditivo.
+export function modeloPadrao(modelos, { pf = false, projeto = false } = {}) {
+  const ativos = (modelos || []).filter((t) => t.active && !modeloDeAditivo(t));
+  const doTipo = ativos.filter((t) => modeloPessoaFisica(t) === pf);
+  const lista = doTipo.length ? doTipo : ativos;
+  return (lista.find((t) => /projeto/i.test(t.name) === projeto) || lista[0])?.id || null;
+}
+
+// Modelo incompatível com o cliente (texto do problema) ou null.
+export function problemaDoModelo(client, modelo, modelos) {
+  if (!modelo) return null;
+  const pf = client?.kind === "pf";
+  if (pf && !modeloPessoaFisica(modelo) && (modelos || []).some((t) => t.active && modeloPessoaFisica(t)))
+    return "Cliente pessoa física: use o modelo para pessoa física (consumidor)";
+  if (!pf && modeloPessoaFisica(modelo)) return "O modelo para pessoa física só serve para cliente com CPF";
+  return null;
+}
+
 // Dados da Fintria (contratada).
 export function contratadaVazia() {
   return { legalName: "", document: "", address: "", representative: "", city: "", forum: "", email: "" };
