@@ -103,7 +103,7 @@ describe("login, sessão e usuários", () => {
     assert.equal(me.status, 200);
     assert.equal(me.data.user.isAdmin, true);
     assert.equal(me.data.user.mustChangePassword, true);
-    assert.deepEqual(me.data.user.modules.map((m) => [m.key, m.access]), [["empresas", "write"], ["precificacao", "write"], ["propostas", "write"], ["contratos", "write"], ["tarefas", "write"], ["agenda", "write"], ["rentabilidade", "write"], ["apoio", "write"]]);
+    assert.deepEqual(me.data.user.modules.map((m) => [m.key, m.access]), [["empresas", "write"], ["precificacao", "write"], ["crm", "write"], ["propostas", "write"], ["contratos", "write"], ["tarefas", "write"], ["agenda", "write"], ["rentabilidade", "write"], ["apoio", "write"]]);
     assert.equal((await a.request("/", null)).status, 200);
     // Com a senha provisória, o banco recusa o resto da API (não só a tela).
     const bloqueado = await a.request("/api/users");
@@ -125,7 +125,7 @@ describe("login, sessão e usuários", () => {
     const lista = await a.request("/api/users");
     assert.equal(lista.status, 200);
     assert.equal(lista.data.users.length, 1);
-    assert.deepEqual(lista.data.modules.map((m) => m.key), ["empresas", "precificacao", "propostas", "contratos", "tarefas", "agenda", "rentabilidade", "apoio"]);
+    assert.deepEqual(lista.data.modules.map((m) => m.key), ["empresas", "precificacao", "crm", "propostas", "contratos", "tarefas", "agenda", "rentabilidade", "apoio"]);
     const r = await a.request("/api/users", {
       action: "create", name: "  Maria Souza ", email: "Maria@Teste.Local", password: "Provisoria123", isAdmin: false,
       modules: [{ key: "precificacao", access: "write" }, { key: "propostas", access: "read" }],

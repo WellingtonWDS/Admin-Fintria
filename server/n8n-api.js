@@ -6,6 +6,8 @@
 //      {action:"communication", to, from, fromName, subject, text, receivedAt, messageId, attachments}
 //                                              registra o e-mail como comunicação pendente
 //      {action:"digest", date?, includeEmpty?} resumo diário por pessoa (atrasadas, do dia, checklist vencido)
+//      {action:"lead", lead:{name, contactName, email, phone, segment, revenue, notes, source?}}
+//                                              formulário de contato: cria o lead no CRM (e-mail repetido em 1 h = o mesmo lead)
 //      {action:"flush"}                        envia os avisos que ficaram na fila
 //      {action:"reminders"}                    lembretes de tempo devidos agora: envia os avisos no navegador
 //                                              e devolve os e-mails de "fechar o dia" para o n8n enviar
@@ -13,6 +15,7 @@ import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json } from "./http.js";
 import { CABECALHO, destinoNaCaixa, enderecoRecebimento, enviarAvisos, motivoRecusa, n8nConfigurado } from "./n8n.js";
 import { montarResumo, validarEmailRecebido } from "../assets/js/shared/comunicacoes.js";
+import { validarLead } from "../assets/js/shared/crm.js";
 import { criarCalendario, hojeBrasil, isoValida } from "../assets/js/shared/tarefas.js";
 import { enviarParaAparelhos, mensagemLembrete } from "./lembretes.js";
 import { vapidConfigurado } from "./webpush.js";
@@ -52,6 +55,19 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
       const deps = { env, fetchImpl, now };
 
       if (body.action === "ping") return json({ ok: true, inboxAddress: env.INBOX_ADDRESS || null, webhook: !!env.N8N_WEBHOOK_URL });
+
+      // Formulário de contato (site): cria o lead no CRM. Origem padrão: "formulario".
+      if (body.action === "lead") {
+        let lead;
+        try {
+          lead = validarLead(body.lead, { origemPadrao: "formulario" });
+        } catch (e) {
+          throw new HttpError(e.message || "Dados do lead inválidos.", 400);
+        }
+        const r = await int("int_lead_create", { p_doc: { ...lead, ownerId: null, value: null, document: "" } });
+        await enviarAvisos(deps, 10);
+        return json(r, r.duplicate ? 200 : 201);
+      }
 
       if (body.action === "lookup") {
         const destino = destinoDoCorpo(env, body);

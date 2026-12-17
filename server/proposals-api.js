@@ -1,7 +1,8 @@
 // /api/proposals — módulo Propostas.
 // GET  [?status=rascunho|enviada|aceita|recusada|cancelada|todas]   lista
 //      ?id=<uuid>                                                   uma proposta
-// POST {action:"save", id?, revision?, proposal}   cria ou altera um rascunho (preços recalculados aqui)
+// POST {action:"save", id?, revision?, proposal, leadId?}   cria ou altera um rascunho (preços recalculados aqui);
+//                                                    leadId (só na nova) liga a proposta ao lead do CRM
 //      {action:"send", id, revision}               congela os preços e cria o link do cliente
 //      {action:"status", id, revision, status}     "rascunho" (desfaz o envio) ou "cancelada"
 //      {action:"duplicate", id}                    cópia em rascunho
@@ -95,6 +96,8 @@ export function createProposalsHandler({ env, fetchImpl = fetch, now = Date.now 
           p_doc: docDe(p),
           p_snapshot: snapshot,
         });
+        // Proposta nova feita a partir de um lead do CRM: liga os dois (proposta enviada ou aceita move o lead no funil).
+        if (novo && body.leadId) await rpc("crm_link_proposal", { p_lead: uuid(body.leadId, "Lead"), p_proposal: proposal.id });
         return json({ proposal }, novo ? 201 : 200);
       }
       if (body.action === "send") {

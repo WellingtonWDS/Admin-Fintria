@@ -4,6 +4,7 @@ import { createAuthHandler } from "./auth-api.js";
 import { createCommsHandler } from "./comms-api.js";
 import { createCompaniesHandler } from "./companies-api.js";
 import { createContractsHandler } from "./contracts-api.js";
+import { createCrmHandler } from "./crm-api.js";
 import { createDeviceHandler } from "./device-api.js";
 import { createGoogleHandler } from "./google-api.js";
 import { enviarAvisos } from "./n8n.js";
@@ -45,6 +46,7 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
     "/api/contracts": createContractsHandler(deps),
     "/api/public": createPublicHandler(deps),
     "/api/device": createDeviceHandler(deps),
+    "/api/crm": comAvisos(createCrmHandler(deps)),
   };
   return async (request) => {
     const handler = routes[new URL(request.url).pathname];
@@ -52,4 +54,4 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
   };
 }
 
-export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit", "/api/support", "/api/agenda", "/api/google", "/api/comms", "/api/n8n", "/api/proposals", "/api/contracts", "/api/public", "/api/device"];
+export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit", "/api/support", "/api/agenda", "/api/google", "/api/comms", "/api/n8n", "/api/proposals", "/api/contracts", "/api/public", "/api/device", "/api/crm"];

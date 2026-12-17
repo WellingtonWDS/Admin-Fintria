@@ -5,11 +5,12 @@ pasta [`n8n/`](../n8n):
 
 | Arquivo | O que faz |
 |---|---|
-| `1-avisos-e-mensagens.json` | recebe do sistema os avisos da equipe (tarefa atribuída ou reaberta, e-mail de cliente, proposta aceita ou recusada, contrato assinado, implantação pendente, item do checklist de implantação atribuído) e as mensagens para o cliente (link da proposta, link do contrato, código para assinar, cópia do contrato assinado, aditivo de reajuste) e manda os e-mails |
+| `1-avisos-e-mensagens.json` | recebe do sistema os avisos da equipe (tarefa atribuída ou reaberta, e-mail de cliente, proposta aceita ou recusada, contrato assinado, implantação pendente, item do checklist de implantação atribuído, atividade do CRM, lead novo pelo formulário) e as mensagens para o cliente (link da proposta, link do contrato, código para assinar, cópia do contrato assinado, aditivo de reajuste) e manda os e-mails |
 | `2-resumo-diario.json` | nos dias úteis, às 7h30, pede ao sistema o resumo de cada pessoa (atrasadas, tarefas do dia, checklist vencido, e-mails pendentes) e manda o e-mail |
 | `3-caixa-de-recebimento.json` | lê os e-mails da caixa escolhida (pode ser a caixa geral, que recebe cópia das outras), identifica a empresa pelo endereço `docs+<chave>@` ou pelo **remetente**, salva os anexos na pasta da empresa no Google Drive e registra o e-mail como **comunicação pendente**; o que não é de cliente é ignorado |
 | `4-reenviar-avisos.json` | opcional: a cada 15 minutos manda os avisos que ficaram na fila (por exemplo, depois de o n8n ficar fora do ar) |
 | `5-lembretes-de-tempo.json` | nos dias úteis, a cada 15 minutos das 7h às 21h45, pede ao sistema os lembretes de tempo: o sistema envia na hora os avisos no navegador (Web Push) e devolve os e-mails de "fechar o dia" de quem pediu por e-mail, que o fluxo manda por e-mail |
+| `6-formulario-de-contato.json` | recebe o formulário de contato do site (webhook) e cria o **lead** no CRM, na etapa "Novo"; avisa os administradores e quem edita o CRM |
 
 Tudo o que passa entre o n8n e o sistema é **assinado** com a chave `N8N_SECRET`. Sem assinatura
 válida, os dois lados recusam a mensagem. Os arquivos **não têm chaves nem senhas**: elas ficam
@@ -196,6 +197,8 @@ O corpo de cada aviso:
 | `contrato.assinado` | o cliente assinou o contrato (vai para quem criou o contrato) | `contractId`, `number`, `companyId`, `company`, `monthly` (mensalidade ou valor do projeto), `startDate`, `billing` (`mensal` ou `projeto`), `endDate` (fim do prazo, se houver), `name`, `newCompany` (empresa criada agora) |
 | `implantacao.pendente` | contrato assinado (ou implantação preparada à mão) com rotinas e checklist esperando responsáveis; vai para o responsável principal da empresa e quem criou o contrato | `companyId`, `company`, `plan`, `startDate`, `added` (rotinas novas), `leaving` (rotinas de serviços que saíram do plano), `change` (troca de plano), `contractNumber` |
 | `checklist.atribuido` | um item do checklist de implantação foi passado para a pessoa | `companyId`, `company`, `item`, `description`, `due` (prazo), `by` |
+| `crm.atividade` | uma atividade de lead com data foi passada para a pessoa (já está na Agenda dela) | `leadId`, `lead`, `kind`, `description`, `due`, `by` |
+| `crm.lead` | chegou um lead pelo formulário de contato (vai para os administradores e quem edita o CRM) | `leadId`, `lead`, `contactName`, `email`, `phone`, `notes` (mensagem) |
 
 Itens de checklist vencidos entram no resumo diário (não geram aviso na hora).
 
@@ -274,6 +277,19 @@ e registra o envio para não repetir:
 Os avisos no navegador saem direto do sistema (Web Push, chaves `VAPID_*` na Vercel). A resposta
 traz `emails`: `[{ to, name, date, registered, daily, link }]` (segundos), um por pessoa que ligou
 "Fechar o dia (por e-mail)" em Minha conta; o nó **Montar e-mails** transforma em mensagem.
+
+### Formulário de contato (`lead`)
+
+O fluxo 6 recebe um POST no webhook `fintria-contato` com estes campos (JSON ou formulário):
+`empresa`, `nome`, `email`, `telefone`, `segmento`, `mensagem`. Ele chama o sistema com
+`{ "action": "lead", "lead": { name, contactName, email, phone, segment, notes } }`, e o
+sistema cria o lead com origem "Formulário de contato". O mesmo e-mail repetido em menos de
+1 hora não cria outro lead (responde `duplicate: true`).
+
+Para ligar: importe e publique o fluxo 6 e aponte o formulário do site para a **Production
+URL** do nó **Formulário recebido**. O webhook é público: se começar a chegar spam, ligue no nó a
+autenticação por cabeçalho (Header Auth) e mande o mesmo cabeçalho do site, ou ponha um captcha
+no formulário.
 
 ### Outras chamadas
 

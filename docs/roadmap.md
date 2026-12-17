@@ -260,7 +260,7 @@ Objetivo: registrar o tempo sem abrir o navegador, para o tempo real ficar compl
   `docs/aplicativo-tempo.md`); assinatura de código e atualização automática ligam quando os
   segredos forem configurados no GitHub. macOS fica para depois.
 
-### ⏳ Fase 15 — CRM
+### ✅ Fase 15 — CRM
 Objetivo: acompanhar o comercial do primeiro contato até o contrato.
 - Módulo CRM: **leads** (empresa, contato, origem, nicho, faturamento estimado, responsável)
   e **funil** em colunas (novo, qualificado, reunião, proposta enviada, negociação, ganho,
@@ -272,6 +272,8 @@ Objetivo: acompanhar o comercial do primeiro contato até o contrato.
 - Motivo de perda obrigatório; indicadores: conversão por etapa e por origem, tempo médio até
   fechar, valor em negociação, propostas vistas e não respondidas.
 - Formulário de contato (página pública ou webhook do n8n) que cria o lead.
+- Feito: módulo CRM (funil com arrastar, ficha do lead, indicadores), migração 031, fluxo
+  `n8n/6-formulario-de-contato.json` (webhook do n8n) e "Criar proposta" a partir do lead.
 
 ### ⏳ Fase 16 — Relatório mensal e cobrança de documentos
 Objetivo: mostrar ao cliente o trabalho feito e diminuir atrasos causados por falta de

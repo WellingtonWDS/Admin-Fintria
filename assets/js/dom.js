@@ -74,9 +74,10 @@ const ICONES = {
   seta: "M5 12h14m-6-6 6 6-6 6",
   mail: "M3 5h18v14H3zm0 0 9 8 9-8",
   alerta: "M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0",
+  funil: "M3 4h18l-7 8.5V19l-4 2v-8.5z",
   tool: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z",
 };
-export const MODULE_ICONS = { empresas: "building", precificacao: "calculator", propostas: "file", contratos: "signature", tarefas: "check", rentabilidade: "chart", apoio: "key", agenda: "calendar" };
+export const MODULE_ICONS = { empresas: "building", precificacao: "calculator", propostas: "file", contratos: "signature", tarefas: "check", rentabilidade: "chart", apoio: "key", agenda: "calendar", crm: "funil" };
 
 export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

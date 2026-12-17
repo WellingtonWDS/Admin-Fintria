@@ -2,6 +2,7 @@
 // #/m/propostas               lista
 // #/m/propostas/nova          nova proposta
 // #/m/propostas/nova/<empresa>/<plano>[/<preço>]   nova proposta já preenchida (Rentabilidade › Revisar planos)
+// #/m/propostas/nova/lead/<id>   nova proposta com os dados do lead do CRM (fica ligada a ele)
 // #/m/propostas/<id>          proposta (situação, link do cliente, documento)
 // #/m/propostas/<id>/editar   editar o rascunho
 import { api } from "../../api.js";
@@ -22,6 +23,7 @@ export async function renderPropostas(ctx) {
   const area = h("div", { class: "stack" });
   anexar(ctx.page, area);
   const c = { ...ctx, area };
+  if (id === "nova" && sub === "lead") return editor(c, null, { lead: plano });
   if (id === "nova") return editor(c, null, sub ? { empresa: sub, plano, preco } : null);
   if (id && sub === "editar") return editor(c, id);
   if (id) return detalhe(c, id);
@@ -134,6 +136,20 @@ async function preencherDaEmpresa(base, pre, empresas, ativas) {
   );
 }
 
+// Proposta nova a partir de um lead do CRM: cliente, contato, nicho e faturamento estimado.
+async function preencherDoLead(base, id) {
+  let l;
+  try {
+    l = (await api(`/api/crm?id=${encodeURIComponent(id)}`)).lead;
+  } catch (e) {
+    return h("div", { class: "alert alert-warn" }, `Não foi possível carregar o lead: ${e.message}`);
+  }
+  const doc = l.document || "";
+  Object.assign(base.client, { kind: doc.length === 11 ? "pf" : "pj", document: doc, legalName: l.name, contactName: l.contactName, email: l.email, phone: l.phone, segment: l.segment });
+  if (l.revenue) base.answers.faturamento = Number(l.revenue);
+  return h("div", { class: "alert alert-ok" }, `Proposta preenchida com os dados do lead nº ${l.number} (${l.name}). Ao salvar, ela fica ligada ao lead: enviada, ele vai para "Proposta enviada"; aceita, fecha como ganho.`);
+}
+
 async function editor({ area }, id, pre = null) {
   const [geral, atual, empresas] = await Promise.all([api("/api/pricing"), id ? api(`/api/proposals?id=${id}`) : null, empresasVisiveis()]);
   const salvo = atual?.proposal;
@@ -156,7 +172,8 @@ async function editor({ area }, id, pre = null) {
   const inicial = salvo
     ? { client: salvo.client, companyId: salvo.companyId, tableId: salvo.tableId, validUntil: salvo.validUntil, ...salvo.doc }
     : { ...propostaVazia(hojeBrasil()), tableId: ativas[0].id };
-  const avisoRevisao = !salvo && pre ? await preencherDaEmpresa(inicial, pre, empresas, ativas) : null;
+  const avisoRevisao = !salvo && pre ? await (pre.lead ? preencherDoLead(inicial, pre.lead) : preencherDaEmpresa(inicial, pre, empresas, ativas)) : null;
+  const leadId = !salvo && pre?.lead ? pre.lead : null;
   let p = clonar(inicial);
   let tabela = null;
   const erro = erroBox();
@@ -366,7 +383,7 @@ async function editor({ area }, id, pre = null) {
   async function salvar() {
     erro.limpar();
     try {
-      const r = await api("/api/proposals", { action: "save", id: salvo?.id ?? null, revision: salvo?.revision ?? null, proposal: p });
+      const r = await api("/api/proposals", { action: "save", id: salvo?.id ?? null, revision: salvo?.revision ?? null, proposal: p, leadId });
       barra.marcar(false);
       registrarPendencias(null);
       toast("Proposta salva.");

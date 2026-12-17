@@ -101,6 +101,7 @@ export async function mensagemN8n({ env, fetchImpl = fetch, now = Date.now }, { 
 function linkDoAviso(origem, a) {
   if (a.type.startsWith("proposta.")) return `${origem}/#/m/propostas/${a.data.proposalId}`;
   if (a.type.startsWith("contrato.")) return `${origem}/#/m/contratos/${a.data.contractId}`;
+  if (a.type.startsWith("crm.")) return `${origem}/#/m/crm/${a.data.leadId}`;
   const aba = { "comunicacao.recebida": "/comunicacoes", "implantacao.pendente": "/implantacao", "checklist.atribuido": "/checklist" }[a.type] || "";
   return a.data?.companyId
     ? `${origem}/#/m/tarefas/empresa/${a.data.companyId}${aba}`

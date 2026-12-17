@@ -223,6 +223,17 @@ switch (b.type) {
     corpo = p(ola) + p((d.by ? esc(d.by) + ' passou' : 'Foi passado') + ' para você o item <b>' + esc(d.item) + '</b> do checklist de implantação da empresa <b>' + esc(d.company) + '</b>.') +
       (d.description ? p(esc(d.description)) : '') + (d.due ? p('Prazo: <b>' + dataBr(d.due) + '</b>') : '') + botao(b.link, 'Abrir o checklist');
     break;
+  case 'crm.atividade':
+    titulo = 'CRM: ' + ({ ligacao: 'ligação', reuniao: 'reunião', email: 'e-mail', retorno: 'retorno' }[d.kind] || 'atividade') + ' com ' + (d.lead || '') + (d.due ? ' em ' + dataBr(d.due) + ' ' + String(d.due).slice(11, 16) : '');
+    corpo = p(ola) + p((d.by ? esc(d.by) + ' passou' : 'Foi passada') + ' para você uma atividade do lead <b>' + esc(d.lead) + '</b>' + (d.due ? ', em <b>' + dataBr(d.due) + ' às ' + esc(String(d.due).slice(11, 16)) + '</b> (já está na sua Agenda)' : '') + '.') +
+      (d.description ? p(esc(d.description)) : '') + botao(b.link, 'Abrir o lead');
+    break;
+  case 'crm.lead':
+    titulo = 'Novo lead pelo formulário: ' + (d.lead || '');
+    corpo = p(ola) + p('Chegou um contato pelo formulário do site: <b>' + esc(d.lead) + '</b>.') +
+      p((d.contactName ? 'Contato: ' + esc(d.contactName) + '<br>' : '') + (d.email ? 'E-mail: ' + esc(d.email) + '<br>' : '') + (d.phone ? 'Telefone: ' + esc(d.phone) : '')) +
+      (d.notes ? p('Mensagem: ' + esc(d.notes)) : '') + p('Ele está na coluna "Novo" do funil. Defina o responsável e o próximo passo.') + botao(b.link, 'Abrir o lead');
+    break;
   case 'cliente.codigo':
     destino = 'cliente';
     de = 'remetenteSistema';
@@ -588,6 +599,20 @@ return (r.emails || []).filter((x) => x.to).map((x) => {
   });
 }
 
+// ====================================================== 6. Formulário de contato ===
+// O formulário do site envia (POST, JSON ou formulário) para o endereço deste Webhook; o fluxo
+// cria o lead no CRM. Campos aceitos: empresa, nome, email, telefone, segmento, mensagem.
+function fluxoContato() {
+  const f = "contato";
+  const corpo = "{ action: 'lead', lead: { name: String($json.body.empresa || $json.body.nome || '').slice(0, 200), contactName: String($json.body.nome || '').slice(0, 160), email: String($json.body.email || '').slice(0, 254), phone: String($json.body.telefone || ''), segment: String($json.body.segmento || '').slice(0, 120), notes: String($json.body.mensagem || '').slice(0, 4000) } }";
+  const c = chamada(f, "Criar lead", 440, 300, corpo);
+  return fluxo("Fintria — Formulário de contato (CRM)", [
+    no(f, "Formulário recebido", "n8n-nodes-base.webhook", 2, [0, 300], { httpMethod: "POST", path: "fintria-contato", responseMode: "onReceived", options: {} }, { webhookId: uid(`${f}/webhook`) }),
+    configuracao(f, [220, 300], [["sistema", SISTEMA]], true),
+    ...c.nos,
+  ], { "Formulário recebido": [["Configuração"]], Configuração: [[c.nomes[0]]], ...c.ligacoes });
+}
+
 // Nome do arquivo → texto do JSON (também usado pelo teste que confere se n8n/ está em dia).
 export function gerarFluxos() {
   const fluxos = {
@@ -596,6 +621,7 @@ export function gerarFluxos() {
     "3-caixa-de-recebimento.json": fluxoCaixa(),
     "4-reenviar-avisos.json": fluxoReenviar(),
     "5-lembretes-de-tempo.json": fluxoLembretes(),
+    "6-formulario-de-contato.json": fluxoContato(),
   };
   return Object.fromEntries(Object.entries(fluxos).map(([nome, f]) => [nome, `${JSON.stringify(f, null, 2)}\n`]));
 }

@@ -1229,3 +1229,28 @@ dialog:has(.dialog-revisao) { width: min(1080px, calc(100vw - 32px)); }
 /* Minha conta › Aplicativo de tempo: computadores conectados */
 .lista-aparelhos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .lista-aparelhos li { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); align-items: center; }
+
+/* CRM -------------------------------------------------------------------------------- */
+.crm-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 8px; align-items: start; }
+.crm-col { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; display: grid; gap: 8px; min-height: 120px; align-content: start; }
+.crm-col > header { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 2px 4px; }
+.crm-col.alvo { border-color: var(--brand-600); background: var(--brand-50); }
+.crm-ganho > header strong { color: var(--ok); }
+.crm-perdido > header strong { color: var(--ink-3); }
+.crm-card { display: grid; gap: 4px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); color: inherit; text-decoration: none; cursor: grab; overflow-wrap: anywhere; }
+.crm-card:hover { border-color: var(--brand-600); }
+.crm-card svg { width: 14px; height: 14px; vertical-align: -2px; }
+.crm-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.crm-detail { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.crm-activity-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; padding-top: 8px; border-top: 1px solid var(--line); }
+.crm-activity-form > :nth-child(2) { grid-row: span 2; }
+.crm-activity-form > :nth-child(4) { grid-column: 1 / -1; }
+.crm-activity-form > button { justify-self: start; }
+.crm-activity-form .input { width: 100%; min-width: 0; }
+.crm-detail .grow { min-width: 0; overflow-wrap: anywhere; }
+.crm-timeline li { align-items: flex-start; }
+.crm-timeline .grow { display: grid; gap: 2px; }
+.crm-note { white-space: pre-wrap; }
+.crm-bar { display: block; width: 100%; min-width: 60px; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.crm-bar > span { display: block; height: 100%; background: var(--brand-600); }
+@media (max-width: 900px) { .crm-detail, .crm-two { grid-template-columns: 1fr; } }

@@ -2,6 +2,7 @@ import { MODULE_ICONS, accessLabel, h, icon } from "../dom.js";
 import { renderAgenda } from "./agenda/index.js";
 import { renderApoio } from "./apoio/index.js";
 import { renderContratos } from "./contratos/index.js";
+import { renderCrm } from "./crm/index.js";
 import { renderEmpresas } from "./empresas/index.js";
 import { renderPrecificacao } from "./precificacao/index.js";
 import { renderPropostas } from "./propostas/index.js";
@@ -14,6 +15,7 @@ const MODULOS = {
   agenda: renderAgenda,
   apoio: renderApoio,
   contratos: renderContratos,
+  crm: renderCrm,
   empresas: renderEmpresas,
   precificacao: renderPrecificacao,
   propostas: renderPropostas,

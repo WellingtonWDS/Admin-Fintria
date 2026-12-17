@@ -1,0 +1,185 @@
+{
+  "name": "Fintria — Formulário de contato (CRM)",
+  "nodes": [
+    {
+      "id": "85814e3d-b873-4d04-8fcb-b8f5b80c847a",
+      "name": "Formulário recebido",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fintria-contato",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "fee21d44-1dad-4c8a-80df-30e976e15c76"
+    },
+    {
+      "id": "6cc1ec96-b488-4457-8012-a9b935f3c974",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ead8d9ad-6d26-4010-83d2-2f779d57c3af",
+              "name": "sistema",
+              "value": "https://admin.fintria.com.br",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "notes": "Ajuste aqui: endereço do sistema, remetentes de cada assunto, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.",
+      "notesInFlow": true
+    },
+    {
+      "id": "ba98463d-2758-4526-820c-b96d9068be6d",
+      "name": "Criar lead: montar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5c5a777e-2eac-4f62-88e0-8dc3e159b6de",
+              "name": "t",
+              "value": "={{ String(Math.floor(Date.now() / 1000)) }}",
+              "type": "string"
+            },
+            {
+              "id": "60eef883-0772-4c08-8b28-9dd736ec580d",
+              "name": "body",
+              "value": "={{ JSON.stringify({ action: 'lead', lead: { name: String($json.body.empresa || $json.body.nome || '').slice(0, 200), contactName: String($json.body.nome || '').slice(0, 160), email: String($json.body.email || '').slice(0, 254), phone: String($json.body.telefone || ''), segment: String($json.body.segmento || '').slice(0, 120), notes: String($json.body.mensagem || '').slice(0, 4000) } }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "14648d53-6ac2-44a4-80d3-0d2ee4c06155",
+      "name": "Criar lead: assinar",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.t }}.{{ $json.body }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "notes": "Credencial: Fintria (N8N_SECRET)",
+      "notesInFlow": true
+    },
+    {
+      "id": "5968efbd-9d0e-4000-869a-2bab4722e770",
+      "name": "Criar lead: enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.sistema.replace(/\\/$/, '') }}/api/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Fintria-Signature",
+              "value": "=t={{ $json.t }},v1={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Formulário recebido": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Criar lead: montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar lead: montar": {
+      "main": [
+        [
+          {
+            "node": "Criar lead: assinar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar lead: assinar": {
+      "main": [
+        [
+          {
+            "node": "Criar lead: enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

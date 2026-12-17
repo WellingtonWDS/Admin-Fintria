@@ -195,7 +195,7 @@ Resumo:
 1. Gere a chave com `openssl rand -hex 32` e cadastre como `N8N_SECRET` na Vercel e na
    credencial **Crypto** do n8n.
 2. Crie no n8n as credenciais Gmail (uma para a conta de envio e outra para a caixa que o fluxo 3 lê) e Google Drive.
-3. Importe os 5 arquivos de `n8n/`, escolha as credenciais, ajuste o nó **Configuração** e publique.
+3. Importe os 6 arquivos de `n8n/`, escolha as credenciais, ajuste o nó **Configuração** e publique.
 4. Cadastre a Production URL do webhook do fluxo 1 como `N8N_WEBHOOK_URL`, cadastre
    `INBOX_ADDRESS` (ex.: `docs@fintria.com.br`) e refaça o deploy.
 
@@ -289,6 +289,7 @@ são opcionais (segredos no GitHub). O passo a passo está em
 | `028_modelo_pessoa_fisica.sql` | Modelos para pessoa física | Dois modelos de contrato para cliente com CPF (consumidor): "BPO Financeiro — Pessoa física (consumidor)" e "Projeto — Pessoa física (consumidor)" (ver `docs/contrato-modelo.md`). Só dados. O sistema passa a escolher e exigir esses modelos para cliente pessoa física, então aplique junto com o deploy da Vercel. Sem variáveis novas |
 | `029_modelos_revistos.sql` | Modelos de contrato revistos | Cláusulas por extenso ("CLÁUSULA PRIMEIRA"), atendimento, documentos e acessos, sistema de gestão e outros acréscimos nos 5 modelos (ver `docs/contrato-modelo.md`). Só atualiza os modelos nunca editados na tela; os editados geram um aviso (NOTICE) na aplicação. Só dados; pode ser aplicada a qualquer momento. Sem variáveis novas |
 | `030_parcelas_por_etapa.sql` | Parcelas de projeto por etapa | Parcela de projeto pode vencer na assinatura, após a aceitação de uma etapa ou numa data. As de etapa viram receita avulsa quando a equipe marca a etapa como aceita. Nova tabela de parcelas lançadas (preenchida para os projetos já assinados), funções novas, nova versão da assinatura e da lista de reajustes, e cláusula 8.2 dos modelos de projeto (se nunca editados). **Aplicar antes de o deploy da Vercel chegar**. Reimportar `n8n/1-avisos-e-mensagens.json` (texto do aviso de contrato assinado). Sem variáveis novas |
+| `031_crm.sql` | Fase 15 — CRM | Módulo CRM: leads, funil por etapas, atividades (com data, entram na Agenda e avisam o responsável), histórico, ligação lead → proposta (proposta enviada leva o lead para "Proposta enviada"; aceita, para "Ganho") e lead pelo formulário de contato. **Aplicar antes de o deploy da Vercel chegar**. Reimportar `n8n/1-avisos-e-mensagens.json` (avisos do CRM) e importar o fluxo novo `n8n/6-formulario-de-contato.json` (ver `docs/n8n.md`, "Formulário de contato"). Liberar o módulo CRM para quem faz o comercial em Usuários. Sem variáveis novas |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:
