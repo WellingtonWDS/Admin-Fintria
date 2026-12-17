@@ -125,6 +125,40 @@ desses modelos e "Projeto" no de projeto.
 **Para o advogado:** confirmar o prazo e a forma da devolução na desistência, e se um serviço iniciado
 dentro dos 7 dias pode ser cobrado proporcionalmente.
 
+## Revisão dos modelos (migração 029)
+
+Comparamos os modelos com outro contrato de BPO usado no mercado e incluímos:
+
+- **Cláusulas por extenso:** "CLÁUSULA PRIMEIRA — OBJETO" etc. Os anexos continuam a numeração do contrato
+  (no BPO, o anexo vai da cláusula 17 à 22; no projeto, da 18 à 22). Os itens seguem numerados (17.1, 17.2…).
+- **Atendimento** (cláusula de comunicações, em todos os modelos): de segunda a sexta, das 8h às 11h e das
+  13h às 18h (Brasília), exceto feriados nacionais e do município da sede da Fintria. Resposta em até 1 dia útil.
+- **BPO:**
+  - lista de documentos e acessos (extratos ou OFX, portais das maquininhas de cartão, notas, boletos,
+    contratos), de preferência só de consulta;
+  - o sistema de gestão (ex.: Conta Azul) é assinado pelo cliente, salvo previsão diferente na proposta;
+  - documentos de um mês já fechado entram na rotina do mês seguinte;
+  - apoio na leitura dos relatórios;
+  - enquanto não há acordo sobre o novo valor de um cliente acima do plano, a Fintria pode limitar os
+    serviços ao volume do plano;
+  - exclusões novas: dinheiro em espécie e decidir sobre emissão de nota ou receitas não informadas;
+  - dados pessoais eliminados em até 2 anos após o fim do contrato, salvo obrigação legal.
+- **A Fintria responde pelos atos dos seus profissionais e prepostos.**
+
+**O que não adotamos do outro modelo:**
+- **Reajuste pelo salário mínimo (com mínimo de 5% e teto de 10%):** a Constituição proíbe usar o salário
+  mínimo como referência (art. 7º, IV). Fica o IPCA.
+- **Juros de 0,08% ao dia (cerca de 2,4% ao mês):** ficam 1% ao mês, mais seguro numa disputa.
+- **Arbitragem:** é cara para contratos deste valor.
+- **"Duas vias" e assinatura com testemunhas:** a contratação é eletrônica.
+
+A migração só atualiza o modelo que nunca foi editado na tela. Os editados ficam como estão; o banco avisa
+na aplicação.
+
+**Papel timbrado:** o contrato e o aditivo aparecem com o logotipo da Fintria no topo e a marca, bem clara,
+ao fundo. Na impressão ou no PDF, a marca se repete em todas as páginas. O timbre é só visual: não entra no
+texto aceito nem no código de verificação.
+
 ## Contratação eletrônica
 
 Entre empresas privadas, vale o art. 10, § 2º, da MP 2.200-2/2001: as partes podem admitir outro meio

@@ -663,7 +663,7 @@ async function detalhe({ area }, id) {
                         h("strong", {}, `${dataBr(a.dueOn)}: IPCA ${formatarPercentual(a.indexPct)}`),
                         ` — de ${formatarMoeda(a.oldAmount)} para ${formatarMoeda(a.newAmount)} a partir de ${dataBr(a.startsOn).slice(3)}. `,
                         a.notifiedAt ? h("span", { class: "muted small" }, `Cliente avisado em ${dataHoraBr(a.notifiedAt)}. `) : null,
-                        h("details", {}, h("summary", { class: "small" }, "Ver aditivo"), documentoContrato({ number: c.number, body: a.body, hash: a.hash })),
+                        h("details", {}, h("summary", { class: "small" }, "Ver aditivo"), documentoContrato({ number: c.number, body: a.body, hash: a.hash, titulo: `Aditivo ao contrato nº ${c.number}` })),
                         c.canEdit && !a.notifiedAt && r.emailReady ? h("button", { class: "btn btn-sm", type: "button", onclick: () => aviso(a) }, "Enviar ao cliente por e-mail") : null,
                       ],
                 ),

@@ -124,6 +124,10 @@ describe("contratos: projeto e reajuste anual", () => {
     assert.equal(c.status, "assinado");
     const texto = sem(c.body);
     assert.ok(texto.includes("R$ 6.000,00 (seis mil reais)"));
+    // Cláusulas com título por extenso; o anexo continua a numeração (migração 029).
+    assert.ok(texto.includes("# CLÁUSULA PRIMEIRA — ESTRUTURA DO CONTRATO"));
+    assert.ok(texto.includes("# CLÁUSULA DÉCIMA OITAVA — OBJETIVO"));
+    assert.ok(texto.includes("Atendimento: de segunda a sexta-feira"));
     assert.ok(texto.includes(`2ª parcela: R$ 3.000,00, com vencimento em ${fim.split("-").reverse().join("/")}`));
     assert.ok(!texto.includes("{{"));
 

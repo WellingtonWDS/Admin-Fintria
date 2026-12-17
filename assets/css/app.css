@@ -1028,7 +1028,10 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
 .doc-text { margin: 0; white-space: pre-wrap; line-height: 1.6; }
 .doc-list { margin: 0; padding-left: 22px; display: grid; gap: 4px; line-height: 1.5; }
 .doc-block { display: grid; gap: 10px; }
-.doc-contract { gap: 12px; }
+.doc-contract { gap: 12px; position: relative; isolation: isolate; }
+/* Papel timbrado: marca da Fintria bem clara ao fundo do contrato. */
+.doc-watermark { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: url("/assets/img/fintria-marca-dagua.svg") center 120px / min(62%, 440px) auto repeat-y; opacity: 0.045; }
+:root[data-theme="dark"] .doc-watermark { filter: invert(1); opacity: 0.06; }
 .doc-contract .doc-text { text-align: justify; }
 .doc-hash { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 0.8rem; color: var(--ink-3); }
 .doc-hash code { word-break: break-all; }
@@ -1092,6 +1095,9 @@ ol.rank li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabu
   .offer-card { break-inside: avoid; }
   .doc-h2 { break-after: avoid; }
   .doc-evidence { break-inside: avoid; }
+  /* Contrato: a marca d'água fica fixa e se repete em todas as páginas impressas. */
+  .doc-contract .doc-watermark { position: fixed; inset: 0; background-size: 60% auto; background-position: center; background-repeat: no-repeat; opacity: 0.05; filter: none; }
+  .doc-contract * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* Campo de data com atalhos ---------------------------------------------------------- */

@@ -125,10 +125,14 @@ function ordemDeVitrine(planos) {
 }
 
 // Texto do contrato em blocos, com o código de verificação e, se houver, o registro do aceite.
-export function documentoContrato({ number, body, hash, signature, evidenceHash = null, events = null, rascunho = false }) {
+// Contrato (e aditivo) em papel timbrado: logotipo no topo e a marca da Fintria, bem clara, ao
+// fundo (na impressão, em todas as páginas). O timbre é só visual: não entra no texto nem no hash.
+export function documentoContrato({ number, body, hash, signature, evidenceHash = null, events = null, rascunho = false, titulo = null }) {
   return h(
     "article",
     { class: "doc doc-contract" },
+    h("div", { class: "doc-watermark", "aria-hidden": "true" }),
+    marca(titulo || `Contrato nº ${number ?? "—"}`, "Documento eletrônico"),
     rascunho ? h("p", { class: "alert alert-warn no-print" }, "Prévia: o texto final é gerado ao enviar, com a data do envio.") : null,
     blocosDoContrato(body).map((b) =>
       b.tipo === "titulo" ? h("h2", { class: "doc-h2" }, b.texto) : b.tipo === "lista" ? h("ul", { class: "doc-list" }, b.itens.map((i) => h("li", {}, i))) : h("p", { class: "doc-text" }, b.texto),
