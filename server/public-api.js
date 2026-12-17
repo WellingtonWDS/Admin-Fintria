@@ -91,7 +91,7 @@ export function createPublicHandler({ env, fetchImpl = fetch, now = Date.now }) 
         const ok = await mensagemN8n(deps, {
           type: "cliente.codigo",
           recipient: { name: r.signer.name, email: r.signer.email },
-          data: { code: codigo, number: r.number, client: r.client, contractor: r.contractor, validMinutes: 10 },
+          data: { code: codigo, number: r.number, client: r.client, contractor: r.contractor, validMinutes: 30 },
           link: null,
         });
         if (!ok) throw new HttpError("Não foi possível enviar o código agora. Tente de novo em instantes.", 503);

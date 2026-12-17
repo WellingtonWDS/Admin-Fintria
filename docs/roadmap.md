@@ -99,7 +99,7 @@ simulador (002).
   código via n8n, IP, data/hora e hash do documento). Aceite vira empresa ativa com mensalidade.
 - Feito: módulos Propostas e Contratos; margens visíveis só para a equipe; preços congelados no
   envio; página do cliente (`cliente.html`) para escolher o plano, recusar e assinar; código de
-  6 números por e-mail (10 minutos, 5 tentativas, 5 envios por hora); modelos editáveis com
+  6 números por e-mail (30 minutos desde a migração 027, 5 tentativas, 5 envios por hora); modelos editáveis com
   campos; impressão/PDF pelo navegador. O modelo que acompanha o sistema deve ser revisado por
   advogado antes do uso.
 - Migração 016: novo modelo "BPO Financeiro — Condições Gerais e Anexo de Serviço" (Condições Gerais

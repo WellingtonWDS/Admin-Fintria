@@ -163,6 +163,10 @@ describe("contratos: projeto e reajuste anual", () => {
     assert.equal((await pub({ action: "contract", token: c.token })).status, 200);
     assert.equal((await pub({ action: "code", token: c.token })).status, 200);
     const codigo = recebidos.findLast((x) => x.type === "cliente.codigo").data.code;
+    // Código vale 30 minutos a partir do pedido.
+    assert.equal(recebidos.findLast((x) => x.type === "cliente.codigo").data.validMinutes, 30);
+    const minutos = Number(db.psql(`SELECT round(extract(epoch FROM code_expires - code_sent_at) / 60) FROM adm_private.contracts WHERE id = '${c.id}'`));
+    assert.equal(minutos, 30);
     const errado = codigo === "000000" ? "111111" : "000000";
     assert.equal((await pub({ action: "sign", token: c.token, code: errado, name: "Bia Teste", cpf: CPF, hash: c.hash, agree: true })).status, 400);
     const ok = await pub({ action: "sign", token: c.token, code: codigo, name: "Bia Teste", cpf: CPF, hash: c.hash, agree: true });

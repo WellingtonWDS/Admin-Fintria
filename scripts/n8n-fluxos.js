@@ -229,7 +229,7 @@ switch (b.type) {
     titulo = 'Seu código para assinar o contrato nº ' + d.number;
     corpo = p(ola) + p('Use o código abaixo para confirmar a assinatura do contrato nº ' + esc(d.number) + (d.contractor ? ' com <b>' + esc(d.contractor) + '</b>' : '') + '.') +
       '<p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:20px 0;color:' + COR.primaria + '">' + esc(d.code) + '</p>' +
-      p('Ele vale por ' + esc(d.validMinutes || 10) + ' minutos. Não passe este código para ninguém.');
+      p('Ele vale por ' + esc(d.validMinutes || 30) + ' minutos. Não passe este código para ninguém.');
     rodape = 'Se você não pediu este código, ignore este e-mail: nada será assinado sem ele.';
     break;
   case 'cliente.proposta':

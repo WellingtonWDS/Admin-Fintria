@@ -213,7 +213,7 @@ equipe, responde antes (o sistema espera só 5 segundos e tentaria de novo, dupl
 
 | `type` | Quando | `data` | `link` |
 |---|---|---|---|
-| `cliente.codigo` | o cliente pede o código para assinar o contrato | `code` (6 números), `number`, `client`, `contractor` (razão social da Fintria), `validMinutes` (10) | — |
+| `cliente.codigo` | o cliente pede o código para assinar o contrato | `code` (6 números), `number`, `client`, `contractor` (razão social da Fintria), `validMinutes` (30) | — |
 | `cliente.proposta` | a equipe clica "Enviar por e-mail" na proposta | `number`, `client`, `validUntil`, `from` (quem fez a proposta) | link da proposta |
 | `cliente.contrato` | a equipe clica "Enviar por e-mail" no contrato | `number`, `client`, `contractor`, `from` | link para assinar |
 | `cliente.contrato_assinado` | logo após o cliente assinar (ou "Reenviar cópia ao cliente" no contrato) | `number`, `client`, `contractor`, `signedAt`, `name`, `cpf` (mascarado), `email`, `ip`, `hash` (do texto), `evidenceHash` (do registro), `text` (contrato) | página do contrato com o registro |

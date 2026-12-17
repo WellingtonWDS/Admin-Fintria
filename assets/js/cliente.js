@@ -164,13 +164,13 @@ function painelAceite(c, codeReady) {
   const etapaCodigo = h("div", { class: "stack-sm", hidden: !c.codeSentAt });
   const pedir = h("button", { class: "btn", type: "button", disabled: !codeReady }, c.codeSentAt ? "Reenviar código" : `Enviar código para ${c.signer.email}`);
   const assinar = h("button", { class: "btn btn-primary", type: "submit" }, "Aceitar e assinar o contrato");
-  const enviado = h("p", { class: "muted small" }, c.codeSentAt ? `Código enviado para ${c.signer.email}. Ele vale por 10 minutos.` : "");
+  const enviado = h("p", { class: "muted small" }, c.codeSentAt ? `Código enviado para ${c.signer.email}. Ele vale por 30 minutos.` : "");
   pedir.addEventListener("click", async () => {
     mostrarErro("");
     pedir.disabled = true;
     try {
       const r = await pub({ action: "code" });
-      enviado.textContent = `Código enviado para ${r.sentTo}. Ele vale por 10 minutos. Confira também a caixa de spam.`;
+      enviado.textContent = `Código enviado para ${r.sentTo}. Ele vale por 30 minutos. Confira também a caixa de spam.`;
       etapaCodigo.hidden = false;
       pedir.textContent = "Reenviar código";
       codigo.focus();

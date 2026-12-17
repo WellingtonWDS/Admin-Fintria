@@ -285,6 +285,7 @@ são opcionais (segredos no GitHub). O passo a passo está em
 | `024_aparelhos.sql` | Fase 14a — Acesso do aplicativo de tempo | Chave por computador (o banco guarda só o SHA-256), sessões abertas pelo aplicativo, envio dos períodos registrados sem internet (só a parte livre entra, sem repetir) e lembretes de tempo entregues ao aplicativo. Rota nova `/api/device`; `/api/time` e `/api/tasks` também aceitam `Authorization: Bearer`. Computadores conectados em Minha conta; trocar a senha desconecta todos. Aplicar antes de o deploy da Vercel chegar. Sem variáveis novas |
 | `025_aparelhos_duas_etapas.sql` | Correção da Fase 14a | Redefinir (Admin) ou desligar a verificação em duas etapas também desconecta os computadores com o aplicativo de tempo. Só um gatilho novo. Aplicar logo depois da 024. Sem variáveis novas |
 | `026_senha_provisoria.sql` | Correção de segurança | Com a senha provisória, o banco só aceita ver a própria conta, trocar a senha e sair (antes só a tela bloqueava). Sem variáveis novas |
+| `027_codigo_30min.sql` | Código do aceite vale 30 minutos | O código de confirmação para assinar o contrato passa a valer 30 minutos (antes, 10), contados do pedido do cliente. Só a função `pub_contract_code`. Pode ser aplicada a qualquer momento; reimportar `n8n/1-avisos-e-mensagens.json` (o texto do e-mail diz "30 minutos"). Sem variáveis novas na Vercel |
 
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:
