@@ -173,7 +173,7 @@ export function problemaDoModelo(client, modelo, modelos) {
 
 // Dados da Fintria (contratada).
 export function contratadaVazia() {
-  return { legalName: "", document: "", address: "", representative: "", city: "", forum: "", email: "" };
+  return { legalName: "", document: "", address: "", representative: "", city: "", forum: "", email: "", installmentDays: PRAZO_PARCELA_PADRAO };
 }
 export function validarContratada(d) {
   const x = d && typeof d === "object" ? d : {};
@@ -186,6 +186,7 @@ export function validarContratada(d) {
     city: texto(x.city, 100, "Cidade"),
     forum: texto(x.forum, 100, "Foro"),
     email: emailValido(x.email, "E-mail"),
+    installmentDays: numero(x.installmentDays ?? PRAZO_PARCELA_PADRAO, "Prazo para pagar as parcelas", { min: 1, max: 90, inteiro: true }),
   };
 }
 export function pendenciasDaContratada(d) {
@@ -270,10 +271,14 @@ export function parcelasDoProjeto(terms) {
   return lista.length ? lista : [{ trigger: "data", stage: null, dueDate: terms.startDate, amount: terms.monthly }];
 }
 
-// Quando a parcela vence, em texto (contrato e telas).
-export function vencimentoDaParcela(x) {
-  if (gatilhoDe(x) === "assinatura") return "em até 5 (cinco) dias úteis após a assinatura deste contrato";
-  if (gatilhoDe(x) === "etapa") return `em até 5 (cinco) dias úteis após a aceitação da entrega da Etapa ${x.stage ?? "(a definir)"} (Cláusula Quinta)`;
+// Quando a parcela vence, em texto (contrato e telas). dias: prazo em dias corridos, dos Dados da
+// contratada (padrão 15).
+export const PRAZO_PARCELA_PADRAO = 15;
+export function vencimentoDaParcela(x, dias = PRAZO_PARCELA_PADRAO) {
+  const n = Number.isInteger(dias) && dias > 0 ? dias : PRAZO_PARCELA_PADRAO;
+  const prazo = `em até ${n} (${inteiroPorExtenso(n)}) ${n === 1 ? "dia corrido" : "dias corridos"}`;
+  if (gatilhoDe(x) === "assinatura") return `${prazo} após a assinatura deste contrato`;
+  if (gatilhoDe(x) === "etapa") return `${prazo} após a aceitação da entrega da Etapa ${x.stage ?? "(a definir)"} (Cláusula Quinta)`;
   return `com vencimento em ${x.dueDate ? dataCurta(x.dueDate) : "(a definir)"}`;
 }
 
@@ -333,7 +338,7 @@ export function camposDoContrato({ numero, client, signer, terms }, contratada, 
       ? (() => {
           const ps = parcelasDoProjeto(terms);
           return ps
-            .map((x, i) => `- ${ps.length === 1 ? "Parcela única" : `${i + 1}ª parcela`}: ${formatarMoeda(x.amount)}, ${vencimentoDaParcela(x)}`)
+            .map((x, i) => `- ${ps.length === 1 ? "Parcela única" : `${i + 1}ª parcela`}: ${formatarMoeda(x.amount)}, ${vencimentoDaParcela(x, c.installmentDays)}`)
             .join("\n");
         })()
       : "- (parcelas a definir)",

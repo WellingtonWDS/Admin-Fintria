@@ -532,7 +532,7 @@ async function detalhe({ area }, id) {
         h(
           "div",
           { class: "row" },
-          h("span", {}, `${l.length === 1 ? "Única" : `${i + 1}ª`}: ${formatarMoeda(x.amount)}, ${vencimentoDaParcela(x)}`),
+          h("span", {}, `${l.length === 1 ? "Única" : `${i + 1}ª`}: ${formatarMoeda(x.amount)}, ${vencimentoDaParcela(x, c.settings?.installmentDays)}`),
           parcelas
             ? x.releasedOn
               ? h("span", { class: "badge badge-brand" }, `Lançada em ${dataBr(x.releasedOn)}`)
@@ -1107,6 +1107,11 @@ async function contratada({ area }) {
         campo("address", "Endereço completo", 300),
         h("div", { class: "two" }, campo("representative", "Representante (nome e cargo)", 200), campo("email", "E-mail de contato", 254, { type: "email" })),
         h("div", { class: "two" }, campo("city", "Cidade (para a data do contrato)", 100), campo("forum", "Foro (comarca)", 100)),
+        rotulo(
+          "Prazo para pagar as parcelas de projeto (dias corridos)",
+          campoNumero({ valor: d.installmentDays ?? 15, casas: 0, desabilitado: !setup.canEdit, aoMudar: set("installmentDays") }),
+          "Conta da assinatura ou da aceitação da etapa. Vale para os próximos contratos; os já enviados não mudam.",
+        ),
       ),
     ),
     barra,

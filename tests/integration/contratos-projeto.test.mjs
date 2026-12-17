@@ -286,8 +286,8 @@ describe("contratos: projeto e reajuste anual", () => {
       },
     });
     const texto = sem(c.body);
-    assert.ok(texto.includes("1ª parcela: R$ 1.500,00, em até 5 (cinco) dias úteis após a assinatura deste contrato"), texto);
-    assert.ok(texto.includes("2ª parcela: R$ 2.000,00, em até 5 (cinco) dias úteis após a aceitação da entrega da Etapa 2 (Cláusula Quinta)"));
+    assert.ok(texto.includes("1ª parcela: R$ 1.500,00, em até 15 (quinze) dias corridos após a assinatura deste contrato"), texto);
+    assert.ok(texto.includes("2ª parcela: R$ 2.000,00, em até 15 (quinze) dias corridos após a aceitação da entrega da Etapa 2 (Cláusula Quinta)"));
     assert.ok(texto.includes("A parcela ligada a uma etapa vence depois da aceitação da entrega dessa etapa"));
     const hojeBr = hoje.split("-").reverse().join("/");
     const mes = `${hoje.slice(0, 7)}-01`;

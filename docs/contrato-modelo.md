@@ -163,10 +163,13 @@ texto aceito nem no código de verificação.
 
 No projeto, cada parcela pode vencer:
 
-- **na assinatura:** "em até 5 dias úteis após a assinatura deste contrato";
-- **após a aceitação de uma etapa:** "em até 5 dias úteis após a aceitação da entrega da Etapa N (Cláusula
-  Quinta)";
+- **na assinatura:** "em até 15 (quinze) dias corridos após a assinatura deste contrato";
+- **após a aceitação de uma etapa:** "em até 15 (quinze) dias corridos após a aceitação da entrega da Etapa N
+  (Cláusula Quinta)";
 - **numa data.**
+
+O prazo (padrão de 15 dias corridos) é configurado em **Contratos › Dados da contratada › Prazo para pagar as
+parcelas de projeto**. Vale para os contratos enviados depois da mudança; os já enviados não mudam.
 
 O vencimento continua objetivo sem uma data no calendário. A Cláusula Quinta define quando a entrega está
 aceita: o cliente aprova, ou não responde no prazo (na pessoa física, depois de um lembrete). A cláusula

@@ -248,6 +248,8 @@ test("parcelas do projeto: gatilho, pendências e texto do vencimento", async ()
   assert.ok(pendenciasDoContrato(v, {}).some((p) => /número da etapa/.test(p)));
   assert.match(vencimentoDaParcela({ trigger: "etapa", stage: 2 }), /aceitação da entrega da Etapa 2/);
   assert.match(vencimentoDaParcela({ trigger: "assinatura" }), /após a assinatura/);
+  assert.match(vencimentoDaParcela({ trigger: "assinatura" }), /^em até 15 \(quinze\) dias corridos/);
+  assert.match(vencimentoDaParcela({ trigger: "etapa", stage: 1 }, 10), /^em até 10 \(dez\) dias corridos após a aceitação/);
   assert.match(vencimentoDaParcela({ dueDate: "2027-03-01" }), /01\/03\/2027/);
   assert.deepEqual(parcelasDoProjeto({ monthly: 1000, startDate: "2027-01-10", installments: [] }), [{ trigger: "data", stage: null, dueDate: "2027-01-10", amount: 1000 }]);
 });
