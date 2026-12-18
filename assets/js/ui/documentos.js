@@ -4,6 +4,7 @@ import { h } from "../dom.js";
 import { blocosDoContrato } from "../shared/contratos.js";
 import { formatarDocumento } from "../shared/empresas.js";
 import { formatarMoeda, sufixoPreco } from "../shared/precificacao.js";
+import { nomeMes } from "../shared/relatorio-cliente.js";
 
 export const dataBr = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "—");
 export const dataHoraBr = (v) =>
@@ -211,5 +212,55 @@ export function registroDoAceite(s) {
       h("dt", {}, "Hash do texto aceito"),
       h("dd", {}, h("code", {}, s.hash)),
     ),
+  );
+}
+
+// Relatório mensal ao cliente (Fase 16). r: { month, company, summary, highlights, from? }.
+export function documentoRelatorio(r) {
+  const s = r.summary;
+  const pct = s.feitas ? Math.round((s.noPrazo / s.feitas) * 100) : null;
+  const abertas = s.pendencias.filter((p) => !p.recebidoEm).length;
+  const numero = (rotulo, valor, sub) => h("div", { class: "kpi" }, h("span", {}, rotulo), h("strong", {}, valor), sub ? h("small", {}, sub) : null);
+  return h(
+    "article",
+    { class: "doc doc-relatorio" },
+    marca(`Relatório de ${nomeMes(r.month)}`, r.company),
+    h(
+      "div",
+      { class: "kpis doc-kpis" },
+      numero("Atividades previstas", String(s.total)),
+      numero("Concluídas", String(s.feitas), s.abertas ? `${s.abertas} em andamento` : "todas concluídas"),
+      numero("No prazo", pct === null ? "—" : `${pct}%`, `${s.noPrazo} de ${s.feitas} concluídas`),
+      numero("Documentos pendentes", String(abertas), abertas ? "aguardando envio" : "nenhum"),
+    ),
+    r.highlights ? h("section", { class: "doc-block" }, h("h2", { class: "doc-h2" }, "Destaques do mês"), paragrafos(r.highlights)) : null,
+    h(
+      "section",
+      { class: "doc-block" },
+      h("h2", { class: "doc-h2" }, "Atividades realizadas"),
+      s.tarefas.length
+        ? h(
+            "table",
+            { class: "mini-table" },
+            h("thead", {}, h("tr", {}, h("th", {}, "Atividade"), h("th", { class: "num-col" }, "Previstas"), h("th", { class: "num-col" }, "Concluídas"), h("th", { class: "num-col" }, "No prazo"))),
+            h("tbody", {}, s.tarefas.map((t) => h("tr", {}, h("td", {}, t.nome), h("td", { class: "num-col" }, String(t.total)), h("td", { class: "num-col" }, String(t.feitas)), h("td", { class: "num-col" }, String(t.noPrazo))))),
+          )
+        : h("p", { class: "doc-text" }, "Nenhuma atividade prevista no mês."),
+      s.atrasoCliente ? h("p", { class: "doc-text muted small" }, `${s.atrasoCliente} ${s.atrasoCliente === 1 ? "atividade ficou" : "atividades ficaram"} para depois do prazo aguardando documentos.`) : null,
+    ),
+    s.pendencias.length
+      ? h(
+          "section",
+          { class: "doc-block" },
+          h("h2", { class: "doc-h2" }, "Documentos solicitados"),
+          h(
+            "table",
+            { class: "mini-table" },
+            h("thead", {}, h("tr", {}, h("th", {}, "Documento"), h("th", {}, "Pedido em"), h("th", {}, "Situação"))),
+            h("tbody", {}, s.pendencias.map((p) => h("tr", {}, h("td", {}, p.item), h("td", {}, dataBr(p.pedidoEm)), h("td", {}, p.recebidoEm ? `Recebido em ${dataBr(p.recebidoEm)}` : "Aguardando envio")))),
+          ),
+        )
+      : null,
+    r.from?.name ? h("p", { class: "doc-text muted small" }, `Responsável na Fintria: ${r.from.name}${r.from.email ? ` · ${r.from.email}` : ""}`) : null,
   );
 }

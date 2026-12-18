@@ -11,15 +11,20 @@
 //                                              limites contra robôs na migração 032; armadilha preenchida = ignorado)
 //      {action:"flush"}                        envia os avisos que ficaram na fila
 //      {action:"reminders"}                    lembretes de tempo devidos agora: envia os avisos no navegador
-//                                              e devolve os e-mails de "fechar o dia" para o n8n enviar
+//                                              e devolve os e-mails de "fechar o dia" para o n8n enviar; em dia útil,
+//                                              a partir das 9h, manda os lembretes de documento ao cliente e, na
+//                                              primeira semana do mês, avisa os responsáveis dos relatórios ao cliente
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json } from "./http.js";
-import { CABECALHO, destinoNaCaixa, enderecoRecebimento, enviarAvisos, motivoRecusa, n8nConfigurado } from "./n8n.js";
+import { CABECALHO, destinoNaCaixa, enderecoRecebimento, enviarAvisos, mensagemN8n, motivoRecusa, n8nConfigurado } from "./n8n.js";
 import { montarResumo, validarEmailRecebido } from "../assets/js/shared/comunicacoes.js";
 import { validarLead } from "../assets/js/shared/crm.js";
 import { criarCalendario, hojeBrasil, isoValida } from "../assets/js/shared/tarefas.js";
 import { enviarParaAparelhos, mensagemLembrete } from "./lembretes.js";
 import { vapidConfigurado } from "./webpush.js";
+import { mensagemDocumento } from "./tasks-api.js";
+import { LEMBRETES_MAX, proximoLembrete } from "../assets/js/shared/relatorio-cliente.js";
+import { partesBrasil } from "../assets/js/shared/tempo.js";
 
 const LIMITE = 524288;
 
@@ -29,7 +34,8 @@ function destinoDoCorpo(env, body) {
   return destinoNaCaixa(env, body.to);
 }
 
-export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
+// relogio: hora usada para decidir os lembretes de documento (nos testes, outro dia e hora).
+export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now, relogio = now }) {
   return async (request) => {
     try {
       allow(request, ["POST"]);
@@ -116,7 +122,8 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
 
       if (body.action === "reminders") {
         const cfg = await int("int_reminders_config");
-        const util = criarCalendario(cfg.config || {}).util(cfg.today);
+        const cal = criarCalendario(cfg.config || {});
+        const util = cal.util(cfg.today);
         const r = await int("int_reminders_take", { p_business_day: util });
         const push = vapidConfigurado(env);
         const resultados = [];
@@ -134,7 +141,22 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
         const emails = r.items
           .filter((i) => i.email && i.emailTo)
           .map((i) => ({ to: i.emailTo, name: i.name, kind: i.kind, date: i.data.date, registered: i.data.registered, daily: i.data.daily, link: `${origem}/#/m/tarefas/fechar` }));
-        return json({ date: r.today, businessDay: util, pushReady: push, reminders: r.items.length, pushed: enviados, failed: resultados.filter((x) => !x.ok).length, emails });
+        // Fase 16: lembretes de documento (um por pedido a cada 2 dias úteis) e aviso do relatório mensal.
+        let documentos = 0;
+        const agora = partesBrasil(new Date(relogio()));
+        if (cal.util(agora.data) && agora.hora >= "09:00") {
+          const pedidos = await int("int_doc_reminders", { p_today: agora.data, p_max: LEMBRETES_MAX });
+          // shortcut: até 20 por chamada (a cada 15 min), o resto vai na próxima; basta para dezenas de pedidos por dia.
+          for (const p of pedidos.slice(0, 20)) {
+            const n = p.reminders + 1;
+            if (!(await mensagemN8n(deps, mensagemDocumento(env, p, n)))) continue;
+            await int("int_doc_reminder_sent", { p_id: p.id, p_next: n >= LEMBRETES_MAX ? null : proximoLembrete(cal, agora.data) });
+            documentos++;
+          }
+          if (Number(agora.data.slice(8, 10)) <= 7) await int("int_client_reports_round", { p_month: `${agora.data.slice(0, 7)}-01` });
+          await enviarAvisos(deps, 20);
+        }
+        return json({ date: r.today, businessDay: util, pushReady: push, reminders: r.items.length, pushed: enviados, failed: resultados.filter((x) => !x.ok).length, emails, documents: documentos });
       }
       throw new HttpError("Ação inválida.", 400);
     } catch (error) {

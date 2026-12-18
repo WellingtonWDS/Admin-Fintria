@@ -66,8 +66,11 @@ Cada assunto sai de um endereço, definido no nó **Configuração** dos fluxos 
 | `remetenteComercial` | `Fintria Comercial <comercial@fintria.com.br>` | link da proposta |
 | `remetenteContratos` | `Fintria Comercial <comercial@fintria.com.br>` | contrato para assinar e cópia do contrato assinado (troque por `legal@` se criar esse endereço) |
 | `remetenteFinanceiro` | `Fintria Financeiro <financeiro@fintria.com.br>` | aditivo de reajuste |
+| `remetenteRotinas` | `Fintria <docs@fintria.com.br>` | pedido de documento ao cliente, lembretes e relatório mensal ao cliente |
 
 As respostas do cliente vão para o próprio remetente (ou para `responderPara`, se preenchido).
+No pedido de documento, a resposta vai para a caixa de recebimento da empresa
+(`docs+chave@…`): quando o cliente responde com o anexo, o pedido fecha sozinho.
 
 **Para o Gmail aceitar esses remetentes:**
 
@@ -120,7 +123,7 @@ Para cada arquivo da pasta `n8n/`:
    próprio nó diz qual).
 3. Abra o nó **Configuração** e ajuste:
    - `sistema`: endereço do Fintria Admin (padrão `https://admin.fintria.com.br`);
-   - `remetenteEquipe`, `remetenteSistema`, `remetenteComercial`, `remetenteContratos` e `remetenteFinanceiro`
+   - `remetenteEquipe`, `remetenteSistema`, `remetenteComercial`, `remetenteContratos`, `remetenteFinanceiro` e `remetenteRotinas`
      (fluxos 1, 2 e 5): remetente de cada assunto (ver "Remetentes" acima);
    - `responderPara` (fluxos 1, 2 e 5): opcional, endereço que recebe as respostas (ex.:
      `contato@fintria.com.br`). Vazio = as respostas vão para a própria conta de envio;
@@ -199,6 +202,9 @@ O corpo de cada aviso:
 | `checklist.atribuido` | um item do checklist de implantação foi passado para a pessoa | `companyId`, `company`, `item`, `description`, `due` (prazo), `by` |
 | `crm.atividade` | uma atividade de lead com data foi passada para a pessoa (já está na Agenda dela) | `leadId`, `lead`, `kind`, `description`, `due`, `by` |
 | `crm.lead` | chegou um lead pelo formulário de contato (vai para os administradores e quem edita o CRM) | `leadId`, `lead`, `contactName`, `email`, `phone`, `notes` (mensagem) |
+| `documento.recebido` | chegou e-mail com anexo da empresa e fechou um pedido de documento (vai para quem pediu e o responsável da tarefa) | `companyId`, `company`, `item`, `task`, `date`, `from`, `subject`, `attachments`, `receivedAt` |
+| `documento.sem_resposta` | saiu o último lembrete (4º) e o documento não chegou | `companyId`, `company`, `item`, `task`, `date`, `requestedAt`, `reminders` |
+| `relatorio.mensal` | primeiro dia útil do mês (até o dia 7): relatórios do mês anterior a revisar (vai para o responsável principal de cada empresa ativa sem relatório enviado, uma vez por mês) | `month` (AAAA-MM), `companies` (nomes), `count` |
 
 Itens de checklist vencidos entram no resumo diário (não geram aviso na hora).
 
@@ -220,6 +226,8 @@ equipe, responde antes (o sistema espera só 5 segundos e tentaria de novo, dupl
 | `cliente.proposta` | a equipe clica "Enviar por e-mail" na proposta | `number`, `client`, `validUntil`, `from` (quem fez a proposta) | link da proposta |
 | `cliente.contrato` | a equipe clica "Enviar por e-mail" no contrato | `number`, `client`, `contractor`, `from` | link para assinar |
 | `cliente.contrato_assinado` | logo após o cliente assinar (ou "Reenviar cópia ao cliente" no contrato) | `number`, `client`, `contractor`, `signedAt`, `name`, `cpf` (mascarado), `email`, `ip`, `hash` (do texto), `evidenceHash` (do registro), `text` (contrato) | página do contrato com o registro |
+| `cliente.documento` | a equipe pede um documento na tarefa ("Pedir documento ao cliente") e, depois, a cada 2 dias úteis (a partir das 9h, até 4 lembretes) enquanto não chega | `company`, `item`, `message`, `task`, `reminder` (0 = pedido; 1 a 4 = lembrete), `requestedAt`, `inbox` (caixa da empresa, vai no "responder para"), `from` (quem pediu) | — |
+| `cliente.relatorio` | o responsável clica "Enviar ao cliente" no relatório do mês | `company`, `month` (AAAA-MM), `from` (responsável principal), `done`, `total`, `pending` (documentos aguardando) | página do relatório (com "Baixar PDF") |
 | `cliente.reajuste` | a equipe registra o reajuste anual com "Enviar o aditivo por e-mail" (ou reenvia pelo contrato) | `number`, `client`, `contractor`, `dueOn` (data-base), `startsOn` (mês do novo valor), `index` (IPCA em %), `previous`, `amount` (nova mensalidade), `text` (aditivo), `hash` | — |
 
 O código é a prova de identidade do aceite: o fluxo não guarda as execuções que deram certo

@@ -70,6 +70,12 @@
               "type": "string"
             },
             {
+              "id": "16ba3c80-1e96-435c-86ed-b0021503c6f0",
+              "name": "remetenteRotinas",
+              "value": "Fintria <docs@fintria.com.br>",
+              "type": "string"
+            },
+            {
               "id": "a769e5a2-b32b-474a-88d8-1210f2c266d2",
               "name": "responderPara",
               "value": "",
@@ -193,7 +199,7 @@
         "html": "={{ $json.html }}",
         "options": {
           "appendAttribution": false,
-          "replyTo": "={{ $('Configuração').first().json.responderPara }}"
+          "replyTo": "={{ $json.responder || $('Configuração').first().json.responderPara }}"
         }
       },
       "notes": "Credencial: SMTP de envio",

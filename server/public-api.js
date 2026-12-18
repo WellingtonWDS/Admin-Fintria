@@ -4,6 +4,7 @@
 //      {action:"contract", token}                                  contrato para leitura e aceite
 //      {action:"code", token}                                      manda o código de confirmação por e-mail
 //      {action:"sign", token, code, name, cpf, hash, agree}        aceite eletrônico
+//      {action:"report", token}                                    relatório mensal ao cliente (conta a visita)
 import { createHash, randomInt } from "node:crypto";
 import { enviarCopiaAssinada } from "./contract-copy.js";
 import { createDb } from "./db.js";
@@ -69,6 +70,8 @@ export function createPublicHandler({ env, fetchImpl = fetch, now = Date.now }) 
         await enviarAvisos(deps, 10);
         return json(r);
       }
+
+      if (body.action === "report") return json({ report: await int("pub_client_report", { p_token: body.token, p_view: true }) });
 
       if (body.action === "contract") {
         const c = await int("pub_contract", { p_token: body.token, p_view: true });

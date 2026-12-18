@@ -133,6 +133,7 @@ export async function renderRelatorios(ctx) {
         indicador("Tarefas no período", String(t.total), `${t.pendentes} ainda no prazo`),
         indicador("Concluídas", String(t.feitas), `${t.comAtraso} depois do dia previsto`),
         h("div", { class: `kpi${t.atrasadas ? " kpi-danger" : ""}` }, h("span", {}, "Atrasadas"), h("strong", {}, String(t.atrasadas)), h("small", {}, "Pendentes com data vencida")),
+        indicador("Atraso do cliente", String(t.atrasoCliente), `Esperando documento · sem elas, ${pct(t.pctNoPrazoFintria)} no prazo`),
         indicador("Reaberturas", String(t.reaberturas), "Retrabalho no período"),
       ),
       h("div", { class: "row" }, seg),
@@ -160,8 +161,9 @@ export async function renderRelatorios(ctx) {
               "tr",
               {},
               h("th", {}, rotulo),
-              ...["Tarefas", "Concluídas", "No prazo", "Com atraso", "Atrasadas", "A vencer", "Reaberturas"].map((c) => h("th", { class: "num-col" }, c)),
+              ...["Tarefas", "Concluídas", "No prazo", "Com atraso", "Atrasadas", "Atraso do cliente", "A vencer", "Reaberturas"].map((c) => h("th", { class: "num-col" }, c)),
               h("th", {}, "% no prazo"),
+              h("th", { class: "num-col", title: "Sem contar os atrasos por falta de documento do cliente" }, "% Fintria"),
             ),
           ),
           h(
@@ -177,9 +179,11 @@ export async function renderRelatorios(ctx) {
                 h("td", { class: "num-col" }, String(g.noPrazo)),
                 h("td", { class: "num-col" }, String(g.comAtraso)),
                 h("td", { class: `num-col ${g.atrasadas ? "text-danger" : ""}` }, String(g.atrasadas)),
+                h("td", { class: "num-col" }, String(g.atrasoCliente)),
                 h("td", { class: "num-col" }, String(g.pendentes)),
                 h("td", { class: "num-col" }, String(g.reaberturas)),
                 h("td", { class: "nowrap" }, barra(g.pctNoPrazo), pct(g.pctNoPrazo)),
+                h("td", { class: "num-col" }, pct(g.pctNoPrazoFintria)),
               ),
             ),
           ),
@@ -192,7 +196,7 @@ export async function renderRelatorios(ctx) {
     return h(
       "div",
       { class: "stack" },
-      h("p", { class: "hint" }, "No prazo: concluída até o fim do dia previsto. O percentual considera as concluídas e as atrasadas (as que ainda vão vencer ficam fora)."),
+      h("p", { class: "hint" }, "No prazo: concluída até o fim do dia previsto. O percentual considera as concluídas e as atrasadas (as que ainda vão vencer ficam fora). Atraso do cliente: passou do dia esperando um documento pedido até o dia previsto; o \"% Fintria\" desconta esses casos."),
       tabelaPrazos("Por empresa", dados.tasks.porEmpresa, "Empresa"),
       tabelaPrazos("Por responsável", dados.tasks.porPessoa, "Responsável"),
     );
@@ -294,8 +298,9 @@ export async function renderRelatorios(ctx) {
 
   // ----------------------------------------------------------------------- exportação ---
   function abas() {
-    const cabPrazos = (r) => [r, "Tarefas", "Concluídas", "No prazo", "Com atraso", "Atrasadas", "A vencer", "Reaberturas", "% no prazo"];
-    const linhaPrazos = (g) => [g.nome, g.total, g.feitas, g.noPrazo, g.comAtraso, g.atrasadas, g.pendentes, g.reaberturas, g.pctNoPrazo === null ? "" : Math.round(g.pctNoPrazo * 10) / 10];
+    const cabPrazos = (r) => [r, "Tarefas", "Concluídas", "No prazo", "Com atraso", "Atrasadas", "Atraso do cliente", "A vencer", "Reaberturas", "% no prazo", "% Fintria"];
+    const umaCasa = (v) => (v === null ? "" : Math.round(v * 10) / 10);
+    const linhaPrazos = (g) => [g.nome, g.total, g.feitas, g.noPrazo, g.comAtraso, g.atrasadas, g.atrasoCliente, g.pendentes, g.reaberturas, umaCasa(g.pctNoPrazo), umaCasa(g.pctNoPrazoFintria)];
     const todas = {
       prazos: [
         { nome: "Prazos por empresa", linhas: [cabPrazos("Empresa"), ...dados.tasks.porEmpresa.map(linhaPrazos), linhaPrazos({ ...dados.tasks.total, nome: "Total" })] },

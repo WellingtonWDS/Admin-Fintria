@@ -15,6 +15,7 @@ const REMETENTES = [
   ["remetenteComercial", "Fintria Comercial <comercial@fintria.com.br>"], // proposta
   ["remetenteContratos", "Fintria Comercial <comercial@fintria.com.br>"], // contrato para assinar e cópia assinada
   ["remetenteFinanceiro", "Fintria Financeiro <financeiro@fintria.com.br>"], // reajuste
+  ["remetenteRotinas", "Fintria <docs@fintria.com.br>"], // pedido de documento, lembretes e relatório mensal ao cliente
 ];
 
 // IDs estáveis (o n8n aceita qualquer texto único por nó).
@@ -127,7 +128,8 @@ const enviarEmail = (f, name, pos) =>
       html: "={{ $json.html }}",
       options: {
         appendAttribution: false,
-        replyTo: "={{ $('Configuração').first().json.responderPara }}",
+        // Pedido de documento: a resposta do cliente vai para a caixa da empresa (docs+chave@…).
+        replyTo: "={{ $json.responder || $('Configuração').first().json.responderPara }}",
       },
     },
     {
@@ -177,6 +179,7 @@ let de = 'remetenteEquipe';
 let titulo = '';
 let corpo = '';
 let rodape = '';
+let responder = '';
 switch (b.type) {
   case 'tarefa.atribuida':
     titulo = 'Nova tarefa: ' + (d.task || '') + (d.company ? ' (' + d.company + ')' : '');
@@ -233,6 +236,46 @@ switch (b.type) {
     corpo = p(ola) + p('Chegou um contato pelo formulário do site: <b>' + esc(d.lead) + '</b>.') +
       p((d.contactName ? 'Contato: ' + esc(d.contactName) + '<br>' : '') + (d.email ? 'E-mail: ' + esc(d.email) + '<br>' : '') + (d.phone ? 'Telefone: ' + esc(d.phone) : '')) +
       (d.notes ? p('Mensagem: ' + esc(d.notes)) : '') + p('Ele está na coluna "Novo" do funil. Defina o responsável e o próximo passo.') + botao(b.link, 'Abrir o lead');
+    break;
+  case 'documento.recebido':
+    titulo = 'Documento recebido: ' + (d.item || '') + ' (' + (d.company || '') + ')';
+    corpo = p(ola) + p('Chegou e-mail com anexo da empresa <b>' + esc(d.company) + '</b> e o pedido <b>' + esc(d.item) + '</b> da tarefa ' + esc(d.task) + ' (' + dataBr(d.date) + ') foi fechado.') +
+      p('De: ' + esc(d.from) + '<br>Assunto: ' + esc(d.subject || '(sem assunto)') + '<br>Anexos: ' + esc(d.attachments)) +
+      p('Confira se é o documento certo e retome a tarefa.') + botao(b.link, 'Abrir as tarefas da empresa');
+    break;
+  case 'documento.sem_resposta':
+    titulo = 'Cliente sem resposta: ' + (d.item || '') + ' (' + (d.company || '') + ')';
+    corpo = p(ola) + p('Mandamos o pedido <b>' + esc(d.item) + '</b> à empresa <b>' + esc(d.company) + '</b> em ' + dataBr(d.requestedAt) + ' e mais ' + esc(d.reminders) + ' lembretes, e o documento ainda não chegou.') +
+      p('Os lembretes automáticos pararam. Fale com o cliente (no diálogo da tarefa há o texto pronto para WhatsApp).') + botao(b.link, 'Abrir as tarefas da empresa');
+    break;
+  case 'relatorio.mensal':
+    titulo = 'Relatórios ao cliente de ' + String(d.month || '').split('-').reverse().join('/') + ': ' + d.count + ' a revisar';
+    corpo = p(ola) + p('Chegou a hora de revisar e enviar o relatório do mês passado das suas empresas:') +
+      '<ul style="margin:0 0 14px;padding-left:20px;line-height:1.6">' + (d.companies || []).map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' +
+      p('Os números já vêm prontos; escreva os destaques do mês e envie.') + botao(b.link, 'Abrir os relatórios');
+    break;
+  case 'cliente.documento':
+    destino = 'cliente';
+    de = 'remetenteRotinas';
+    responder = d.inbox || '';
+    titulo = (d.reminder ? 'Lembrete: ' : '') + 'Documento pendente — ' + (d.item || '');
+    corpo = p(ola) + p(d.reminder
+        ? 'Passando para lembrar do documento que pedimos em ' + dataBr(d.requestedAt) + ' para a <b>' + esc(d.company) + '</b>:'
+        : 'Para seguirmos com as rotinas da <b>' + esc(d.company) + '</b>, precisamos do seguinte documento:') +
+      '<p style="font-size:16px;font-weight:700;margin:16px 0;color:' + COR.primaria + '">' + esc(d.item) + '</p>' +
+      (d.message ? '<div style="white-space:pre-wrap;line-height:1.55;margin:0 0 14px">' + esc(d.message) + '</div>' : '') +
+      p('É só <b>responder a este e-mail com o arquivo anexo</b>' + (d.inbox ? ' (ou enviar para ' + esc(d.inbox) + ')' : '') + '. Assim que ele chegar, paramos os lembretes.') +
+      p('Obrigado!<br>' + esc(d.from || 'Equipe Fintria'));
+    rodape = 'Você recebeu este e-mail porque é o contato da empresa na Fintria.';
+    break;
+  case 'cliente.relatorio':
+    destino = 'cliente';
+    de = 'remetenteRotinas';
+    titulo = 'Relatório de ' + String(d.month || '').split('-').reverse().join('/') + ' — ' + (d.company || '');
+    corpo = p(ola) + p('O relatório do mês da <b>' + esc(d.company) + '</b> está pronto: ' + esc(d.done) + ' de ' + esc(d.total) + ' atividades concluídas' + (d.pending ? ' e ' + esc(d.pending) + ' documento(s) aguardando envio' : '') + '.') +
+      p('No link você vê os detalhes e os destaques do mês, e pode baixar em PDF.') + botao(b.link, 'Ver o relatório') +
+      (d.from ? p('Qualquer dúvida, fale com ' + esc(d.from) + '.') : '');
+    rodape = 'Você recebeu este e-mail porque é o contato da empresa na Fintria.';
     break;
   case 'cliente.codigo':
     destino = 'cliente';
@@ -291,7 +334,7 @@ switch (b.type) {
 if (!r.email) destino = 'ignorar';
 const html = destino === 'ignorar' ? '' : layout(titulo, corpo, rodape);
 const cfg = $('Configuração').first().json;
-return { json: { destino, tipo: b.type || '', id: b.id ?? null, de: cfg[de] || cfg.remetenteEquipe || '', para: r.name ? r.name.replace(/[<>",]/g, '') + ' <' + r.email + '>' : r.email, assunto: titulo, html } };
+return { json: { destino, tipo: b.type || '', id: b.id ?? null, de: cfg[de] || cfg.remetenteEquipe || '', responder, para: r.name ? r.name.replace(/[<>",]/g, '') + ' <' + r.email + '>' : r.email, assunto: titulo, html } };
 `;
   const assinaturaHeader = "String($json.headers['x-fintria-signature'] || '')";
   const nos = [

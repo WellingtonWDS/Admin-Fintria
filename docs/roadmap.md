@@ -275,7 +275,7 @@ Objetivo: acompanhar o comercial do primeiro contato até o contrato.
 - Feito: módulo CRM (funil com arrastar, ficha do lead, indicadores), migração 031, fluxo
   `n8n/6-formulario-de-contato.json` (webhook do n8n) e "Criar proposta" a partir do lead.
 
-### ⏳ Fase 16 — Relatório mensal e cobrança de documentos
+### ✅ Fase 16 — Relatório mensal e cobrança de documentos
 Objetivo: mostrar ao cliente o trabalho feito e diminuir atrasos causados por falta de
 documentos.
 - Relatório mensal ao cliente em PDF, enviado pelo n8n no início do mês: tarefas concluídas,
@@ -283,6 +283,11 @@ documentos.
 - Tarefa "aguardando cliente": pede o documento por e-mail com lembretes automáticos até ele
   chegar pela caixa de recebimento (que já identifica a empresa) e retoma a tarefa.
 - Relatórios de prazo separam atraso da Fintria de atraso por falta de documento do cliente.
+- Feito: migração 035; na tarefa, "Pedir documento ao cliente" (e-mail com resposta para a
+  caixa da empresa, texto pronto para WhatsApp, lembretes a cada 2 dias úteis, até 4, e
+  fechamento automático quando chega e-mail com anexo, ou "Já recebi"); selo "Aguardando
+  cliente"; Relatórios › "Relatório ao cliente" (rascunho com destaques, envio pelo n8n, página
+  do cliente com PDF, aviso no início do mês); coluna "Atraso do cliente" e "% Fintria" nos prazos.
 
 ### ⏳ Fase 17 — Capacidade da equipe
 Objetivo: saber quem está sobrecarregado e quanto cabe de cliente novo.

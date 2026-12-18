@@ -8,15 +8,24 @@
 //      ?view=report&from=&to=[&company=<id>][&user=all|none|<id>]          relatórios (prazos, reaberturas, checklists)
 //      ?view=onboarding&company=<id>                                     implantação da empresa (Fase 13)
 //      ?view=onboardings                                                 implantações pendentes (aviso em Hoje)
+//      ?view=docContext&company=<id>                                     contato e caixa da empresa (pedido de documento)
+//      ?view=clientReports&month=AAAA-MM                                 relatórios ao cliente do mês (Fase 16)
+//      ?view=clientReport&company=<id>&month=AAAA-MM                     relatório da empresa + números atualizados
 // POST {action:"task", company, routine, key, op, value} | {action:"completeMany", items} |
 //      {action:"saveRoutines", company, revision, doc} | {action:"addTask", company, task} |
 //      {action:"saveConfig", revision, doc} | {action:"checklistSave", company, id?, item} |
 //      {action:"checklistToggle", company, id, done} | {action:"checklistDelete", company, id} |
 //      {action:"checklistApply", company} |
-//      {action:"onboardingPrepare", company} | {action:"onboardingFinish", id, routines, checklist, leaving}
+//      {action:"onboardingPrepare", company} | {action:"onboardingFinish", id, routines, checklist, leaving} |
+//      {action:"docRequest", company, routine, key, item, message, recipient} | {action:"docClose", id, received} |
+//      {action:"reportSave"|"reportSend", company, month, revision, highlights, recipient}
 import { createDb } from "./db.js";
 import { listarReaberturas, relatorioChecklists, relatorioTarefas } from "../assets/js/shared/relatorios.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
+import { enderecoRecebimento, mensagemN8n, webhookConfigurado } from "./n8n.js";
+import { novoToken, origemDe } from "./proposals-api.js";
+import { marcarPedidos, proximoLembrete, resumoMensal } from "../assets/js/shared/relatorio-cliente.js";
+import { emailValido, texto } from "../assets/js/shared/propostas.js";
 import { requestSession } from "./session.js";
 import {
   criarCalendario,
@@ -45,6 +54,12 @@ const data = (v, rotulo = "Data") => {
   if (!isoValida(v)) throw new HttpError(`${rotulo} inválida.`, 400);
   return v;
 };
+const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+const mesDe = (v, hoje) => {
+  if (typeof v !== "string" || !MES.test(v) || v > hoje.slice(0, 7)) throw new HttpError("Mês inválido.", 400);
+  return v;
+};
+const fimDoMes = (mes) => somarDias(`${somarDias(`${mes}-01`, 40).slice(0, 7)}-01`, -1);
 const revisao = (v, nula = false) => {
   if (nula && (v === null || v === undefined || v === 0)) return null;
   if (!Number.isSafeInteger(v) || v < 1) throw new HttpError("Revisão inválida.", 400);
@@ -76,6 +91,25 @@ function pessoa(v) {
   return uuid(v, "Pessoa");
 }
 
+// E-mail de pedido de documento (lembrete 0 = o pedido) ao cliente; usado também pelo n8n-api.
+export function mensagemDocumento(env, p, lembrete) {
+  return {
+    type: "cliente.documento",
+    recipient: { name: p.company, email: p.recipient },
+    data: {
+      company: p.company,
+      item: p.item,
+      message: p.message,
+      task: p.task,
+      reminder: lembrete,
+      requestedAt: p.requestedAt,
+      inbox: enderecoRecebimento(env, p.inboxKey),
+      from: p.fromName,
+    },
+    link: null,
+  };
+}
+
 export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
   return async (request) => {
     try {
@@ -91,10 +125,22 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
         const cfg = await rpc("tasks_config_get");
         const atraso = cfg.doc.diasAtraso ?? 60;
         const inicio = [de, somarDias(hoje, -atraso)].sort()[0];
-        const d = await rpc("tasks_load", { p_company: company, p_from: inicio, p_to: ate, p_checklist: checklist });
+        const [d, pedidos] = await Promise.all([
+          rpc("tasks_load", { p_company: company, p_from: inicio, p_to: ate, p_checklist: checklist }),
+          rpc("doc_requests_list", { p_company: company, p_from: inicio }),
+        ]);
         const cal = criarCalendario(d.config);
         const rotinasPorEmpresa = new Map(d.companies.map((c) => [c.id, c.routines]));
-        return { ...d, cal, rotinasPorEmpresa, registros: registrosMap(d.records) };
+        return { ...d, pedidos, cal, rotinasPorEmpresa, registros: registrosMap(d.records) };
+      }
+      // Ocorrências do intervalo, já ligadas aos pedidos de documento.
+      const tarefas = (d, de, ate, comAtrasadas = false) =>
+        marcarPedidos(montarTarefas({ empresas: d.companies, rotinasPorEmpresa: d.rotinasPorEmpresa, registros: d.registros, cal: d.cal, de, ate, hoje, config: d.config, comAtrasadas }), d.pedidos);
+
+      // Números do mês para o relatório ao cliente (sempre calculados aqui, nunca vindos da tela).
+      async function resumoDoMes(company, mes) {
+        const d = await carregar(company, `${mes}-01`, fimDoMes(mes), false);
+        return resumoMensal(tarefas(d, `${mes}-01`, fimDoMes(mes)), d.pedidos, mes);
       }
       const contexto = (d) => ({
         today: hoje,
@@ -137,11 +183,26 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
           return json(await rpc("onboarding_get", { p_company: company }));
         }
         if (view === "onboardings") return json({ items: await rpc("onboarding_list") });
+        if (view === "docContext") {
+          if (!company) throw new HttpError("Empresa inválida.", 400);
+          const c = await rpc("doc_request_context", { p_company: company });
+          return json({ ...c, inbox: enderecoRecebimento(env, c.inboxKey), emailReady: webhookConfigurado(env) });
+        }
+        if (view === "clientReports") {
+          const mes = mesDe(p.get("month") || hoje.slice(0, 7), hoje);
+          return json({ today: hoje, month: mes, companies: await rpc("client_reports_month", { p_month: `${mes}-01` }) });
+        }
+        if (view === "clientReport") {
+          if (!company) throw new HttpError("Empresa inválida.", 400);
+          const mes = mesDe(p.get("month"), hoje);
+          const [r, summary] = await Promise.all([rpc("client_report_get", { p_company: company, p_month: `${mes}-01` }), resumoDoMes(company, mes)]);
+          return json({ ...r, month: mes, summary, link: r.report?.token ? `${origemDe(env, request)}/cliente.html#relatorio/${r.report.token}` : null });
+        }
 
         if (view === "day") {
           const dia = p.get("date") ? data(p.get("date")) : hoje;
           const d = await carregar(company, dia, dia);
-          const todas = montarTarefas({ empresas: d.companies, rotinasPorEmpresa: d.rotinasPorEmpresa, registros: d.registros, cal: d.cal, de: dia, ate: dia, hoje, config: d.config, comAtrasadas: true });
+          const todas = tarefas(d, dia, dia, true);
           const user = pessoa(p.get("user"));
           let checklist = d.checklist;
           if (!company) checklist = checklist.filter((c) => !c.feitoEm && c.prazo && c.prazo <= dia && (user === "all" || c.responsavel === (user === "mine" ? d.me : user)));
@@ -161,7 +222,7 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
           const de = somarDias(primeiro, -((new Date(`${primeiro}T00:00:00Z`).getUTCDay() + 6) % 7));
           const ate = somarDias(de, 41);
           const d = await carregar(company, de, ate, false);
-          const itens = montarTarefas({ empresas: d.companies, rotinasPorEmpresa: d.rotinasPorEmpresa, registros: d.registros, cal: d.cal, de, ate, hoje, config: d.config });
+          const itens = tarefas(d, de, ate);
           const feriados = {};
           for (let x = de; x <= ate; x = somarDias(x, 1)) if (d.cal.feriado(x)) feriados[x] = d.cal.feriado(x);
           return json({ ...contexto(d), month: mes, from: de, to: ate, holidays: feriados, items: filtrarPorPessoa(itens, pessoa(p.get("user")), d.me) });
@@ -218,11 +279,7 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
           const escolhido = p.get("user") && p.get("user") !== "all" ? pessoa(p.get("user")) : "all";
           const user = escolhido === "mine" ? d.me : escolhido;
           const pessoas = new Map([...d.team.map((t) => [t.id, t.name]), ...d.companies.flatMap((c) => c.members.map((m) => [m.userId, m.name]))]);
-          const itens = filtrarPorPessoa(
-            montarTarefas({ empresas: d.companies, rotinasPorEmpresa: d.rotinasPorEmpresa, registros: d.registros, cal: d.cal, de, ate, hoje, config: d.config }),
-            user,
-            d.me,
-          );
+          const itens = filtrarPorPessoa(tarefas(d, de, ate), user, d.me);
           const ids = new Set(d.companies.map((c) => c.id));
           let reaberturas = reab.filter((r) => ids.has(r.c));
           if (user !== "all") {
@@ -303,6 +360,55 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
       if (body.action === "checklistDelete") {
         await rpc("checklist_delete", { p_company: uuid(body.company), p_id: uuid(body.id, "Item") });
         return json({ ok: true });
+      }
+      if (body.action === "docRequest") {
+        const company = uuid(body.company);
+        if (typeof body.routine !== "string" || !ROTINA.test(body.routine)) throw new HttpError("Tarefa inválida.", 400);
+        const key = data(body.key);
+        const item = validar(() => texto(body.item, 300, "Documento", { obrigatorio: true }), null);
+        const mensagem = validar(() => texto(body.message, 2000, "Mensagem", { linhas: true }), null);
+        const para = validar(() => emailValido(body.recipient, "E-mail do cliente", true), null);
+        if (!webhookConfigurado(env)) throw new HttpError("Envio de e-mail indisponível: a integração com o n8n não está configurada. Use o texto para WhatsApp.", 503);
+        await conferirOcorrencias([{ company, routine: body.routine, key }]);
+        const cfg = await rpc("tasks_config_get");
+        const proximo = proximoLembrete(criarCalendario(cfg.doc), hoje);
+        const pedido = await rpc("doc_request_create", { p_company: company, p_routine: body.routine, p_key: key, p_item: item, p_message: mensagem, p_recipient: para, p_next: proximo });
+        const ok = await mensagemN8n({ env, fetchImpl, now }, mensagemDocumento(env, pedido, 0));
+        if (!ok) {
+          await rpc("doc_request_discard", { p_id: pedido.id }).catch(() => {});
+          throw new HttpError("O n8n não confirmou o envio do e-mail. Tente de novo ou use o texto para WhatsApp.", 503);
+        }
+        return json({ request: pedido, inbox: enderecoRecebimento(env, pedido.inboxKey) }, 201);
+      }
+      if (body.action === "docClose") return json({ request: await rpc("doc_request_close", { p_id: uuid(body.id, "Pedido"), p_received: body.received === true }) });
+      if (body.action === "reportSave" || body.action === "reportSend") {
+        const company = uuid(body.company);
+        const mes = mesDe(body.month, hoje);
+        const destaques = validar(() => texto(body.highlights, 4000, "Destaques", { linhas: true }), null);
+        const enviar = body.action === "reportSend";
+        const para = validar(() => emailValido(body.recipient, "E-mail do cliente", enviar), null);
+        const rev = revisao(body.revision, true);
+        const summary = await resumoDoMes(company, mes);
+        let token = null;
+        if (enviar) {
+          if (!webhookConfigurado(env)) throw new HttpError("Envio de e-mail indisponível: a integração com o n8n não está configurada.", 503);
+          const atual = await rpc("client_report_get", { p_company: company, p_month: `${mes}-01` });
+          if (!atual.canEdit) throw new HttpError("Você não tem permissão para isso.", 403);
+          if ((atual.report?.revision ?? null) !== rev) throw new HttpError("O relatório foi alterado por outra pessoa. Recarregue a página.", 409);
+          token = atual.report?.token || novoToken();
+          const ok = await mensagemN8n(
+            { env, fetchImpl, now },
+            {
+              type: "cliente.relatorio",
+              recipient: { name: atual.company, email: para },
+              data: { company: atual.company, month: mes, from: atual.lead || null, done: summary.feitas, total: summary.total, pending: summary.pendencias.filter((x) => !x.recebidoEm).length },
+              link: `${origemDe(env, request)}/cliente.html#relatorio/${token}`,
+            },
+          );
+          if (!ok) throw new HttpError("O n8n não confirmou o envio. Tente de novo.", 503);
+        }
+        const report = await rpc("client_report_save", { p_company: company, p_month: `${mes}-01`, p_revision: rev, p_summary: summary, p_highlights: destaques, p_recipient: para, p_token: token });
+        return json({ report, summary, link: report.token ? `${origemDe(env, request)}/cliente.html#relatorio/${report.token}` : null });
       }
       if (body.action === "checklistApply") return json({ added: await rpc("checklist_apply", { p_company: uuid(body.company) }) });
       if (body.action === "onboardingPrepare") return json({ onboarding: await rpc("onboarding_prepare", { p_company: uuid(body.company) }) });

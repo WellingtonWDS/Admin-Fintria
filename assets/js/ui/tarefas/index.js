@@ -6,6 +6,7 @@
 //   Tempo          #/m/tarefas/fechar[/<data>]     fechar o dia (lançar o tempo que faltou)
 //                  #/m/tarefas/tempo               registros e relatórios de tempo
 //   Relatórios     #/m/tarefas/relatorios          prazos, reaberturas e checklists
+//                  #/m/tarefas/relatorio-cliente[/<mês>[/<id>]]  relatório mensal ao cliente (Fase 16)
 //   Configurações  #/m/tarefas/config              tarefas padrão, checklist padrão, feriados, regras
 // Endereço antigo mantido: #/m/tarefas/rotinas/<id> abre a aba Rotinas da empresa.
 import { anexar, h } from "../../dom.js";
@@ -15,6 +16,7 @@ import { renderFechar } from "./fechar.js";
 import { renderAmbiente } from "./empresa.js";
 import { renderResumo } from "./empresas.js";
 import { renderMinhas } from "./minhas.js";
+import { renderRelatorioCliente } from "./relatorio-cliente.js";
 import { renderRelatorios } from "./relatorios.js";
 import { renderTempo } from "./tempo.js";
 
@@ -23,7 +25,7 @@ const ABAS = [
   ["", "Hoje", [""]],
   ["empresas", "Empresas", ["empresas", "comunicacoes", "empresa", "rotinas"]],
   ["fechar", "Tempo", ["fechar", "tempo"]],
-  ["relatorios", "Relatórios", ["relatorios"]],
+  ["relatorios", "Relatórios", ["relatorios", "relatorio-cliente"]],
   ["config", "Configurações", ["config"]],
 ];
 
@@ -53,6 +55,8 @@ export async function renderTarefas(ctx) {
     anexar(ctx.page, subnav("Empresas", [["#/m/tarefas/empresas", "Painel das empresas"], ["#/m/tarefas/comunicacoes", "E-mails recebidos"]], `#/m/tarefas/${secao}`));
   if (secao === "fechar" || secao === "tempo")
     anexar(ctx.page, subnav("Tempo", [["#/m/tarefas/fechar", "Fechar o dia"], ["#/m/tarefas/tempo", "Registros e relatórios"]], `#/m/tarefas/${secao}`));
+  if (secao === "relatorios" || secao === "relatorio-cliente")
+    anexar(ctx.page, subnav("Relatórios", [["#/m/tarefas/relatorios", "Prazos e checklists"], ["#/m/tarefas/relatorio-cliente", "Relatório ao cliente"]], `#/m/tarefas/${secao}`));
   anexar(ctx.page, area);
   const c = { ...ctx, area };
   if (secao === "empresa" && id) return renderAmbiente(c, id, sub);
@@ -63,5 +67,6 @@ export async function renderTarefas(ctx) {
   if (secao === "tempo") return renderTempo(c);
   if (secao === "config") return renderConfig(c);
   if (secao === "relatorios") return renderRelatorios(c);
+  if (secao === "relatorio-cliente") return renderRelatorioCliente(c, id, sub);
   return renderMinhas(c);
 }

@@ -6,10 +6,12 @@ const pct = (a, b) => (b > 0 ? (a / b) * 100 : null);
 const nomeDe = (pessoas, id) => (id ? pessoas.get(id) || "Pessoa removida" : "Sem responsável");
 
 function vazio(id, nome) {
-  return { id, nome, total: 0, feitas: 0, noPrazo: 0, comAtraso: 0, atrasadas: 0, pendentes: 0, reaberturas: 0, pctNoPrazo: null, pctFeitas: null };
+  return { id, nome, total: 0, feitas: 0, noPrazo: 0, comAtraso: 0, atrasadas: 0, pendentes: 0, reaberturas: 0, atrasoCliente: 0, pctNoPrazo: null, pctNoPrazoFintria: null, pctFeitas: null };
 }
 function fechar(g) {
   g.pctNoPrazo = pct(g.noPrazo, g.feitas + g.atrasadas);
+  // Sem os atrasos por falta de documento do cliente (marcarPedidos em relatorio-cliente.js).
+  g.pctNoPrazoFintria = pct(g.noPrazo, g.feitas + g.atrasadas - g.atrasoCliente);
   g.pctFeitas = pct(g.feitas, g.total);
   return g;
 }
@@ -29,6 +31,7 @@ export function relatorioTarefas(itens, reaberturas, pessoas) {
     const gs = [total, grupo(porEmpresa, i.empresaId, i.empresa), grupo(porPessoa, i.responsavel, nomeDe(pessoas, i.responsavel))];
     for (const g of gs) {
       g.total++;
+      if (i.atrasoCliente) g.atrasoCliente++;
       if (i.situacao === "feita") {
         g.feitas++;
         // No prazo: concluída até o fim do dia previsto (horário de Brasília).

@@ -16,6 +16,7 @@ import {
 } from "../../shared/tarefas.js";
 import { perguntarTempo } from "../barra-tempo.js";
 import { campoSelect, rotulo } from "../campos.js";
+import { secaoDocumentos } from "./documentos-cliente.js";
 
 export const CORES_PRIORIDADE = { alta: "badge-danger", media: "", baixa: "badge-off" };
 
@@ -81,6 +82,7 @@ export function linhaTarefa(item, { podeEditar, team, mostrarEmpresa = true, aoM
       { class: "chips task-tags" },
       item.situacao === "atrasada" ? h("span", { class: "badge badge-danger" }, `Atrasada · ${formatarDataCurta(item.data)}`) : null,
       item.movida ? h("span", { class: "badge badge-warn", title: `Data prevista: ${formatarDataCurta(item.chave)}` }, "Data alterada") : null,
+      item.aguardandoCliente ? h("span", { class: "badge badge-brand", title: "Documento pedido ao cliente" }, "Aguardando cliente") : null,
       item.reaberturas ? h("span", { class: "badge badge-warn" }, `Reaberta ${item.reaberturas}×`) : null,
       sub ? h("span", { class: "badge" }, `☑ ${sub}`) : null,
       item.prioridade !== "media" ? h("span", { class: `badge ${CORES_PRIORIDADE[item.prioridade]}` }, rotuloPrioridade(item.prioridade)) : null,
@@ -334,6 +336,14 @@ export async function abrirTarefa(item, { podeEditar, team, aoMudar }) {
         ),
         item.observacoes ? h("div", { class: "formula pre" }, item.observacoes) : null,
         subitens ? h("div", { class: "stack-sm" }, h("strong", {}, "Subitens"), subitens) : null,
+        secaoDocumentos(item, {
+          podeEditar,
+          falhar,
+          pronto: () => {
+            mudou = true;
+            close();
+          },
+        }),
         podeEditar && !feita
           ? h(
               "div",

@@ -1,9 +1,11 @@
-// Página do cliente (sem login): proposta (#proposta/<código>) ou contrato (#contrato/<código>).
+// Página do cliente (sem login): proposta (#proposta/<código>), contrato (#contrato/<código>) ou
+// relatório mensal (#relatorio/<código>).
 // O código do link é o que dá acesso; os dados vêm da /api/public.
 import { colocar, h, openDialog, toast } from "./dom.js";
 import { formatarDocumento } from "./shared/empresas.js";
 import { porPeriodo } from "./shared/precificacao.js";
-import { baixarPdf, dataBr, dataHoraBr, documentoContrato, documentoProposta, imprimir } from "./ui/documentos.js";
+import { nomeMes } from "./shared/relatorio-cliente.js";
+import { baixarPdf, dataBr, dataHoraBr, documentoContrato, documentoProposta, documentoRelatorio, imprimir } from "./ui/documentos.js";
 
 const app = document.getElementById("app");
 const [tipo, token] = location.hash.replace(/^#/, "").split("/");
@@ -220,10 +222,21 @@ function painelAceite(c, codeReady) {
   return form;
 }
 
+// ----------------------------------------------------------------------- relatório ---
+async function relatorio() {
+  const { report: r } = await pub({ action: "report" });
+  document.title = `Relatório de ${nomeMes(r.month)} — Fintria`;
+  colocar(
+    app,
+    h("div", { class: "row between no-print client-bar" }, h("span", { class: "muted small" }, "Relatório enviado pela Fintria"), botaoImprimir(`Relatório ${r.month} - ${r.company} - Fintria`)),
+    documentoRelatorio(r),
+  );
+}
+
 const TOKEN = /^[A-Za-z0-9_-]{40,64}$/;
-if (!TOKEN.test(token || "") || !["proposta", "contrato"].includes(tipo))
-  falhou({ status: 404, message: "Confira se o link foi copiado inteiro, do jeito que você recebeu." });
-else (tipo === "proposta" ? proposta() : contrato()).catch(falhou);
+const PAGINAS = { proposta, contrato, relatorio };
+if (!TOKEN.test(token || "") || !PAGINAS[tipo]) falhou({ status: 404, message: "Confira se o link foi copiado inteiro, do jeito que você recebeu." });
+else PAGINAS[tipo]().catch(falhou);
 
 // Outro link colado na mesma aba: recarrega para abrir o documento certo.
 window.addEventListener("hashchange", () => location.reload());
