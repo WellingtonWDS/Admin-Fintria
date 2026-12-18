@@ -167,8 +167,35 @@ describe("CRM", () => {
     assert.equal(leads.length, 1);
     assert.equal(leads[0].source, "formulario");
     assert.ok(await esperar(() => recebidos.some((m) => m.type === "crm.lead" && m.recipient.email === "vendas@teste.local")));
+    // Armadilha preenchida (robô): responde OK e não cria nada.
+    const robo = JSON.stringify({ action: "lead", armadilha: "http://spam.test", lead: { name: "Robô", email: "robo@spam.test" } });
+    const rr = await fetch(`${base}/api/n8n`, { method: "POST", headers: { "Content-Type": "application/json", "X-Fintria-Signature": assinar(env.N8N_SECRET, robo, Math.floor(Date.now() / 1000)) }, body: robo });
+    assert.deepEqual(await rr.json(), { ignored: true });
+    assert.equal((await vend.request("/api/crm")).data.leads.filter((l) => l.name === "Robô").length, 0);
     // Sem assinatura, nada.
     assert.equal((await fetch(`${base}/api/n8n`, { method: "POST", headers: { "Content-Type": "application/json" }, body: corpo })).status, 401);
+  });
+
+  test("formulário de contato: limite por telefone e por hora", async () => {
+    const mandar = async (lead) => {
+      const c = JSON.stringify({ action: "lead", lead });
+      const r = await fetch(`${base}/api/n8n`, { method: "POST", headers: { "Content-Type": "application/json", "X-Fintria-Signature": assinar(env.N8N_SECRET, c, Math.floor(Date.now() / 1000)) }, body: c });
+      return r.json();
+    };
+    // O telefone do teste anterior já tem 1 lead: mais 2 passam, o quarto devolve o último.
+    const a = await mandar({ name: "Padaria Boa 2", email: "b@padaria.test", phone: "41988887777" });
+    const b = await mandar({ name: "Padaria Boa 3", email: "c@padaria.test", phone: "41988887777" });
+    const c = await mandar({ name: "Padaria Boa 4", email: "d@padaria.test", phone: "41988887777" });
+    assert.equal(a.duplicate, false);
+    assert.equal(b.duplicate, false);
+    assert.deepEqual([c.duplicate, c.limited, c.id], [true, true, b.id]);
+    // Acima de 20 por hora: grava, mas sem avisar a equipe.
+    let n = 0;
+    let r;
+    do r = await mandar({ name: `Lead ${++n}`, email: `l${n}@massa.test` });
+    while (r.notified && n < 30);
+    assert.equal(r.notified, false);
+    assert.equal(db.psql("SELECT count(*) FROM adm_private.leads WHERE created_by IS NULL").trim(), "21");
   });
 
   test("apagar o lead tira do funil", async () => {

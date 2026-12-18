@@ -67,7 +67,7 @@
             {
               "id": "60eef883-0772-4c08-8b28-9dd736ec580d",
               "name": "body",
-              "value": "={{ JSON.stringify({ action: 'lead', lead: { name: String($json.body.empresa || $json.body.nome || '').slice(0, 200), contactName: String($json.body.nome || '').slice(0, 160), email: String($json.body.email || '').slice(0, 254), phone: String($json.body.telefone || ''), segment: String($json.body.segmento || '').slice(0, 120), notes: String($json.body.mensagem || '').slice(0, 4000) } }) }}",
+              "value": "={{ JSON.stringify({ action: 'lead', armadilha: String($json.body.website || '').slice(0, 200), lead: { name: String($json.body.empresa || $json.body.nome || '').slice(0, 200), contactName: String($json.body.nome || '').slice(0, 160), email: String($json.body.email || '').slice(0, 254), phone: String($json.body.telefone || ''), segment: String($json.body.segmento || '').slice(0, 120), notes: String($json.body.mensagem || '').slice(0, 4000) } }) }}",
               "type": "string"
             }
           ]

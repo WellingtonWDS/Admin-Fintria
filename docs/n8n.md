@@ -286,10 +286,18 @@ O fluxo 6 recebe um POST no webhook `fintria-contato` com estes campos (JSON ou 
 sistema cria o lead com origem "Formulário de contato". O mesmo e-mail repetido em menos de
 1 hora não cria outro lead (responde `duplicate: true`).
 
+Proteção contra robôs (o webhook é público):
+- **Campo armadilha:** ponha no formulário do site um campo `website` escondido (por CSS, não
+  com `type="hidden"`), por exemplo
+  `<input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px">`.
+  Pessoas não veem e deixam vazio; robô costuma preencher. Preenchido, o envio é ignorado.
+- **Limites no sistema:** o mesmo e-mail ou telefone cria no máximo 3 leads em 24 horas; acima de
+  20 leads do formulário na última hora, o lead entra no funil **sem e-mail para a equipe** (o
+  histórico do lead diz isso).
+- Se ainda chegar spam, ligue no nó a autenticação por cabeçalho (Header Auth) ou ponha um captcha.
+
 Para ligar: importe e publique o fluxo 6 e aponte o formulário do site para a **Production
-URL** do nó **Formulário recebido**. O webhook é público: se começar a chegar spam, ligue no nó a
-autenticação por cabeçalho (Header Auth) e mande o mesmo cabeçalho do site, ou ponha um captcha
-no formulário.
+URL** do nó **Formulário recebido**.
 
 ### Outras chamadas
 

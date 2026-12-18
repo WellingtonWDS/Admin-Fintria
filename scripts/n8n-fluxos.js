@@ -604,7 +604,7 @@ return (r.emails || []).filter((x) => x.to).map((x) => {
 // cria o lead no CRM. Campos aceitos: empresa, nome, email, telefone, segmento, mensagem.
 function fluxoContato() {
   const f = "contato";
-  const corpo = "{ action: 'lead', lead: { name: String($json.body.empresa || $json.body.nome || '').slice(0, 200), contactName: String($json.body.nome || '').slice(0, 160), email: String($json.body.email || '').slice(0, 254), phone: String($json.body.telefone || ''), segment: String($json.body.segmento || '').slice(0, 120), notes: String($json.body.mensagem || '').slice(0, 4000) } }";
+  const corpo = "{ action: 'lead', armadilha: String($json.body.website || '').slice(0, 200), lead: { name: String($json.body.empresa || $json.body.nome || '').slice(0, 200), contactName: String($json.body.nome || '').slice(0, 160), email: String($json.body.email || '').slice(0, 254), phone: String($json.body.telefone || ''), segment: String($json.body.segmento || '').slice(0, 120), notes: String($json.body.mensagem || '').slice(0, 4000) } }";
   const c = chamada(f, "Criar lead", 440, 300, corpo);
   return fluxo("Fintria — Formulário de contato (CRM)", [
     no(f, "Formulário recebido", "n8n-nodes-base.webhook", 2, [0, 300], { httpMethod: "POST", path: "fintria-contato", responseMode: "onReceived", options: {} }, { webhookId: uid(`${f}/webhook`) }),

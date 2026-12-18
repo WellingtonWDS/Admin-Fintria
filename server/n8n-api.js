@@ -6,8 +6,9 @@
 //      {action:"communication", to, from, fromName, subject, text, receivedAt, messageId, attachments}
 //                                              registra o e-mail como comunicação pendente
 //      {action:"digest", date?, includeEmpty?} resumo diário por pessoa (atrasadas, do dia, checklist vencido)
-//      {action:"lead", lead:{name, contactName, email, phone, segment, revenue, notes, source?}}
-//                                              formulário de contato: cria o lead no CRM (e-mail repetido em 1 h = o mesmo lead)
+//      {action:"lead", lead:{name, contactName, email, phone, segment, revenue, notes, source?}, armadilha?}
+//                                              formulário de contato: cria o lead no CRM (e-mail repetido em 1 h = o mesmo lead;
+//                                              limites contra robôs na migração 032; armadilha preenchida = ignorado)
 //      {action:"flush"}                        envia os avisos que ficaram na fila
 //      {action:"reminders"}                    lembretes de tempo devidos agora: envia os avisos no navegador
 //                                              e devolve os e-mails de "fechar o dia" para o n8n enviar
@@ -58,6 +59,8 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now }) {
 
       // Formulário de contato (site): cria o lead no CRM. Origem padrão: "formulario".
       if (body.action === "lead") {
+        // Campo escondido do formulário: só robô preenche. Responde OK para o robô não tentar de outro jeito.
+        if (typeof body.armadilha === "string" && body.armadilha.trim()) return json({ ignored: true });
         let lead;
         try {
           lead = validarLead(body.lead, { origemPadrao: "formulario" });
