@@ -285,7 +285,7 @@ documentos.
 - Relatórios de prazo separam atraso da Fintria de atraso por falta de documento do cliente.
 - Feito: migração 035; na tarefa, "Pedir documento ao cliente" (e-mail com resposta para a
   caixa da empresa, texto pronto para WhatsApp, lembretes a cada 2 dias úteis, até 4, e
-  fechamento automático quando chega e-mail com anexo, ou "Já recebi"); selo "Aguardando
+  aviso para conferir quando chega e-mail com anexo, fechado com "Já recebi"); selo "Aguardando
   cliente"; Relatórios › "Relatório ao cliente" (rascunho com destaques, envio pelo n8n, página
   do cliente com PDF, aviso no início do mês); coluna "Atraso do cliente" e "% Fintria" nos prazos.
 

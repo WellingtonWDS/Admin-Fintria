@@ -32,8 +32,15 @@ export function textoWhatsapp({ contato, empresa, item, mensagem, endereco, lemb
   return linhas.join("\n");
 }
 
+// Dia em que o documento chegou (Brasília): o do anexo, quando a equipe confirmou um e-mail
+// ("closedHow" email); senão, o dia em que marcou "Já recebi". Aberto ou cancelado: null.
+export function recebidoEm(p) {
+  if (!p.closedAt || p.closedHow === "cancelado") return null;
+  return partesBrasil(p.closedHow === "email" && p.attachmentAt ? p.attachmentAt : p.closedAt).data;
+}
+
 // Liga cada ocorrência aos pedidos de documento dela (cancelados não contam) e marca:
-//  aguardandoCliente — há pedido em aberto;
+//  aguardandoCliente — há pedido em aberto; anexoChegou — chegou e-mail com anexo (conferir);
 //  atrasoCliente — passou do dia previsto (feita depois ou ainda aberta), havia pedido feito até
 //  o dia previsto e o documento só chegou depois dele (ou ainda não chegou).
 export function marcarPedidos(itens, pedidos) {
@@ -48,9 +55,10 @@ export function marcarPedidos(itens, pedidos) {
     const lista = porTarefa.get(`${i.empresaId}|${i.rotinaId}|${i.chave}`) || [];
     i.pedidos = lista;
     i.aguardandoCliente = lista.some((p) => !p.closedAt);
+    i.anexoChegou = lista.some((p) => !p.closedAt && p.attachmentAt);
     const atrasada = i.situacao === "atrasada" || (i.situacao === "feita" && partesBrasil(i.feitaEm).data > i.data);
     i.atrasoCliente =
-      atrasada && lista.some((p) => partesBrasil(p.requestedAt).data <= i.data && (!p.closedAt || partesBrasil(p.closedAt).data > i.data));
+      atrasada && lista.some((p) => partesBrasil(p.requestedAt).data <= i.data && (!recebidoEm(p) || recebidoEm(p) > i.data));
   }
   return itens;
 }
@@ -79,8 +87,8 @@ export function resumoMensal(itens, pedidos, mes) {
   }
   const fimMes = somarDias(`${mes}-01`, 40).slice(0, 7) + "-01";
   const pendencias = pedidos
-    .filter((p) => p.closedHow !== "cancelado" && partesBrasil(p.requestedAt).data < fimMes && (!p.closedAt || partesBrasil(p.closedAt).data >= `${mes}-01`))
-    .map((p) => ({ item: p.item, pedidoEm: partesBrasil(p.requestedAt).data, recebidoEm: p.closedAt ? partesBrasil(p.closedAt).data : null, lembretes: p.reminders }));
+    .filter((p) => p.closedHow !== "cancelado" && partesBrasil(p.requestedAt).data < fimMes && (!recebidoEm(p) || recebidoEm(p) >= `${mes}-01`))
+    .map((p) => ({ item: p.item, pedidoEm: partesBrasil(p.requestedAt).data, recebidoEm: recebidoEm(p), lembretes: p.reminders }));
   return {
     mes,
     total: itens.length,

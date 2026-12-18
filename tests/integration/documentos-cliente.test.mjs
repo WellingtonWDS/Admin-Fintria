@@ -149,20 +149,28 @@ describe("Documentos do cliente e relatório mensal", () => {
     assert.equal(avisos[0].link, `${base}/#/m/tarefas/empresa/${aId}`);
   });
 
-  test("e-mail com anexo da empresa fecha o pedido e avisa", async () => {
+  test("e-mail com anexo avisa para conferir; \"Já recebi\" fecha como recebido por e-mail", async () => {
     const semAnexo = { action: "communication", to: ["docs+padaria-pao-quente-ltda@fintria.test"], from: "marta@padaria.test", fromName: "Marta", subject: "Oi", text: "Já mando.", receivedAt: new Date().toISOString(), messageId: "<sem-anexo@x>", attachments: [] };
     assert.equal((await n8n(semAnexo)).status, 201);
     assert.equal(db.psql(`SELECT closed_at IS NULL FROM adm_private.doc_requests WHERE id = '${p1.id}';`), "t");
     const r = await n8n({ ...semAnexo, subject: "Extrato", messageId: "<com-anexo@x>", attachments: [{ name: "extrato.pdf", url: "https://drive.google.com/file/d/1", size: 1000, mimeType: "application/pdf" }] });
     assert.equal(r.status, 201);
-    assert.equal(db.psql(`SELECT closed_how FROM adm_private.doc_requests WHERE id = '${p1.id}';`), "email");
+    // Não fecha sozinho (o anexo pode ser outro arquivo): marca o anexo e avisa para conferir.
+    assert.equal(db.psql(`SELECT (closed_at IS NULL) || '|' || (attachment_at IS NOT NULL) FROM adm_private.doc_requests WHERE id = '${p1.id}';`), "true|true");
     const avisos = doTipo("documento.recebido");
     assert.deepEqual(avisos.map((a) => a.recipient.id).sort(), [gestorId, opId].sort());
     assert.equal(avisos[0].data.item, "Extrato de novembro");
     const dia = await op.request(`/api/tasks?view=day&date=${hoje}&user=all&company=${aId}`);
     const item = dia.data.items.find((i) => i.chave === hoje);
-    assert.equal(item.aguardandoCliente, false);
+    assert.equal(item.aguardandoCliente, true);
+    assert.equal(item.anexoChegou, true);
     assert.equal(item.pedidos[0].email.subject, "Extrato");
+    assert.equal(item.pedidos[0].email.attachments, 1);
+    const f = await op.request("/api/tasks", { action: "docClose", id: p1.id, received: true });
+    assert.equal(f.status, 200, f.text);
+    assert.equal(f.data.request.closedHow, "email");
+    const depois = (await op.request(`/api/tasks?view=day&date=${hoje}&user=all&company=${aId}`)).data.items.find((i) => i.chave === hoje);
+    assert.deepEqual([depois.aguardandoCliente, depois.anexoChegou], [false, false]);
   });
 
   test("fechar à mão e atraso do cliente no relatório de prazos", async () => {
@@ -202,12 +210,20 @@ describe("Documentos do cliente e relatório mensal", () => {
     assert.equal(s.data.report.status, "rascunho");
     assert.equal(s.data.link, null);
     assert.equal((await gestor.request("/api/tasks", { action: "reportSend", ...base0, revision: 9 })).status, 409);
-    const e = await gestor.request("/api/tasks", { action: "reportSend", ...base0, revision: s.data.report.revision });
+    // n8n fora do ar: o texto fica salvo com o link, mas o relatório não conta como enviado.
+    webhookFora = true;
+    assert.equal((await gestor.request("/api/tasks", { action: "reportSend", ...base0, revision: s.data.report.revision })).status, 503);
+    webhookFora = false;
+    const falhou = await gestor.request(`/api/tasks?view=clientReport&company=${aId}&month=${mes}`);
+    assert.equal(falhou.data.report.status, "rascunho");
+    assert.ok(falhou.data.link);
+    const e = await gestor.request("/api/tasks", { action: "reportSend", ...base0, revision: falhou.data.report.revision });
     assert.equal(e.status, 200, e.text);
     assert.equal(e.data.report.status, "enviado");
     const [email] = doTipo("cliente.relatorio");
     assert.equal(email.recipient.email, "marta@padaria.test");
     assert.equal(email.link, e.data.link);
+    assert.equal(e.data.link, falhou.data.link); // o mesmo link gravado antes
     const token = e.data.link.split("#relatorio/")[1];
 
     const anon = await fetch(`${base}/api/public`, { method: "POST", headers: { "Content-Type": "application/json", Origin: base }, body: JSON.stringify({ action: "report", token }) });

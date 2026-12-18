@@ -82,7 +82,11 @@ export function linhaTarefa(item, { podeEditar, team, mostrarEmpresa = true, aoM
       { class: "chips task-tags" },
       item.situacao === "atrasada" ? h("span", { class: "badge badge-danger" }, `Atrasada · ${formatarDataCurta(item.data)}`) : null,
       item.movida ? h("span", { class: "badge badge-warn", title: `Data prevista: ${formatarDataCurta(item.chave)}` }, "Data alterada") : null,
-      item.aguardandoCliente ? h("span", { class: "badge badge-brand", title: "Documento pedido ao cliente" }, "Aguardando cliente") : null,
+      item.anexoChegou
+        ? h("span", { class: "badge badge-warn", title: "Chegou e-mail com anexo do cliente: confira se é o documento pedido" }, "Conferir anexo")
+        : item.aguardandoCliente
+          ? h("span", { class: "badge badge-brand", title: "Documento pedido ao cliente" }, "Aguardando cliente")
+          : null,
       item.reaberturas ? h("span", { class: "badge badge-warn" }, `Reaberta ${item.reaberturas}×`) : null,
       sub ? h("span", { class: "badge" }, `☑ ${sub}`) : null,
       item.prioridade !== "media" ? h("span", { class: `badge ${CORES_PRIORIDADE[item.prioridade]}` }, rotuloPrioridade(item.prioridade)) : null,

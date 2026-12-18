@@ -15,8 +15,9 @@ const textoDe = (c, p, lembrete) =>
   textoWhatsapp({ contato: c.contact.name, empresa: c.company, item: p.item, mensagem: p.message, endereco: c.inbox, lembrete, pedidoEm: p.requestedAt, remetente: c.me });
 
 function situacao(p) {
+  if (!p.closedAt && p.attachmentAt) return h("span", { class: "badge badge-warn" }, "Chegou anexo: conferir");
   if (!p.closedAt) return h("span", { class: "badge badge-warn" }, "Aguardando cliente");
-  if (p.closedHow === "email") return h("span", { class: "badge badge-ok", title: p.email ? `${p.email.from} · ${p.email.subject}` : "" }, `Chegou por e-mail em ${formatDateTime(p.closedAt)}`);
+  if (p.closedHow === "email") return h("span", { class: "badge badge-ok" }, `Recebido por e-mail em ${formatDateTime(p.attachmentAt || p.closedAt)}`);
   if (p.closedHow === "manual") return h("span", { class: "badge badge-ok" }, `Recebido (marcado por ${p.closedBy || "—"})`);
   return h("span", { class: "badge badge-off" }, "Cancelado");
 }
@@ -43,6 +44,14 @@ export function secaoDocumentos(item, { podeEditar, pronto, falhar }) {
             "li",
             {},
             h("div", { class: "row between" }, h("strong", {}, p.item), situacao(p)),
+            p.email
+              ? h(
+                  "span",
+                  { class: "small" },
+                  `${p.closedAt ? "E-mail" : "Chegou e-mail"} de ${p.email.from}: "${p.email.subject || "(sem assunto)"}" com ${p.email.attachments} anexo${p.email.attachments === 1 ? "" : "s"}`,
+                  p.closedAt ? "" : ". Confira em E-mails; se for o documento, clique em \"Já recebi\" (os lembretes param).",
+                )
+              : null,
             h(
               "span",
               { class: "muted small" },
@@ -125,7 +134,7 @@ export function secaoDocumentos(item, { podeEditar, pronto, falhar }) {
     area.replaceChildren(
       rotulo("Documento", doc),
       rotulo("Mensagem", msg),
-      rotulo("E-mail do cliente", para, c.inbox ? `O cliente responde para ${c.inbox}; quando chegar e-mail com anexo, o pedido fecha sozinho.` : null),
+      rotulo("E-mail do cliente", para, c.inbox ? `O cliente responde para ${c.inbox}; quando chegar e-mail com anexo, você é avisado para conferir.` : null),
       rotulo("Prévia para WhatsApp", whats, c.contact.phone ? `Telefone do contato: ${c.contact.phone}` : "Para mandar também pelo WhatsApp, copie e cole na conversa com o cliente."),
       h(
         "div",

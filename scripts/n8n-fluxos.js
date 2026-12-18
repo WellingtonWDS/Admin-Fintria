@@ -15,7 +15,7 @@ const REMETENTES = [
   ["remetenteComercial", "Fintria Comercial <comercial@fintria.com.br>"], // proposta
   ["remetenteContratos", "Fintria Comercial <comercial@fintria.com.br>"], // contrato para assinar e cópia assinada
   ["remetenteFinanceiro", "Fintria Financeiro <financeiro@fintria.com.br>"], // reajuste
-  ["remetenteRotinas", "Fintria <docs@fintria.com.br>"], // pedido de documento, lembretes e relatório mensal ao cliente
+  ["remetenteRotinas", "Fintria BPO <bpo@fintria.com.br>"], // pedido de documento, lembretes e relatório mensal ao cliente
 ];
 
 // IDs estáveis (o n8n aceita qualquer texto único por nó).
@@ -238,10 +238,10 @@ switch (b.type) {
       (d.notes ? p('Mensagem: ' + esc(d.notes)) : '') + p('Ele está na coluna "Novo" do funil. Defina o responsável e o próximo passo.') + botao(b.link, 'Abrir o lead');
     break;
   case 'documento.recebido':
-    titulo = 'Documento recebido: ' + (d.item || '') + ' (' + (d.company || '') + ')';
-    corpo = p(ola) + p('Chegou e-mail com anexo da empresa <b>' + esc(d.company) + '</b> e o pedido <b>' + esc(d.item) + '</b> da tarefa ' + esc(d.task) + ' (' + dataBr(d.date) + ') foi fechado.') +
+    titulo = 'Chegou anexo: confira ' + (d.item || '') + ' (' + (d.company || '') + ')';
+    corpo = p(ola) + p('Chegou e-mail com anexo da empresa <b>' + esc(d.company) + '</b>, que tem em aberto o pedido <b>' + esc(d.item) + '</b> da tarefa ' + esc(d.task) + ' (' + dataBr(d.date) + ').') +
       p('De: ' + esc(d.from) + '<br>Assunto: ' + esc(d.subject || '(sem assunto)') + '<br>Anexos: ' + esc(d.attachments)) +
-      p('Confira se é o documento certo e retome a tarefa.') + botao(b.link, 'Abrir as tarefas da empresa');
+      p('Confira se é o documento pedido. Se for, abra a tarefa e clique em "Já recebi" (os lembretes ao cliente param).') + botao(b.link, 'Abrir as tarefas da empresa');
     break;
   case 'documento.sem_resposta':
     titulo = 'Cliente sem resposta: ' + (d.item || '') + ' (' + (d.company || '') + ')';

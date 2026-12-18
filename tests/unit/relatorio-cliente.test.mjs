@@ -18,6 +18,8 @@ test("atraso do cliente: pedido até o dia previsto e documento depois dele", ()
       item("2026-11-13", "atrasada"), // pedido feito só depois do dia → Fintria
       item("2026-11-16", "feita", br("2026-11-16")), // no prazo
       item("2026-11-17", "atrasada"), // pedido cancelado não conta
+      item("2026-11-18", "feita", br("2026-11-20")), // anexo chegou no dia, equipe confirmou depois → Fintria
+      item("2026-11-19", "atrasada"), // anexo chegou e ainda não foi conferido → cliente, mas avisa
     ],
     [
       pedido("2026-11-10", br("2026-11-09")),
@@ -25,15 +27,18 @@ test("atraso do cliente: pedido até o dia previsto e documento depois dele", ()
       pedido("2026-11-12", br("2026-11-10"), br("2026-11-12", "23:30")),
       pedido("2026-11-13", br("2026-11-14")),
       pedido("2026-11-17", br("2026-11-16"), br("2026-11-16"), "cancelado"),
+      { ...pedido("2026-11-18", br("2026-11-17"), br("2026-11-20")), attachmentAt: br("2026-11-18") },
+      { ...pedido("2026-11-19", br("2026-11-17")), attachmentAt: br("2026-11-19") },
     ],
   );
-  assert.deepEqual(itens.map((i) => i.atrasoCliente), [true, true, false, false, false, false]);
-  assert.deepEqual(itens.map((i) => i.aguardandoCliente), [true, false, false, true, false, false]);
+  assert.deepEqual(itens.map((i) => i.atrasoCliente), [true, true, false, false, false, false, false, true]);
+  assert.deepEqual(itens.map((i) => i.aguardandoCliente), [true, false, false, true, false, false, false, true]);
+  assert.deepEqual(itens.map((i) => i.anexoChegou), [false, false, false, false, false, false, false, true]);
   const t = relatorioTarefas(itens, [], new Map()).total;
-  assert.equal(t.atrasoCliente, 2);
+  assert.equal(t.atrasoCliente, 3);
   assert.equal(t.noPrazo, 1);
-  assert.equal(Math.round(t.pctNoPrazo), 17); // 1 de 6
-  assert.equal(Math.round(t.pctNoPrazoFintria), 25); // 1 de 4
+  assert.equal(Math.round(t.pctNoPrazo), 13); // 1 de 8
+  assert.equal(Math.round(t.pctNoPrazoFintria), 20); // 1 de 5
 });
 
 test("resumo do mês e pendências", () => {

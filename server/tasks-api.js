@@ -389,25 +389,24 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
         const para = validar(() => emailValido(body.recipient, "E-mail do cliente", enviar), null);
         const rev = revisao(body.revision, true);
         const summary = await resumoDoMes(company, mes);
-        let token = null;
+        // Envio: grava o link antes do e-mail (o cliente nunca recebe um link que não abre) e só
+        // depois marca como enviado. Reenviar mantém o mesmo link.
+        if (enviar && !webhookConfigurado(env)) throw new HttpError("Envio de e-mail indisponível: a integração com o n8n não está configurada.", 503);
+        let report = await rpc("client_report_save", { p_company: company, p_month: `${mes}-01`, p_revision: rev, p_summary: summary, p_highlights: destaques, p_recipient: para, p_token: enviar ? novoToken() : null });
         if (enviar) {
-          if (!webhookConfigurado(env)) throw new HttpError("Envio de e-mail indisponível: a integração com o n8n não está configurada.", 503);
           const atual = await rpc("client_report_get", { p_company: company, p_month: `${mes}-01` });
-          if (!atual.canEdit) throw new HttpError("Você não tem permissão para isso.", 403);
-          if ((atual.report?.revision ?? null) !== rev) throw new HttpError("O relatório foi alterado por outra pessoa. Recarregue a página.", 409);
-          token = atual.report?.token || novoToken();
           const ok = await mensagemN8n(
             { env, fetchImpl, now },
             {
               type: "cliente.relatorio",
               recipient: { name: atual.company, email: para },
               data: { company: atual.company, month: mes, from: atual.lead || null, done: summary.feitas, total: summary.total, pending: summary.pendencias.filter((x) => !x.recebidoEm).length },
-              link: `${origemDe(env, request)}/cliente.html#relatorio/${token}`,
+              link: `${origemDe(env, request)}/cliente.html#relatorio/${report.token}`,
             },
           );
-          if (!ok) throw new HttpError("O n8n não confirmou o envio. Tente de novo.", 503);
+          if (!ok) throw new HttpError("O n8n não confirmou o envio. O texto foi salvo; recarregue a página e tente enviar de novo.", 503);
+          report = await rpc("client_report_mark_sent", { p_company: company, p_month: `${mes}-01` });
         }
-        const report = await rpc("client_report_save", { p_company: company, p_month: `${mes}-01`, p_revision: rev, p_summary: summary, p_highlights: destaques, p_recipient: para, p_token: token });
         return json({ report, summary, link: report.token ? `${origemDe(env, request)}/cliente.html#relatorio/${report.token}` : null });
       }
       if (body.action === "checklistApply") return json({ added: await rpc("checklist_apply", { p_company: uuid(body.company) }) });
