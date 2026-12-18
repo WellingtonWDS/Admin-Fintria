@@ -66,7 +66,8 @@ Cada assunto sai de um endereço, definido no nó **Configuração** dos fluxos 
 | `remetenteComercial` | `Fintria Comercial <comercial@fintria.com.br>` | link da proposta |
 | `remetenteContratos` | `Fintria Comercial <comercial@fintria.com.br>` | contrato para assinar e cópia do contrato assinado (troque por `legal@` se criar esse endereço) |
 | `remetenteFinanceiro` | `Fintria Financeiro <financeiro@fintria.com.br>` | aditivo de reajuste |
-| `remetenteRotinas` | `Fintria BPO <bpo@fintria.com.br>` | pedido de documento ao cliente, lembretes e relatório mensal ao cliente |
+| `remetenteRotinas` | `Fintria BPO <bpo@fintria.com.br>` | relatório mensal ao cliente (demais assuntos da operação) |
+| `remetenteDocumentos` | `Fintria Documentos <docs@fintria.com.br>` | pedido de documento ao cliente e lembretes (a resposta vai para `docs+chave@`) |
 
 As respostas do cliente vão para o próprio remetente (ou para `responderPara`, se preenchido).
 No pedido de documento, a resposta vai para a caixa de recebimento da empresa
@@ -79,7 +80,7 @@ No pedido de documento, a resposta vai para a caixa de recebimento da empresa
    verificação em duas etapas nela e crie uma **senha de app** em
    *Conta do Google › Segurança › Senhas de app* (no Workspace, o administrador precisa permitir).
 2. Nessa conta, em **Gmail › Configurações › Contas › Enviar e-mail como**, adicione cada
-   endereço da tabela (`admin@`, `no-reply@`, `comercial@`, `financeiro@`…). Se o endereço for alias da
+   endereço da tabela (`admin@`, `no-reply@`, `comercial@`, `financeiro@`, `bpo@`, `docs@`…). Se o endereço for alias da
    própria conta, a confirmação é imediata; se for de outra caixa ou grupo, chega um e-mail de
    confirmação nele. **Grupo que não aceita e-mail de fora:** a confirmação vem de um endereço
    do Google (externo) e é recusada. Libere "Externo" em *Quem pode postar* só até confirmar, com

@@ -76,6 +76,12 @@
               "type": "string"
             },
             {
+              "id": "8924830b-fa43-455f-8aa8-5b55bd62f0f8",
+              "name": "remetenteDocumentos",
+              "value": "Fintria Documentos <docs@fintria.com.br>",
+              "type": "string"
+            },
+            {
               "id": "272aaf4b-5a3d-4735-863b-b09cf8bef01c",
               "name": "responderPara",
               "value": "",

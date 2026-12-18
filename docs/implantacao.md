@@ -297,6 +297,8 @@ são opcionais (segredos no GitHub). O passo a passo está em
 | `036_ajustes_auditoria_f16.sql` | Ajustes da auditoria da Fase 16 | E-mail com anexo não fecha mais o pedido de documento: a tarefa mostra "Conferir anexo" e a equipe fecha com "Já recebi" (os lembretes continuam até lá). O link do relatório ao cliente é gravado antes de o e-mail sair. Remetente padrão da cobrança e do relatório: `Fintria BPO <bpo@fintria.com.br>` (campo `remetenteRotinas` do fluxo 1; cadastrar `bpo@` em "Enviar e-mail como"). **Aplicar depois da 035 e antes de o deploy da Vercel chegar**. **Reimportar o fluxo 1** (texto do aviso "Chegou anexo" e remetente novo). Sem variáveis novas |
 | `037_capacidade.sql` | Capacidade da equipe (Fase 17) | Tabela de férias e ausências e funções `capacity_data`, `absence_save` e `absence_delete`. Tela em Rentabilidade › "Capacidade" (lê a carga mensal do perfil de equipe em Usuários). **Aplicar antes de o deploy da Vercel chegar** (a aba nova chama a função). Sem variáveis novas nem fluxos do n8n |
 
+**Remetente do pedido de documento (sem migração):** o pedido de documento e os lembretes saem de `Fintria Documentos <docs@fintria.com.br>` (campo novo `remetenteDocumentos` no nó Configuração); o relatório mensal ao cliente continua em `bpo@` (`remetenteRotinas`). **Reimportar o fluxo 1** e cadastrar `docs@` em "Enviar e-mail como" na conta do SMTP.
+
 Cada migração nova é aplicada na VPS com três comandos (baixar do GitHub, copiar para o
 container do PostgreSQL e executar). Exemplo com a 002 — nas próximas, troque só o nome do arquivo:
 

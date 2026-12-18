@@ -15,7 +15,8 @@ const REMETENTES = [
   ["remetenteComercial", "Fintria Comercial <comercial@fintria.com.br>"], // proposta
   ["remetenteContratos", "Fintria Comercial <comercial@fintria.com.br>"], // contrato para assinar e cópia assinada
   ["remetenteFinanceiro", "Fintria Financeiro <financeiro@fintria.com.br>"], // reajuste
-  ["remetenteRotinas", "Fintria BPO <bpo@fintria.com.br>"], // pedido de documento, lembretes e relatório mensal ao cliente
+  ["remetenteRotinas", "Fintria BPO <bpo@fintria.com.br>"], // relatório mensal ao cliente (operação)
+  ["remetenteDocumentos", "Fintria Documentos <docs@fintria.com.br>"], // pedido de documento e lembretes
 ];
 
 // IDs estáveis (o n8n aceita qualquer texto único por nó).
@@ -256,7 +257,7 @@ switch (b.type) {
     break;
   case 'cliente.documento':
     destino = 'cliente';
-    de = 'remetenteRotinas';
+    de = 'remetenteDocumentos';
     responder = d.inbox || '';
     titulo = (d.reminder ? 'Lembrete: ' : '') + 'Documento pendente — ' + (d.item || '');
     corpo = p(ola) + p(d.reminder
