@@ -35,12 +35,12 @@ porque o Gmail não mostra SVG; se a imagem for bloqueada pelo leitor, aparece o
 | `INBOX_ADDRESS` | endereço base da caixa de recebimento, ex.: `docs@fintria.com.br` |
 
 Refaça o deploy depois de cadastrar. Sem essas variáveis o sistema funciona normalmente:
-os avisos ficam na fila por até 3 dias e a tela de Comunicações mostra que a caixa ainda não
+os avisos ficam na fila por até 3 dias e a tela de E-mails recebidos (Tarefas › Empresas) mostra que a caixa ainda não
 está configurada.
 
 **Endereço de cada empresa**: cada empresa recebe uma chave criada a partir do nome
 (ex.: `padaria-pao-quente`), e o endereço fica `docs+padaria-pao-quente@fintria.com.br`. Ele
-aparece em Tarefas › ambiente da empresa › Comunicações, onde gestores podem trocar a chave.
+aparece em Tarefas › Empresas › (empresa) › E-mails, onde gestores podem trocar a chave.
 O Gmail/Google Workspace entrega `docs+qualquer-coisa@` na caixa `docs@` sem configuração extra.
 
 ## 2. Credenciais no n8n 🔐
@@ -140,7 +140,7 @@ Depois de publicar o fluxo 1, abra o nó **Sistema chama**, copie a **Production
 cadastre em `N8N_WEBHOOK_URL` na Vercel (refaça o deploy).
 
 Para os anexos irem para a pasta certa, preencha o **link da pasta no Drive** na ficha de cada
-empresa (Empresas › ficha › "Pasta no Google Drive"). O horário do resumo fica no primeiro nó do fluxo 2
+empresa (Empresas › ficha › aba "Faturamento e links" › "Pasta no Google Drive"). O horário do resumo fica no primeiro nó do fluxo 2
 (`30 7 * * 1-5` = 7h30 de segunda a sexta, horário de Brasília).
 
 ## 4. Testar
@@ -269,7 +269,7 @@ testar outro dia: `"date": "2026-12-15"`.
 
 E-mails sem empresa identificada (remetente de várias empresas, ou enviados à caixa sem chave)
 entram **sem empresa**: aparecem em Tarefas ›
-Comunicações para um gestor definir a empresa. Os anexos precisam ser links `https` (do Drive);
+Empresas › E-mails recebidos para um gestor definir a empresa. Os anexos precisam ser links `https` (do Drive);
 textos muito longos são cortados; até 50 anexos.
 
 ### Lembretes de tempo (`reminders`)
