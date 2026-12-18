@@ -292,6 +292,17 @@ Objetivo: saber quem está sobrecarregado e quanto cabe de cliente novo.
   real (tempo registrado).
 - Simulação: "se entrar um cliente do plano X, quem pode atender?" e quando contratar.
 
+### ⏳ Fase 18 — Base de Conhecimento no Notion
+Objetivo: aproveitar dentro do sistema o material da empresa que já está no Notion, que
+continua sendo o lugar da Base de Conhecimento (o sistema não copia nem substitui o Notion).
+- Ligação com a área de trabalho do Notion da Fintria (integração do Notion com acesso só de
+  leitura às páginas escolhidas; a chave fica na Vercel).
+- Busca na Base de Conhecimento a partir do sistema, com link para abrir a página no Notion.
+- Páginas do Notion ligadas ao que se faz no sistema: procedimento (POP) de cada tarefa padrão
+  e serviço, guia de implantação no checklist, materiais de apoio no CRM e nas propostas.
+- A definir com o responsável: quais bancos de dados e páginas entram, se a equipe também cria
+  ou atualiza páginas a partir do sistema e se a busca fica no Início ou num módulo próprio.
+
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
 IA, WhatsApp. Ideias para depois: controle das mensalidades a receber da própria Fintria (Pix e
