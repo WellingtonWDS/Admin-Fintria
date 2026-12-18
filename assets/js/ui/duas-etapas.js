@@ -189,6 +189,16 @@ export function cartaoDuasEtapas(user, refreshUser) {
     await atualizar(r.mfa);
   }
 
+  async function esquecer() {
+    if (!confirm("Esquecer os aparelhos lembrados? O próximo acesso em cada um (este também) volta a pedir o código.")) return;
+    try {
+      await atualizar((await api("/api/account", { action: "mfaForgetDevices" })).mfa);
+      toast("Aparelhos esquecidos.");
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  }
+
   function desenhar() {
     const obrigatoria = mfa.required && mfa.enforced;
     colocar(corpo, 
@@ -213,6 +223,14 @@ export function cartaoDuasEtapas(user, refreshUser) {
               h("button", { class: "btn", type: "button", onclick: novosCodigos }, "Gerar novos códigos de recuperação"),
               obrigatoria ? null : h("button", { class: "btn btn-ghost", type: "button", onclick: desativar }, "Desativar"),
             ),
+            mfa.trustedDevices
+              ? h(
+                  "p",
+                  { class: "muted small" },
+                  mfa.trustedDevices === 1 ? "1 aparelho não pede o código por até 7 dias. " : `${mfa.trustedDevices} aparelhos não pedem o código por até 7 dias. `,
+                  h("button", { class: "btn-link", type: "button", onclick: esquecer }, "Esquecer aparelhos"),
+                )
+              : null,
             obrigatoria ? h("p", { class: "muted small" }, "Obrigatória para o seu acesso (administrador ou cofre de senhas).") : null,
           ]
         : [

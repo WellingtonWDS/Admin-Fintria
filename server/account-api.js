@@ -6,7 +6,8 @@
 //      {action:"pushUnsubscribe", endpoint?} | {action:"pushTest"}
 // Verificação em duas etapas: GET ?view=mfa; POST {action:"mfaStart"} (segredo e QR code),
 //      {action:"mfaEnable", code} (devolve os 10 códigos de recuperação, mostrados uma vez só),
-//      {action:"mfaRecovery", code} (novos códigos) | {action:"mfaDisable", code}.
+//      {action:"mfaRecovery", code} (novos códigos) | {action:"mfaDisable", code}
+//      {action:"mfaForgetDevices"} (os aparelhos lembrados voltam a pedir o código).
 // Aplicativo da área de trabalho: GET ?view=devices; POST {action:"deviceRevoke", id}.
 import { createDb } from "./db.js";
 import { bucket, createIdentity } from "./identity.js";
@@ -68,6 +69,7 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
         return json({ prefs: await rpc("notify_prefs_get") });
       }
       if (["mfaStart", "mfaEnable", "mfaRecovery", "mfaDisable"].includes(body.action)) return json(await duasEtapas(body, session, rpc));
+      if (body.action === "mfaForgetDevices") return json({ mfa: await rpc("mfa_forget_devices") });
       if (body.action === "reminders") {
         const p = body.prefs;
         const ok =

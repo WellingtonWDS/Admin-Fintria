@@ -1,4 +1,4 @@
-// /api/auth — GET: quem está logado; POST {action:"login"|"logout"} e {action:"mfa", ticket, code}
+// /api/auth — GET: quem está logado; POST {action:"login"|"logout"} e {action:"mfa", ticket, code, remember?}
 // (segunda etapa: login devolve {mfa: true, ticket} para quem tem a verificação em duas etapas;
 // com o código certo, o aparelho fica guardado por 7 dias e o login nele só pede a senha).
 import { createIdentity } from "./identity.js";
@@ -36,7 +36,7 @@ export function createAuthHandler({ env, fetchImpl = fetch, now = Date.now }) {
       if (body.action !== "login" && body.action !== "mfa") throw new HttpError("Ação inválida.", 400);
       const s =
         body.action === "mfa"
-          ? await identity.loginMfa(body.ticket, body.code)
+          ? await identity.loginMfa(body.ticket, body.code, { guardarAparelho: body.remember !== false })
           : await identity.login(body.email, body.password, readDeviceCookie(request.headers.get("cookie")));
       if (s.mfa) return json({ mfa: true, ticket: s.ticket });
       const token = await issueSession(env, s, now());

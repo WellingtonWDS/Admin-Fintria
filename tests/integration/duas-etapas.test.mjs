@@ -193,5 +193,39 @@ describe("verificação em duas etapas", () => {
     db.psql(`UPDATE adm_private.user_mfa m SET enabled_at = now() FROM adm_private.users x WHERE x.id = m.user_id AND x.email = '${EMAIL}';`);
     assert.equal(await pedeCodigo(c.device), true);
     assert.match(db.psql("SELECT string_agg(details->>'mfa', ',') FROM adm_private.audit WHERE action = 'login' AND details ? 'mfa';"), /aparelho guardado/);
+
+    // Sem "não pedir neste aparelho": não guarda.
+    // Simula a passagem do tempo para reaproveitar o código do passo seguinte.
+    // e zera o limite de tentativas de login (este teste entra muitas vezes com o mesmo e-mail).
+    const passo = () => db.psql(`UPDATE adm_private.user_mfa m SET last_step = 0 FROM adm_private.users x WHERE x.id = m.user_id AND x.email = '${EMAIL}'; DELETE FROM adm_private.login_attempts;`);
+    passo();
+    const naoGuarda = client(base);
+    const ln = await naoGuarda.login(EMAIL, SENHA);
+    assert.equal((await naoGuarda.request("/api/auth", { action: "mfa", ticket: ln.data.ticket, code: codigo(s, 1), remember: false })).status, 200);
+    assert.equal(naoGuarda.device, "");
+    // Guarda de novo, aparece em Minha conta e "Esquecer aparelhos" volta a pedir o código.
+    passo();
+    const g = client(base);
+    const lg = await g.login(EMAIL, SENHA);
+    const rg = await g.request("/api/auth", { action: "mfa", ticket: lg.data.ticket, code: codigo(s, 1) }); assert.equal(rg.status, 200, rg.text);
+    assert.equal(await pedeCodigo(g.device), false);
+    assert.equal((await g.request("/api/account?view=mfa")).data.mfa.trustedDevices, 1);
+    const esq = await g.request("/api/account", { action: "mfaForgetDevices" });
+    assert.equal(esq.status, 200, esq.text);
+    assert.equal(esq.data.mfa.trustedDevices, 0);
+    assert.equal(await pedeCodigo(g.device), true);
+    // Senha nova (provisória do administrador ou a própria) também esquece.
+    passo();
+    const g2 = client(base);
+    const lg2 = await g2.login(EMAIL, SENHA);
+    assert.equal((await g2.request("/api/auth", { action: "mfa", ticket: lg2.data.ticket, code: codigo(s, 1) })).status, 200);
+    assert.equal(await pedeCodigo(g2.device), false);
+    const id = db.psql(`SELECT id FROM adm_private.users WHERE email = '${EMAIL}';`).trim();
+    const nova = await admin.request("/api/users", { action: "resetPassword", id, password: "OutraSenha123" });
+    assert.equal(nova.status, 200, nova.text);
+    passo();
+    const depois = client(base);
+    depois.device = g2.device;
+    assert.equal((await depois.login(EMAIL, "OutraSenha123")).data.mfa, true);
   });
 });
