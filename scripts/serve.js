@@ -47,7 +47,10 @@ export function createDevServer({ root = projectRoot, env = process.env, now = D
       let response = API_PATHS.includes(pathname) ? await routes(request) : await guard(request, env, now());
       if (!response && pathname.startsWith("/api/")) response = new Response("Not found", { status: 404 });
       if (response) {
-        res.writeHead(response.status, Object.fromEntries(response.headers));
+        const headers = Object.fromEntries(response.headers);
+        const cookies = response.headers.getSetCookie();
+        if (cookies.length) headers["set-cookie"] = cookies;
+        res.writeHead(response.status, headers);
         return res.end(Buffer.from(await response.arrayBuffer()));
       }
       let file = resolve(root, "." + (pathname === "/" ? "/index.html" : pathname));

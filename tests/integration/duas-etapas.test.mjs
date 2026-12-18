@@ -148,4 +148,50 @@ describe("verificação em duas etapas", () => {
     assert.equal((await client(base).login(...ADMIN)).data.mfa, undefined);
     assert.match(db.psql("SELECT string_agg(action, ',' ORDER BY id) FROM adm_private.audit WHERE action LIKE 'mfa.%' OR action LIKE 'security.%';"), /mfa\.enable.*security\.mfa_enforced.*mfa\.reset.*mfa\.disable/);
   });
+
+  test("aparelho guardado: o código é pedido uma vez a cada 7 dias em cada aparelho", async () => {
+    const EMAIL = "maria@teste.local";
+    assert.equal((await admin.request("/api/users", { action: "create", name: "Maria", email: EMAIL, password: SENHA, modules: [{ key: "tarefas", access: "read" }] })).status, 201);
+    const u = client(base);
+    assert.equal((await u.login(EMAIL, SENHA)).status, 200);
+    const { s } = await ativar(u);
+    const pedeCodigo = async (device) => {
+      const c = client(base);
+      c.device = device;
+      const l = await c.login(EMAIL, SENHA);
+      assert.equal(l.status, 200, l.text);
+      return l.data.mfa === true;
+    };
+
+    // Primeiro login no aparelho: pede o código; depois dele o aparelho fica guardado.
+    const c = client(base);
+    const l = await c.login(EMAIL, SENHA);
+    assert.equal(l.data.mfa, true);
+    assert.equal(c.device, "");
+    assert.equal((await c.request("/api/auth", { action: "mfa", ticket: l.data.ticket, code: codigo(s, 1) })).status, 200);
+    assert.match(c.device, /^fa_mfa_device=[\w-]{43}$/);
+    assert.ok(c.cookie.startsWith("fa_session="));
+
+    // Mesmo aparelho: só a senha, e a sessão já conta como verificada.
+    const mesmo = client(base);
+    mesmo.device = c.device;
+    const lm = await mesmo.login(EMAIL, SENHA);
+    assert.equal(lm.data.mfa, undefined);
+    assert.equal((await mesmo.request("/api/auth")).data.user.mfa.sessionVerified, true);
+    // Senha errada continua recusada.
+    mesmo.cookie = "";
+    assert.equal((await mesmo.login(EMAIL, "errada123")).status, 401);
+    // Outro aparelho ou cookie adulterado: pede o código.
+    assert.equal(await pedeCodigo(""), true);
+    assert.equal(await pedeCodigo(c.device.slice(0, -3) + "AAA"), true);
+    // Depois de 7 dias: pede o código de novo.
+    db.psql("UPDATE adm_private.mfa_trusted SET expires_at = now() - interval '1 second';");
+    assert.equal(await pedeCodigo(c.device), true);
+    db.psql("UPDATE adm_private.mfa_trusted SET expires_at = now() + interval '7 days';");
+    assert.equal(await pedeCodigo(c.device), false);
+    // Verificação ativada de novo (ou redefinida): os aparelhos guardados deixam de valer.
+    db.psql(`UPDATE adm_private.user_mfa m SET enabled_at = now() FROM adm_private.users x WHERE x.id = m.user_id AND x.email = '${EMAIL}';`);
+    assert.equal(await pedeCodigo(c.device), true);
+    assert.match(db.psql("SELECT string_agg(details->>'mfa', ',') FROM adm_private.audit WHERE action = 'login' AND details ? 'mfa';"), /aparelho guardado/);
+  });
 });

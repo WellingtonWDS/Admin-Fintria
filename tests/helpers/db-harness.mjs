@@ -92,16 +92,20 @@ export async function startDb({ adminEmail = "admin@teste.local", adminPassword 
 // Cliente HTTP simples com cookie, para conversar com o servidor da aplicação.
 export function client(base) {
   let cookie = "";
+  let device = ""; // cookie do aparelho guardado (verificação em duas etapas)
   const origin = new URL(base).origin;
   async function request(path, body, { method } = {}) {
     const r = await fetch(base + path, {
       method: method || (body ? "POST" : "GET"),
       redirect: "manual",
-      headers: { ...(cookie ? { cookie } : {}), ...(body ? { "Content-Type": "application/json", Origin: origin } : {}) },
+      headers: { ...(cookie || device ? { cookie: [cookie, device].filter(Boolean).join("; ") } : {}), ...(body ? { "Content-Type": "application/json", Origin: origin } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const set = r.headers.get("set-cookie");
-    if (set) cookie = /Max-Age=0/.test(set) ? "" : set.split(";")[0];
+    for (const set of r.headers.getSetCookie()) {
+      const valor = /Max-Age=0/.test(set) ? "" : set.split(";")[0];
+      if (set.startsWith("fa_mfa_device=")) device = valor;
+      else cookie = valor;
+    }
     const text = await r.text();
     let data = null;
     try {
@@ -116,6 +120,12 @@ export function client(base) {
     },
     set cookie(v) {
       cookie = v;
+    },
+    get device() {
+      return device;
+    },
+    set device(v) {
+      device = v;
     },
     login: (email, password) => request("/api/auth", { action: "login", email, password }),
   };

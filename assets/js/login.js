@@ -62,7 +62,7 @@ function segundaEtapa(ticket) {
     rotulo.textContent = recuperacao ? "Código de recuperação" : "Código do aplicativo (6 dígitos)";
     dica.textContent = recuperacao
       ? "Use um dos códigos que você guardou ao ativar a verificação. Cada código vale uma vez."
-      : "Abra o aplicativo autenticador no celular (Google Authenticator, Microsoft Authenticator…) e digite o código da conta Fintria Admin.";
+      : "Abra o aplicativo autenticador no celular (Google Authenticator, Microsoft Authenticator…) e digite o código da conta Fintria Admin. Neste aparelho, o código volta a ser pedido só daqui a 7 dias.";
     alternar.textContent = recuperacao ? "Usar o código do aplicativo" : "Perdeu o celular? Usar um código de recuperação";
     Object.assign(codigo, recuperacao ? { inputMode: "text", autocomplete: "off", maxLength: 11, placeholder: "XXXXX-XXXXX" } : { inputMode: "numeric", autocomplete: "one-time-code", maxLength: 7, placeholder: "000000" });
     codigo.value = "";

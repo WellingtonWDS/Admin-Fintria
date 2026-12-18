@@ -36,7 +36,9 @@ export async function handleVercel(req, res) {
     const response = await createRoutes({ env: process.env })(request);
     stage = "response";
     res.statusCode = response?.status || 404;
-    response?.headers.forEach((v, k) => res.setHeader(k, v));
+    response?.headers.forEach((v, k) => k !== "set-cookie" && res.setHeader(k, v));
+    const cookies = response?.headers.getSetCookie() ?? [];
+    if (cookies.length) res.setHeader("Set-Cookie", cookies);
     res.end(response ? await response.text() : "Not found");
   } catch {
     // Não registrar a exceção original: URLs, cabeçalhos e corpos podem conter segredos.

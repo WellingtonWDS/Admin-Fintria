@@ -80,7 +80,7 @@ export function createDeviceHandler({ env, fetchImpl = fetch, now = Date.now }) 
         const body = await lerCorpo(request);
         if (body.action === "login" || body.action === "mfa") {
           const identity = createIdentity(env, { fetchImpl, now });
-          const s = body.action === "mfa" ? await identity.loginMfa(body.ticket, body.code) : await identity.login(body.email, body.password);
+          const s = body.action === "mfa" ? await identity.loginMfa(body.ticket, body.code, { guardarAparelho: false }) : await identity.login(body.email, body.password);
           if (s.mfa) return json({ mfa: true, ticket: s.ticket });
           return json(await registrar(s, body));
         }

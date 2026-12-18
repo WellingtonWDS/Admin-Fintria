@@ -1,6 +1,7 @@
 // Login direto: o banco entrega o hash bcrypt só ao backend; a senha é conferida aqui.
 import bcrypt from "bcryptjs";
 import { createDb } from "./db.js";
+import { base64url } from "./jwt.js";
 import { HttpError } from "./http.js";
 import { validarSenha } from "./password-policy.js";
 import { SESSION_MS, issueMfaTicket, readMfaTicket } from "./session.js";
@@ -45,17 +46,22 @@ export function createIdentity(env, options = {}) {
   return {
     // Senha certa: abre a sessão, ou devolve {mfa: true, ticket} quando a pessoa tem a verificação
     // em duas etapas (a sessão só abre em loginMfa, com o código).
-    async login(email, password) {
+    // deviceToken: cookie do aparelho guardado; válido, dispensa o código (até 7 dias depois dele).
+    async login(email, password, deviceToken = null) {
       email = normalizarEmail(email);
       if (!email || typeof password !== "string" || !password || new TextEncoder().encode(password).length > 72)
         throw new HttpError("Informe e-mail e senha válidos.", 400);
       const userId = await conferirSenha(email, password);
       if (!userId) throw new HttpError("E-mail ou senha inválidos.", 401);
       const mfa = await db.gateway("mfa_login_lookup", {}, userId);
-      if (mfa?.enabled) return { mfa: true, ticket: await issueMfaTicket(env, userId, now()) };
+      if (mfa?.enabled) {
+        const guardada = deviceToken && (await db.gateway("mfa_trusted_session", { p_expires_at: validade(), p_token_hash: await bucket(deviceToken) }, userId));
+        if (guardada) return sessaoValida(guardada);
+        return { mfa: true, ticket: await issueMfaTicket(env, userId, now()) };
+      }
       return sessaoValida(await db.gateway("open_session", { p_expires_at: validade() }, userId));
     },
-    async loginMfa(ticket, codigo) {
+    async loginMfa(ticket, codigo, { guardarAparelho = true } = {}) {
       const userId = await readMfaTicket(env, ticket, now());
       if (!userId) throw new HttpError("O tempo para informar o código acabou. Entre de novo com e-mail e senha.", 401);
       if (typeof codigo !== "string" || codigo.length > 40) throw new HttpError("Informe o código.", 400);
@@ -71,7 +77,16 @@ export function createIdentity(env, options = {}) {
         if (passo === null) throw new HttpError("Código inválido ou vencido. Confira a hora do celular e use o código atual.", 401);
       } else if (pareceRecuperacao(codigo)) recuperacao = hashRecuperacao(codigo);
       else throw new HttpError("Código inválido.", 401);
-      return sessaoValida(await db.gateway("mfa_open_session", { p_expires_at: validade(), p_step: passo, p_recovery: recuperacao }, userId));
+      const sessao = sessaoValida(await db.gateway("mfa_open_session", { p_expires_at: validade(), p_step: passo, p_recovery: recuperacao }, userId));
+      if (!guardarAparelho) return sessao;
+      // Guarda o aparelho por 7 dias. Se falhar, só pede o código de novo no próximo login.
+      const deviceToken = base64url(crypto.getRandomValues(new Uint8Array(32)));
+      try {
+        await db.gateway("mfa_trust_device", { p_token_hash: await bucket(deviceToken) }, userId);
+        return { ...sessao, deviceToken };
+      } catch {
+        return sessao;
+      }
     },
     getIdentity: (session) => db.actor(session)("get_identity"),
     logout: (session) => db.actor(session)("revoke_session"),

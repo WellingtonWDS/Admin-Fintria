@@ -101,6 +101,21 @@ export function clearCookie(request) {
   return `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure(request)}`;
 }
 
+// Aparelho guardado da verificação em duas etapas: valor aleatório (o banco guarda o hash),
+// só vai para /api/auth e dura 7 dias (o banco confere a validade de novo).
+export const COOKIE_APARELHO = "fa_mfa_device";
+export function deviceCookie(request, token) {
+  return `${COOKIE_APARELHO}=${token}; Path=/api/auth; HttpOnly; SameSite=Strict; Max-Age=${7 * 24 * 3600}${secure(request)}`;
+}
+export function readDeviceCookie(cookieHeader) {
+  const v = cookieHeader
+    ?.split(";")
+    .map((x) => x.trim())
+    .find((x) => x.startsWith(COOKIE_APARELHO + "="))
+    ?.slice(COOKIE_APARELHO.length + 1);
+  return v && /^[\w-]{43}$/.test(v) ? v : null;
+}
+
 // Passe da segunda etapa do login: depois da senha certa, vale 5 minutos para informar o código.
 // Assinado com outra chave derivada (não serve como cookie de sessão, nem o contrário).
 const TICKET_MS = 5 * 60 * 1000;

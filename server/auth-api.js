@@ -1,8 +1,9 @@
 // /api/auth — GET: quem está logado; POST {action:"login"|"logout"} e {action:"mfa", ticket, code}
-// (segunda etapa: login devolve {mfa: true, ticket} para quem tem a verificação em duas etapas).
+// (segunda etapa: login devolve {mfa: true, ticket} para quem tem a verificação em duas etapas;
+// com o código certo, o aparelho fica guardado por 7 dias e o login nele só pede a senha).
 import { createIdentity } from "./identity.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
-import { clearCookie, configured, issueSession, readSession, sessionCookie } from "./session.js";
+import { clearCookie, configured, deviceCookie, issueSession, readDeviceCookie, readSession, sessionCookie } from "./session.js";
 
 export function createAuthHandler({ env, fetchImpl = fetch, now = Date.now }) {
   return async (request) => {
@@ -33,11 +34,16 @@ export function createAuthHandler({ env, fetchImpl = fetch, now = Date.now }) {
         return json({ ok: true }, 200, { "Set-Cookie": clearCookie(request) });
       }
       if (body.action !== "login" && body.action !== "mfa") throw new HttpError("Ação inválida.", 400);
-      const s = body.action === "mfa" ? await identity.loginMfa(body.ticket, body.code) : await identity.login(body.email, body.password);
+      const s =
+        body.action === "mfa"
+          ? await identity.loginMfa(body.ticket, body.code)
+          : await identity.login(body.email, body.password, readDeviceCookie(request.headers.get("cookie")));
       if (s.mfa) return json({ mfa: true, ticket: s.ticket });
       const token = await issueSession(env, s, now());
       const expiresAt = Math.min(s.expiresAt, now() + 12 * 3600 * 1000);
-      return json({ expiresAt, serverNow: now(), ...(Number.isInteger(s.recoveryLeft) ? { recoveryLeft: s.recoveryLeft } : {}) }, 200, { "Set-Cookie": sessionCookie(request, token, expiresAt, now()) });
+      const r = json({ expiresAt, serverNow: now(), ...(Number.isInteger(s.recoveryLeft) ? { recoveryLeft: s.recoveryLeft } : {}) }, 200, { "Set-Cookie": sessionCookie(request, token, expiresAt, now()) });
+      if (s.deviceToken) r.headers.append("Set-Cookie", deviceCookie(request, s.deviceToken));
+      return r;
     } catch (error) {
       return errorResponse(error);
     }
