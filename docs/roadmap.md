@@ -289,13 +289,17 @@ documentos.
   cliente"; Relatórios › "Relatório ao cliente" (rascunho com destaques, envio pelo n8n, página
   do cliente com PDF, aviso no início do mês); coluna "Atraso do cliente" e "% Fintria" nos prazos.
 
-### ⏳ Fase 17 — Capacidade da equipe
+### ✅ Fase 17 — Capacidade da equipe
 Objetivo: saber quem está sobrecarregado e quanto cabe de cliente novo.
 - Horas disponíveis de cada pessoa por mês (carga mensal menos férias, ausências e feriados),
   com cadastro de férias e ausências.
 - Carga prevista (tempo dos planos das empresas de cada responsável) × disponível, e a carga
   real (tempo registrado).
 - Simulação: "se entrar um cliente do plano X, quem pode atender?" e quando contratar.
+- Feito: migração 037; Rentabilidade › "Capacidade" (horas disponíveis por pessoa com feriados
+  do calendário de Tarefas e férias/ausências, carga prevista pelo responsável principal × real,
+  alerta de contratar a partir de 85% da capacidade prevista, simulação por plano da tabela ou
+  por horas, cadastro de férias e ausências para quem edita a Rentabilidade).
 
 ### ⏳ Fase 18 — Base de Conhecimento no Notion
 Objetivo: aproveitar dentro do sistema o material da empresa que já está no Notion, que

@@ -4,6 +4,7 @@
 import { api } from "../../api.js";
 import { colocar, h, toast } from "../../dom.js";
 import { rotuloMesLongo, somarMeses } from "../../shared/rentabilidade.js";
+import { renderCapacidade } from "./capacidade.js";
 import { renderMes } from "./mes.js";
 import { renderRevisao } from "./revisao.js";
 import { renderSimulador } from "./simulador.js";
@@ -15,6 +16,7 @@ const ABAS = [
   ["tendencia", "Tendência e indicadores"],
   ["revisar", "Revisar planos"],
   ["simulador", "Simulador"],
+  ["capacidade", "Capacidade"],
 ];
 
 export async function renderRentabilidade(ctx) {
@@ -94,10 +96,11 @@ export async function renderRentabilidade(ctx) {
         interruptor("inativas", "Incluir empresas suspensas/encerradas", "Considera a receita e o tempo de empresas que não estão ativas."),
       ),
     );
-    const c = { ...ctx, area: conteudo, dados, recarregar: carregar };
+    const c = { ...ctx, area: conteudo, dados, admin: estado.admin, recarregar: carregar };
     if (estado.aba === "tendencia") return renderTendencia(c);
     if (estado.aba === "revisar") return renderRevisao(c);
     if (estado.aba === "simulador") return renderSimulador(c);
+    if (estado.aba === "capacidade") return renderCapacidade(c);
     return renderMes(c);
   }
 

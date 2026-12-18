@@ -461,6 +461,7 @@ tr.clickable:hover td { background: var(--surface-2); }
 .progress span { display: block; height: 100%; background: var(--brand-600); border-radius: 99px; }
 .progress-mini { width: 72px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
 .progress-mini span { display: block; height: 100%; background: var(--brand-600); }
+.progress-mini.progress-alta span { background: var(--warn); }
 .progress-card { padding: 16px 20px; display: grid; gap: 10px; }
 .link-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(180px, 2fr) auto auto; gap: 8px; align-items: center; }
 .dialog-wide { width: 100%; }

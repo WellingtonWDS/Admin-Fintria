@@ -63,14 +63,14 @@ const lancar = (c, company, data, inicio, fim, extra = {}) => c.request("/api/ti
 const ver = (c, q = "") => c.request(`/api/profit?month=${mes.slice(0, 7)}${q}`);
 
 describe("rentabilidade", () => {
-  let op, opId, leitor, editor, aId, bId, cId;
+  let op, opId, leitor, leitorId, editor, aId, bId, cId;
 
   test("migração e permissões", async () => {
     assert.match(db.psql("SELECT string_agg(version, ',' ORDER BY version) FROM adm_private.schema_migrations;"), /(^|,)006_rentabilidade(,|$)/);
     const me = (await admin.request("/api/auth")).data.user;
     assert.equal(me.modules.find((m) => m.key === "rentabilidade").available, true);
     ({ c: op, id: opId } = await usuario("op@teste.local", [{ key: "tarefas", access: "write" }], { role: "operador", scope: "all", monthlyHours: 100 }));
-    ({ c: leitor } = await usuario("leitor@teste.local", [{ key: "rentabilidade", access: "read" }]));
+    ({ c: leitor, id: leitorId } = await usuario("leitor@teste.local", [{ key: "rentabilidade", access: "read" }]));
     ({ c: editor } = await usuario("editor@teste.local", [{ key: "rentabilidade", access: "write" }]));
     assert.equal((await ver(op)).status, 403);
     assert.equal((await ver(leitor)).status, 200);
@@ -147,5 +147,49 @@ describe("rentabilidade", () => {
     assert.equal(d.trend.projecao.length, 3);
     assert.equal(d.trend.projecao[0].mes, somarMeses(mes, 1));
     assert.equal((await editor.request("/api/profit?month=2026-13")).status, 400);
+  });
+
+  test("capacidade da equipe: disponível, prevista, ausências e simulação (Fase 17)", async () => {
+    assert.match(db.psql("SELECT string_agg(version, ',') FROM adm_private.schema_migrations;"), /037_capacidade/);
+    const verCap = (c) => c.request(`/api/profit?view=capacity&month=${mes.slice(0, 7)}`);
+    assert.equal((await verCap(op)).status, 403);
+    const r0 = await verCap(leitor);
+    assert.equal(r0.status, 200, r0.text);
+    assert.equal(r0.data.canEdit, false);
+    const antes = r0.data.capacity.equipe.find((x) => x.id === opId);
+    assert.equal(antes.carga, 100);
+    perto(antes.real, 3, "real");
+    assert.equal(r0.data.capacity.equipe.some((x) => x.nome === "Admin Teste"), false);
+
+    // Empresa com o operador como responsável principal e 10h previstas.
+    const e = await admin.request("/api/companies", {
+      action: "save",
+      id: null,
+      revision: null,
+      company: { ...empresaVazia(), document: cnpj("112223330002"), legalName: "Épsilon Ltda", status: "ativa", members: [{ userId: opId, lead: true }] },
+    });
+    assert.equal(e.status, 201, e.text);
+    assert.equal((await editor.request("/api/profit", { action: "planned", company: e.data.company.id, minutes: 600 })).status, 200);
+
+    // Férias: leitor não pode; pessoa fora da equipe e datas invertidas são recusadas.
+    const ferias = { action: "absenceSave", user: opId, kind: "ferias", from: dia(9), to: dia(15), note: "Viagem" };
+    assert.equal((await leitor.request("/api/profit", ferias)).status, 403);
+    assert.equal((await editor.request("/api/profit", { ...ferias, user: leitorId })).status, 404);
+    assert.equal((await editor.request("/api/profit", { ...ferias, to: dia(1) })).status, 400);
+    const s = await editor.request("/api/profit", ferias);
+    assert.equal(s.status, 201, s.text);
+
+    const d = (await verCap(editor)).data;
+    assert.equal(d.canEdit, true);
+    assert.equal(d.absences.length, 1);
+    const p = d.capacity.equipe.find((x) => x.id === opId);
+    assert.ok(p.diasAusente >= 4, `dias ausente: ${p.diasAusente}`);
+    perto(p.disponivel, antes.disponivel - p.horaDia * p.diasAusente, "disponível com férias");
+    perto(p.previsto, 10, "prevista");
+    assert.deepEqual(p.empresas.map((x) => x.nome), ["Épsilon Ltda"]);
+
+    assert.equal((await editor.request("/api/profit", { action: "absenceDelete", id: s.data.id })).status, 200);
+    assert.equal((await verCap(editor)).data.absences.length, 0);
+    assert.ok(Number(db.psql("SELECT count(*) FROM adm_private.audit WHERE action LIKE 'absence.%';")) >= 2);
   });
 });
