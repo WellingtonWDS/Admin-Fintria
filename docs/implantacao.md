@@ -200,7 +200,7 @@ Resumo:
    `INBOX_ADDRESS` (ex.: `docs@fintria.com.br`) e refaça o deploy.
 
 Sem essas variáveis, o resto do sistema funciona: os avisos esperam na fila por até 3 dias e a
-tela de Comunicações mostra que a caixa ainda não está configurada.
+tela de E-mails recebidos (Tarefas › Empresas) mostra que a caixa ainda não está configurada.
 
 ### Lembretes de tempo: avisos no navegador (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) 🔐
 
