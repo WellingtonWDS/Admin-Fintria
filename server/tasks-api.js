@@ -169,6 +169,9 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
         canEdit: d.canEdit,
         canManage: d.canManage,
         seesAll: d.seesAll,
+        seesAllSectors: d.seesAllSectors,
+        mySector: d.mySector,
+        sectors: d.sectors,
         team: d.team,
         companies: d.companies.map((c) => ({ id: c.id, name: c.name, status: c.status, members: c.members })),
       });

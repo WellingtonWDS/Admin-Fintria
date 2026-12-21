@@ -324,6 +324,17 @@ export function validarRepeticao(r, rotulo = "Repetição") {
   return out;
 }
 
+// Setor = id do perfil de acesso; nulo = todos os setores (na rotina: segue a tarefa padrão).
+function setor(v, rotulo) {
+  if (v === null || v === undefined || v === "") return null;
+  return typeof v === "string" && UUID.test(v) ? v.toLowerCase() : falha(`${rotulo}: setor inválido.`);
+}
+
+// Setor efetivo da rotina (o dela ou o da tarefa padrão de origem); nulo = todos os setores.
+export function setorDaRotina(r, modelos = []) {
+  return r.setor || (r.modelo ? modelos.find((m) => m.id === r.modelo)?.setor : null) || null;
+}
+
 function subitens(v, rotulo) {
   if (v === null || v === undefined) return [];
   if (!Array.isArray(v) || v.length > 30) falha(`${rotulo}: até 30 subitens.`);
@@ -350,6 +361,7 @@ export function validarRotinas(doc) {
       modelo: r.modelo ? id(r.modelo, `${nome}: modelo`) : null,
       // null = usa o serviço da tarefa padrão (se veio de uma).
       servico: servico(r.servico, nome),
+      setor: setor(r.setor, nome),
       nome,
       prioridade: umDe(r.prioridade || "media", PRIORIDADES_TAREFA, `${nome}: prioridade`),
       responsavel,
@@ -389,6 +401,7 @@ export function validarConfig(doc) {
       id: mid,
       nome,
       servico: servico(m.servico, nome),
+      setor: setor(m.setor, nome),
       prioridade: umDe(m.prioridade || "media", PRIORIDADES_TAREFA, `${nome}: prioridade`),
       repeticao: validarRepeticao(m.repeticao, nome),
       subitens: subitens(m.subitens, nome),
