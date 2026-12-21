@@ -201,7 +201,7 @@ describe("n8n", () => {
     const como = async (from) => (await n8n({ action: "lookup", to: ["wellington@fintria.test"], from })).data;
 
     // Contato exato, mesmo mandando para outra caixa.
-    assert.deepEqual(await como("Ana <ANA@bompreco.test>"), { found: true, companyId: cId, company: "Mercado Bom Preço Ltda", driveUrl: "", blocked: false, how: "remetente", ambiguous: false, key: null });
+    assert.deepEqual(await como("Ana <ANA@bompreco.test>"), { found: true, companyId: cId, company: "Mercado Bom Preço Ltda", driveUrl: "", blocked: false, how: "remetente", ambiguous: false, key: null, inboxFolder: "" });
     let r = await chega("Ana <ana@bompreco.test>");
     assert.deepEqual([r.status, r.data.status, r.data.companyId, r.data.how], [201, "registrada", cId, "remetente"]);
     // Outro e-mail do mesmo domínio da empresa.

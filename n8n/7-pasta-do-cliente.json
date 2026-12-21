@@ -1,0 +1,505 @@
+{
+  "name": "Fintria — Pasta do cliente no Drive",
+  "nodes": [
+    {
+      "id": "6f3664d0-ffff-4e5e-8814-ba97b08a29b4",
+      "name": "A cada 10 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "625e972e-c647-4371-8ee7-8d56bcf0c4df",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "34448d18-40fc-448e-80f1-c2c0456e660b",
+              "name": "sistema",
+              "value": "https://admin.fintria.com.br",
+              "type": "string"
+            },
+            {
+              "id": "736131a2-8ff1-4310-892f-a4cd2d0dabbd",
+              "name": "pastaClientes",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "b5a0a504-263f-4839-8178-cdf801a8491f",
+              "name": "subpastas",
+              "value": "00 - Administrativo;01 - Contrato e Comercial;02 - Implantação e Onboarding;03 - Financeiro Operacional;04 - Bancos e Extratos;05 - Fiscal e Documentos;06 - Relatórios Gerenciais;07 - Reuniões e Atas;08 - Estratégico;09 - Encerrados / Arquivados;10 - Recebidos por e-mail",
+              "type": "string"
+            },
+            {
+              "id": "620fefb4-f71f-46a4-852b-f18da63215ab",
+              "name": "subpastaRecebidos",
+              "value": "10 - Recebidos por e-mail",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "Ajuste aqui: endereço do sistema, remetentes de cada assunto, responder para e (na caixa) a pasta Recebidos no Drive e se marca como lido.",
+      "notesInFlow": true
+    },
+    {
+      "id": "cc473200-8e57-41ce-8c50-35c8cb9aae79",
+      "name": "Pedir pastas: montar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f56abb25-bce7-4d59-8244-b4fb1534bba1",
+              "name": "t",
+              "value": "={{ String(Math.floor(Date.now() / 1000)) }}",
+              "type": "string"
+            },
+            {
+              "id": "bfe226cc-a6bb-4b03-8fe3-822e9b8cbfe7",
+              "name": "body",
+              "value": "={{ JSON.stringify({ action: \"driveJobs\" }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "45a7610c-6410-44f6-8ee0-0296db122ed3",
+      "name": "Pedir pastas: assinar",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.t }}.{{ $json.body }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "notes": "Credencial: Fintria (N8N_SECRET)",
+      "notesInFlow": true
+    },
+    {
+      "id": "fa22b27d-6c7f-4179-86e9-72efd6bf1cdc",
+      "name": "Pedir pastas: enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.sistema.replace(/\\/$/, '') }}/api/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Fintria-Signature",
+              "value": "=t={{ $json.t }},v1={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "b8046dae-a8d3-4121-8a67-6817cfcb8f0e",
+      "name": "Separar empresas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return ($input.first().json.jobs || []).map((j) => ({ json: j }));"
+      }
+    },
+    {
+      "id": "de03c255-bd77-4e4a-80c0-09f85b4d3276",
+      "name": "Uma empresa por vez",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "9f9ae9a7-cd3e-4deb-853b-d3e9d45cbf83",
+      "name": "Criar pasta do cliente",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1540,
+        400
+      ],
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $json.folderName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Configuração').first().json.pastaClientes || 'root' }}"
+        },
+        "options": {}
+      },
+      "notes": "Credencial: Google Drive",
+      "notesInFlow": true
+    },
+    {
+      "id": "13f9aba5-3f60-4cd2-8ce5-1370bc68d4bd",
+      "name": "Listar subpastas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Uma subpasta por item (lista separada por \";\" na Configuração).\nconst raiz = $input.first().json.id;\nreturn String($('Configuração').first().json.subpastas || '').split(';').map((x) => x.trim()).filter(Boolean)\n  .map((nome) => ({ json: { nome, pai: raiz } }));\n"
+      }
+    },
+    {
+      "id": "b17ac6b5-fe40-4017-83f0-6960b6ed7dc9",
+      "name": "Criar subpasta",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1980,
+        400
+      ],
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $json.nome }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.pai }}"
+        },
+        "options": {}
+      },
+      "notes": "Credencial: Google Drive",
+      "notesInFlow": true
+    },
+    {
+      "id": "d26a154f-b0a5-4012-848b-91e06655317a",
+      "name": "Montar retorno",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Devolve ao sistema a pasta do cliente e a subpasta dos anexos recebidos por e-mail.\nconst cfg = $('Configuração').first().json;\nconst nomes = $('Listar subpastas').all().map((i) => i.json.nome);\nconst criadas = $input.all();\nconst k = nomes.indexOf(String(cfg.subpastaRecebidos || '').trim());\nreturn [{ json: { retorno: { action: 'driveDone', company: $('Uma empresa por vez').first().json.companyId, root: $('Criar pasta do cliente').first().json.id, inbox: k >= 0 && criadas[k] ? criadas[k].json.id : null } } }];\n"
+      }
+    },
+    {
+      "id": "cc41876d-0ec5-4011-8289-d2e9ab2ce188",
+      "name": "Gravar pasta: montar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2420,
+        400
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eee5977b-cf47-4bd4-844d-e898e85715b7",
+              "name": "t",
+              "value": "={{ String(Math.floor(Date.now() / 1000)) }}",
+              "type": "string"
+            },
+            {
+              "id": "1dea226b-e0d2-4b6f-8673-24309f41dd5b",
+              "name": "body",
+              "value": "={{ JSON.stringify($json.retorno) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8dbd6e11-63b1-4911-896a-10b4d8767243",
+      "name": "Gravar pasta: assinar",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        400
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.t }}.{{ $json.body }}",
+        "dataPropertyName": "sig",
+        "encoding": "hex"
+      },
+      "notes": "Credencial: Fintria (N8N_SECRET)",
+      "notesInFlow": true
+    },
+    {
+      "id": "deec8e2a-7d89-4e86-8320-299a1e00db94",
+      "name": "Gravar pasta: enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.sistema.replace(/\\/$/, '') }}/api/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Fintria-Signature",
+              "value": "=t={{ $json.t }},v1={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "A cada 10 minutos": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Pedir pastas: montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir pastas: montar": {
+      "main": [
+        [
+          {
+            "node": "Pedir pastas: assinar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir pastas: assinar": {
+      "main": [
+        [
+          {
+            "node": "Pedir pastas: enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir pastas: enviar": {
+      "main": [
+        [
+          {
+            "node": "Separar empresas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar empresas": {
+      "main": [
+        [
+          {
+            "node": "Uma empresa por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uma empresa por vez": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Criar pasta do cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar pasta do cliente": {
+      "main": [
+        [
+          {
+            "node": "Listar subpastas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar subpastas": {
+      "main": [
+        [
+          {
+            "node": "Criar subpasta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar subpasta": {
+      "main": [
+        [
+          {
+            "node": "Montar retorno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar retorno": {
+      "main": [
+        [
+          {
+            "node": "Gravar pasta: montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar pasta: montar": {
+      "main": [
+        [
+          {
+            "node": "Gravar pasta: assinar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar pasta: assinar": {
+      "main": [
+        [
+          {
+            "node": "Gravar pasta: enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar pasta: enviar": {
+      "main": [
+        [
+          {
+            "node": "Uma empresa por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

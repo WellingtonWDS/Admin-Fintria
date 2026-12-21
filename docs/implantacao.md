@@ -195,7 +195,7 @@ Resumo:
 1. Gere a chave com `openssl rand -hex 32` e cadastre como `N8N_SECRET` na Vercel e na
    credencial **Crypto** do n8n.
 2. Crie no n8n as credenciais Gmail (uma para a conta de envio e outra para a caixa que o fluxo 3 lê) e Google Drive.
-3. Importe os 6 arquivos de `n8n/`, escolha as credenciais, ajuste o nó **Configuração** e publique.
+3. Importe os 7 arquivos de `n8n/`, escolha as credenciais, ajuste o nó **Configuração** e publique.
 4. Cadastre a Production URL do webhook do fluxo 1 como `N8N_WEBHOOK_URL`, cadastre
    `INBOX_ADDRESS` (ex.: `docs@fintria.com.br`) e refaça o deploy.
 
@@ -296,6 +296,7 @@ são opcionais (segredos no GitHub). O passo a passo está em
 | `035_documentos_e_relatorio.sql` | Pedidos de documento ao cliente e relatório mensal ao cliente | Na tarefa, "Pedir documento ao cliente" (e-mail + texto para WhatsApp); lembretes automáticos pelo fluxo 5 (já chama `reminders` a cada 15 min); e-mail com anexo da empresa avisa a equipe (ver 036). Em Tarefas › Relatórios › "Relatório ao cliente". **Aplicar antes de o deploy da Vercel chegar** (a lista de tarefas passa a ler os pedidos). **Reimportar o fluxo 1** (modelos novos e campo `remetenteRotinas` no nó Configuração; remetente: ver 036). Fluxos 2 e 5 mudaram só no "responder para": reimportar é opcional. Sem variáveis novas |
 | `036_ajustes_auditoria_f16.sql` | Ajustes da auditoria da Fase 16 | E-mail com anexo não fecha mais o pedido de documento: a tarefa mostra "Conferir anexo" e a equipe fecha com "Já recebi" (os lembretes continuam até lá). O link do relatório ao cliente é gravado antes de o e-mail sair. Remetente padrão da cobrança e do relatório: `Fintria BPO <bpo@fintria.com.br>` (campo `remetenteRotinas` do fluxo 1; cadastrar `bpo@` em "Enviar e-mail como"). **Aplicar depois da 035 e antes de o deploy da Vercel chegar**. **Reimportar o fluxo 1** (texto do aviso "Chegou anexo" e remetente novo). Sem variáveis novas |
 | `037_capacidade.sql` | Capacidade da equipe (Fase 17) | Tabela de férias e ausências e funções `capacity_data`, `absence_save` e `absence_delete`. Tela em Rentabilidade › "Capacidade" (lê a carga mensal do perfil de equipe em Usuários). **Aplicar antes de o deploy da Vercel chegar** (a aba nova chama a função). Sem variáveis novas nem fluxos do n8n |
+| `038_ficha_handoff.sql` | Ficha de handoff e pasta do cliente (Fase 19) | Ficha no topo de Tarefas › empresa › Implantação; ao enviar, contatos na empresa, check-in D+7 na Agenda, aviso à equipe e e-mail de boas-vindas. **Aplicar antes de o deploy da Vercel chegar**. **Reimportar os fluxos 1** (boas-vindas e aviso à equipe) **e 3** (anexos na subpasta) e **importar o fluxo 7** (`n8n/7-pasta-do-cliente.json`: credenciais Crypto e Google Drive, `pastaClientes` no nó Configuração). Desligar o fluxo antigo "Onboarding de novo cliente" (Google Formulários/Notion) para não criar a pasta duas vezes. Sem variáveis novas |
 
 **Remetente do pedido de documento (sem migração):** o pedido de documento e os lembretes saem de `Fintria Documentos <docs@fintria.com.br>` (campo novo `remetenteDocumentos` no nó Configuração); o relatório mensal ao cliente continua em `bpo@` (`remetenteRotinas`). **Reimportar o fluxo 1** e cadastrar `docs@` em "Enviar e-mail como" na conta do SMTP.
 

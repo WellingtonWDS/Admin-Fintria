@@ -269,6 +269,33 @@ switch (b.type) {
       p('Obrigado!<br>' + esc(d.from || 'Equipe Fintria'));
     rodape = 'Você recebeu este e-mail porque é o contato da empresa na Fintria.';
     break;
+  case 'cliente.boasvindas':
+    destino = 'cliente';
+    de = 'remetenteDocumentos';
+    responder = d.inbox || '';
+    titulo = 'Bem-vindo à Fintria, ' + (d.company || '') + '! Seus próximos passos';
+    corpo = p(ola) + p('É um prazer ter a <b>' + esc(d.company) + '</b> como cliente da Fintria. A partir de agora, nossa equipe cuida do financeiro para você focar no crescimento do seu negócio.') +
+      '<h2 style="font-size:15px;margin:20px 0 8px;color:' + COR.primaria + '">Próximos passos</h2><ol style="margin:0 0 14px;padding-left:20px;line-height:1.6">' +
+      '<li>Envie os documentos abaixo em até <b>5 dias úteis</b>.</li><li>Nossa equipe entra em contato em até <b>48 horas</b> para combinar os acessos aos sistemas.</li>' +
+      (d.checkin ? '<li>Faremos uma conversa de acompanhamento em <b>' + dataBr(new Date(d.checkin).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })) + '</b>.</li>' : '') + '</ol>' +
+      ((d.documents || []).length ? '<h2 style="font-size:15px;margin:20px 0 8px;color:' + COR.primaria + '">Documentos necessários</h2><ul style="margin:0 0 14px;padding-left:20px;line-height:1.6">' + d.documents.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
+      p('É só <b>responder a este e-mail com os arquivos anexos</b>' + (d.inbox ? ' (ou enviar para ' + esc(d.inbox) + ')' : '') + '.') +
+      p('Até breve!<br>' + esc(d.from || 'Equipe Fintria'));
+    rodape = 'Você recebeu este e-mail porque é o contato da empresa na Fintria.';
+    break;
+  case 'handoff.enviada': {
+    const h = d.doc || {};
+    const linha = (rot, v) => (v ? '<b>' + esc(rot) + ':</b> ' + esc(v) + '<br>' : '');
+    const bloco = (rot, v) => (v ? p('<b>' + esc(rot) + '</b><br><span style="white-space:pre-wrap">' + esc(v) + '</span>') : '');
+    titulo = 'Novo cliente: ' + (d.company || '') + ' — ficha de handoff enviada';
+    corpo = p(ola) + p((d.by ? esc(d.by) + ' enviou' : 'Chegou') + ' a ficha de handoff da empresa <b>' + esc(d.company) + '</b>. O onboarding já pode começar.') +
+      p(linha('Pacote', h.pacote) + linha('Valor mensal', h.valorMensal ? moeda(h.valorMensal) : '') + linha('Vendedor', d.seller) +
+        linha('Contato', [h.decisorNome, h.decisorCargo, h.decisorEmail, h.decisorTelefone].filter(Boolean).join(' · ')) +
+        linha('Check-in D+7', d.checkin ? dataBr(d.checkin) + ' (já está na Agenda)' : '')) +
+      bloco('Dores do cliente', h.dores) + bloco('Expectativas para os primeiros 90 dias', h.expectativas) + bloco('Compromissos da venda', h.compromissos) +
+      botao(b.link, 'Abrir a implantação');
+    break;
+  }
   case 'cliente.relatorio':
     destino = 'cliente';
     de = 'remetenteRotinas';
@@ -484,7 +511,7 @@ const empresa = $('Procurar empresa: enviar').first().json;
 const cfg = $('Configuração').first().json;
 const binarios = $('Preparar e-mail').first().binary || {};
 const pastaEmpresa = String(empresa.driveUrl || '').match(/\/folders\/([A-Za-z0-9_-]+)/)?.[1];
-const pasta = pastaEmpresa || cfg.pastaRecebidos || 'root';
+const pasta = empresa.inboxFolder || pastaEmpresa || cfg.pastaRecebidos || 'root';
 const itens = Object.keys(binarios).map((k) => ({
   json: { pasta, nome: binarios[k].fileName || k, tamanho: Number(binarios[k].fileSize) || null, tipo: binarios[k].mimeType || '' },
   binary: { data: binarios[k] },
@@ -657,6 +684,69 @@ function fluxoContato() {
   ], { "Formulário recebido": [["Configuração"]], Configuração: [[c.nomes[0]]], ...c.ligacoes });
 }
 
+// ================================================= 7. Pasta do cliente no Drive ===
+// A cada 10 minutos: pede ao sistema as empresas com ficha de handoff enviada e sem pasta, cria
+// a pasta do cliente (dentro de pastaClientes) com as subpastas e devolve os ids. A subpasta
+// "10 - Recebidos por e-mail" passa a receber os anexos da caixa de recebimento (fluxo 3).
+function fluxoPastas() {
+  const f = "pastas";
+  const pedir = chamada(f, "Pedir pastas", 440, 300, '{ action: "driveJobs" }');
+  const gravar = chamada(f, "Gravar pasta", 2420, 300, "$json.retorno");
+  const subpastas = String.raw`// Uma subpasta por item (lista separada por ";" na Configuração).
+const raiz = $input.first().json.id;
+return String($('Configuração').first().json.subpastas || '').split(';').map((x) => x.trim()).filter(Boolean)
+  .map((nome) => ({ json: { nome, pai: raiz } }));
+`;
+  const retorno = String.raw`// Devolve ao sistema a pasta do cliente e a subpasta dos anexos recebidos por e-mail.
+const cfg = $('Configuração').first().json;
+const nomes = $('Listar subpastas').all().map((i) => i.json.nome);
+const criadas = $input.all();
+const k = nomes.indexOf(String(cfg.subpastaRecebidos || '').trim());
+return [{ json: { retorno: { action: 'driveDone', company: $('Uma empresa por vez').first().json.companyId, root: $('Criar pasta do cliente').first().json.id, inbox: k >= 0 && criadas[k] ? criadas[k].json.id : null } } }];
+`;
+  const pasta = (name, pos, nome, pai) =>
+    no(
+      f,
+      name,
+      "n8n-nodes-base.googleDrive",
+      3,
+      pos,
+      { resource: "folder", name: nome, driveId: { __rl: true, mode: "list", value: "My Drive" }, folderId: { __rl: true, mode: "id", value: pai }, options: {} },
+      { notes: "Credencial: Google Drive", notesInFlow: true },
+    );
+  const nos = [
+    no(f, "A cada 10 minutos", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 300], { rule: { interval: [{ field: "minutes", minutesInterval: 10 }] } }),
+    configuracao(f, [220, 300], [
+      ["sistema", SISTEMA],
+      ["pastaClientes", ""],
+      ["subpastas", "00 - Administrativo;01 - Contrato e Comercial;02 - Implantação e Onboarding;03 - Financeiro Operacional;04 - Bancos e Extratos;05 - Fiscal e Documentos;06 - Relatórios Gerenciais;07 - Reuniões e Atas;08 - Estratégico;09 - Encerrados / Arquivados;" + "10 - Recebidos por e-mail"],
+      ["subpastaRecebidos", "10 - Recebidos por e-mail"],
+    ]),
+    ...pedir.nos,
+    no(f, "Separar empresas", "n8n-nodes-base.code", 2, [1100, 300], { mode: "runOnceForAllItems", language: "javaScript", jsCode: "return ($input.first().json.jobs || []).map((j) => ({ json: j }));" }),
+    no(f, "Uma empresa por vez", "n8n-nodes-base.splitInBatches", 3, [1320, 300], { options: {} }),
+    pasta("Criar pasta do cliente", [1540, 400], "={{ $json.folderName }}", "={{ $('Configuração').first().json.pastaClientes || 'root' }}"),
+    no(f, "Listar subpastas", "n8n-nodes-base.code", 2, [1760, 400], { mode: "runOnceForAllItems", language: "javaScript", jsCode: subpastas }),
+    pasta("Criar subpasta", [1980, 400], "={{ $json.nome }}", "={{ $json.pai }}"),
+    no(f, "Montar retorno", "n8n-nodes-base.code", 2, [2200, 400], { mode: "runOnceForAllItems", language: "javaScript", jsCode: retorno }),
+    ...gravar.nos.map((n) => ({ ...n, position: [n.position[0], n.position[1] + 100] })),
+  ];
+  return fluxo("Fintria — Pasta do cliente no Drive", nos, {
+    "A cada 10 minutos": [["Configuração"]],
+    Configuração: [[pedir.nomes[0]]],
+    ...pedir.ligacoes,
+    [pedir.nomes[2]]: [["Separar empresas"]],
+    "Separar empresas": [["Uma empresa por vez"]],
+    "Uma empresa por vez": [[], ["Criar pasta do cliente"]],
+    "Criar pasta do cliente": [["Listar subpastas"]],
+    "Listar subpastas": [["Criar subpasta"]],
+    "Criar subpasta": [["Montar retorno"]],
+    "Montar retorno": [[gravar.nomes[0]]],
+    ...gravar.ligacoes,
+    [gravar.nomes[2]]: [["Uma empresa por vez"]],
+  });
+}
+
 // Nome do arquivo → texto do JSON (também usado pelo teste que confere se n8n/ está em dia).
 export function gerarFluxos() {
   const fluxos = {
@@ -666,6 +756,7 @@ export function gerarFluxos() {
     "4-reenviar-avisos.json": fluxoReenviar(),
     "5-lembretes-de-tempo.json": fluxoLembretes(),
     "6-formulario-de-contato.json": fluxoContato(),
+    "7-pasta-do-cliente.json": fluxoPastas(),
   };
   return Object.fromEntries(Object.entries(fluxos).map(([nome, f]) => [nome, `${JSON.stringify(f, null, 2)}\n`]));
 }

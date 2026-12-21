@@ -11,6 +11,7 @@ pasta [`n8n/`](../n8n):
 | `4-reenviar-avisos.json` | opcional: a cada 15 minutos manda os avisos que ficaram na fila (por exemplo, depois de o n8n ficar fora do ar) |
 | `5-lembretes-de-tempo.json` | nos dias úteis, a cada 15 minutos das 7h às 21h45, pede ao sistema os lembretes de tempo: o sistema envia na hora os avisos no navegador (Web Push) e devolve os e-mails de "fechar o dia" de quem pediu por e-mail, que o fluxo manda por e-mail |
 | `6-formulario-de-contato.json` | recebe o formulário de contato do site (webhook) e cria o **lead** no CRM, na etapa "Novo"; avisa os administradores e quem edita o CRM |
+| `7-pasta-do-cliente.json` | a cada 10 minutos pede ao sistema as empresas com **ficha de handoff enviada** e sem pasta no Drive, cria a pasta do cliente (ex.: `C - Padaria Ltda`) dentro de `pastaClientes` com as subpastas de `subpastas` e grava o link na empresa; os anexos que chegam por e-mail vão para a subpasta `subpastaRecebidos` |
 
 Tudo o que passa entre o n8n e o sistema é **assinado** com a chave `N8N_SECRET`. Sem assinatura
 válida, os dois lados recusam a mensagem. Os arquivos **não têm chaves nem senhas**: elas ficam
@@ -132,6 +133,9 @@ Para cada arquivo da pasta `n8n/`:
    - `pastaRecebidos` (só no fluxo 3): ID da pasta do Drive para anexos de e-mails **sem
      empresa** ou de empresas sem pasta cadastrada. O ID é o final do endereço da pasta:
      `https://drive.google.com/drive/folders/`**`ESTE-TRECHO`**. Vazio = raiz do Drive;
+   - `pastaClientes` (só no fluxo 7): ID da pasta do Drive onde nascem as pastas dos clientes
+     (ex.: a pasta "NAS"). Vazio = raiz do Drive. `subpastas`: nomes separados por `;`;
+     `subpastaRecebidos`: qual delas recebe os anexos dos e-mails (padrão `10 - Recebidos por e-mail`);
    - `marcarComoLido` (só no fluxo 3): `sim` marca como lido no Gmail os e-mails registrados.
      Padrão `não` (bom para uma caixa que alguém também lê); os ignorados nunca são marcados.
 4. Salve e clique em **Publish** (ou ative o fluxo, conforme a versão).
@@ -139,7 +143,8 @@ Para cada arquivo da pasta `n8n/`:
 Depois de publicar o fluxo 1, abra o nó **Sistema chama**, copie a **Production URL** e
 cadastre em `N8N_WEBHOOK_URL` na Vercel (refaça o deploy).
 
-Para os anexos irem para a pasta certa, preencha o **link da pasta no Drive** na ficha de cada
+Para os anexos irem para a pasta certa: empresas com a ficha de handoff enviada ganham a pasta
+pelo fluxo 7 (anexos na subpasta "10 - Recebidos por e-mail"); nas demais, preencha o **link da pasta no Drive** na ficha de cada
 empresa (Empresas › ficha › aba "Faturamento e links" › "Pasta no Google Drive"). O horário do resumo fica no primeiro nó do fluxo 2
 (`30 7 * * 1-5` = 7h30 de segunda a sexta, horário de Brasília).
 

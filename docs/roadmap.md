@@ -312,6 +312,19 @@ continua sendo o lugar da Base de Conhecimento (o sistema não copia nem substit
 - A definir com o responsável: quais bancos de dados e páginas entram, se a equipe também cria
   ou atualiza páginas a partir do sistema e se a busca fica no Início ou num módulo próprio.
 
+### ✅ Fase 19 — Ficha de handoff e pasta do cliente (migração 038)
+Objetivo: trazer para o sistema a ficha de handoff Comercial → Operações (antes no Google
+Formulários) e o fluxo de onboarding do n8n (antes com Notion).
+- Ficha no topo de Tarefas › empresa › Implantação, com sugestões do contrato assinado, do
+  contato principal e do plano; rascunho e envio; prazo de 2 dias úteis depois da assinatura.
+- Ao enviar: decisor e financeiro entram nos contatos da empresa, regime e segmento vazios são
+  preenchidos, check-in D+7 na Agenda do responsável principal, aviso à equipe e e-mail de
+  boas-vindas ao cliente (de `docs@`, com os documentos pedidos e resposta para `docs+chave@`).
+- Fluxo 7 do n8n cria a pasta do cliente no Drive com as subpastas 00 a 10, grava o link na
+  empresa e os anexos que chegam por e-mail vão para "10 - Recebidos por e-mail".
+- Fora por enquanto: análise por IA (score e risco) e as tarefas de onboarding no Notion (o
+  checklist de implantação faz esse papel; cadastre os itens em Tarefas › Configurações).
+
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
 IA, WhatsApp. Ideias para depois: controle das mensalidades a receber da própria Fintria (Pix e

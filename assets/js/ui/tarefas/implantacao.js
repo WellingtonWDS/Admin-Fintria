@@ -6,6 +6,7 @@ import { api } from "../../api.js";
 import { colocar, h, icon, toast } from "../../dom.js";
 import { descreverRepeticao, formatarDataCurta } from "../../shared/tarefas.js";
 import { campoSelect } from "../campos.js";
+import { cartaoHandoff } from "./handoff.js";
 
 const dataBr = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
 
@@ -26,7 +27,7 @@ function secao(titulo, dica, corpo) {
 export async function renderImplantacao(ctx, companyId) {
   const { area } = ctx;
   colocar(area, h("p", { class: "muted" }, "Carregando…"));
-  const d = await api(`/api/tasks?view=onboarding&company=${companyId}`);
+  const [d, ficha] = await Promise.all([api(`/api/tasks?view=onboarding&company=${companyId}`), cartaoHandoff(companyId, () => renderImplantacao(ctx, companyId))]);
   const o = d.onboarding;
   const lider = d.members.find((m) => m.lead)?.userId || null;
   const semModelos = !d.templatesWithService
@@ -54,6 +55,7 @@ export async function renderImplantacao(ctx, companyId) {
   if (!o || o.status !== "pendente") {
     colocar(
       area,
+      ficha,
       semModelos,
       h(
         "div",
@@ -104,6 +106,7 @@ export async function renderImplantacao(ctx, companyId) {
   const origem = o.contractNumber ? `contrato nº ${o.contractNumber}` : "preparada pelo plano da empresa";
   colocar(
     area,
+    ficha,
     h(
       "div",
       { class: "alert alert-warn" },

@@ -103,7 +103,7 @@ function linkDoAviso(origem, a) {
   if (a.type.startsWith("contrato.")) return `${origem}/#/m/contratos/${a.data.contractId}`;
   if (a.type.startsWith("crm.")) return `${origem}/#/m/crm/${a.data.leadId}`;
   if (a.type === "relatorio.mensal") return `${origem}/#/m/tarefas/relatorio-cliente`;
-  const aba = { "comunicacao.recebida": "/comunicacoes", "implantacao.pendente": "/implantacao", "checklist.atribuido": "/checklist" }[a.type] || "";
+  const aba = { "comunicacao.recebida": "/comunicacoes", "implantacao.pendente": "/implantacao", "checklist.atribuido": "/checklist", "handoff.enviada": "/implantacao" }[a.type] || "";
   return a.data?.companyId
     ? `${origem}/#/m/tarefas/empresa/${a.data.companyId}${aba}`
     : `${origem}/#/m/tarefas/comunicacoes`;

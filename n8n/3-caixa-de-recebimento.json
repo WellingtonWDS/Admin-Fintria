@@ -222,7 +222,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// Um item por anexo, já com a pasta do Drive. Sem anexos: um item \"semAnexos\".\nconst empresa = $('Procurar empresa: enviar').first().json;\nconst cfg = $('Configuração').first().json;\nconst binarios = $('Preparar e-mail').first().binary || {};\nconst pastaEmpresa = String(empresa.driveUrl || '').match(/\\/folders\\/([A-Za-z0-9_-]+)/)?.[1];\nconst pasta = pastaEmpresa || cfg.pastaRecebidos || 'root';\nconst itens = Object.keys(binarios).map((k) => ({\n  json: { pasta, nome: binarios[k].fileName || k, tamanho: Number(binarios[k].fileSize) || null, tipo: binarios[k].mimeType || '' },\n  binary: { data: binarios[k] },\n}));\nreturn itens.length ? itens : [{ json: { semAnexos: true } }];\n"
+        "jsCode": "// Um item por anexo, já com a pasta do Drive. Sem anexos: um item \"semAnexos\".\nconst empresa = $('Procurar empresa: enviar').first().json;\nconst cfg = $('Configuração').first().json;\nconst binarios = $('Preparar e-mail').first().binary || {};\nconst pastaEmpresa = String(empresa.driveUrl || '').match(/\\/folders\\/([A-Za-z0-9_-]+)/)?.[1];\nconst pasta = empresa.inboxFolder || pastaEmpresa || cfg.pastaRecebidos || 'root';\nconst itens = Object.keys(binarios).map((k) => ({\n  json: { pasta, nome: binarios[k].fileName || k, tamanho: Number(binarios[k].fileSize) || null, tipo: binarios[k].mimeType || '' },\n  binary: { data: binarios[k] },\n}));\nreturn itens.length ? itens : [{ json: { semAnexos: true } }];\n"
       }
     },
     {

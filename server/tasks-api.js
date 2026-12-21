@@ -11,6 +11,7 @@
 //      ?view=docContext&company=<id>                                     contato e caixa da empresa (pedido de documento)
 //      ?view=clientReports&month=AAAA-MM                                 relatórios ao cliente do mês (Fase 16)
 //      ?view=clientReport&company=<id>&month=AAAA-MM                     relatório da empresa + números atualizados
+//      ?view=handoff&company=<id>                                        ficha de handoff (Fase 19)
 // POST {action:"task", company, routine, key, op, value} | {action:"completeMany", items} |
 //      {action:"saveRoutines", company, revision, doc} | {action:"addTask", company, task} |
 //      {action:"saveConfig", revision, doc} | {action:"checklistSave", company, id?, item} |
@@ -18,7 +19,8 @@
 //      {action:"checklistApply", company} |
 //      {action:"onboardingPrepare", company} | {action:"onboardingFinish", id, routines, checklist, leaving} |
 //      {action:"docRequest", company, routine, key, item, message, recipient} | {action:"docClose", id, received} |
-//      {action:"reportSave"|"reportSend", company, month, revision, highlights, recipient}
+//      {action:"reportSave"|"reportSend", company, month, revision, highlights, recipient} |
+//      {action:"handoffSave", company, revision, doc, submit} | {action:"handoffWelcome", company}
 import { createDb } from "./db.js";
 import { listarReaberturas, relatorioChecklists, relatorioTarefas } from "../assets/js/shared/relatorios.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
@@ -26,6 +28,7 @@ import { enderecoRecebimento, mensagemN8n, webhookConfigurado } from "./n8n.js";
 import { novoToken, origemDe } from "./proposals-api.js";
 import { marcarPedidos, proximoLembrete, resumoMensal } from "../assets/js/shared/relatorio-cliente.js";
 import { emailValido, texto } from "../assets/js/shared/propostas.js";
+import { listaDocumentos, validarHandoff } from "../assets/js/shared/handoff.js";
 import { requestSession } from "./session.js";
 import {
   criarCalendario,
@@ -110,6 +113,24 @@ export function mensagemDocumento(env, p, lembrete) {
   };
 }
 
+// E-mail de boas-vindas ao cliente (ficha de handoff enviada): documentos pedidos, check-in D+7 e
+// resposta para a caixa da empresa (docs+chave@…).
+export function mensagemBoasVindas(env, g) {
+  const d = g.handoff.doc;
+  return {
+    type: "cliente.boasvindas",
+    recipient: { name: d.decisorNome || g.company.name, email: d.decisorEmail },
+    data: {
+      company: g.company.name,
+      documents: listaDocumentos(d.docsBoasVindas),
+      checkin: g.handoff.checkin?.startsAt || null,
+      inbox: enderecoRecebimento(env, g.company.inboxKey),
+      from: g.team.find((p) => p.id === d.vendedorId)?.name || null,
+    },
+    link: null,
+  };
+}
+
 export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
   return async (request) => {
     try {
@@ -183,6 +204,11 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
           return json(await rpc("onboarding_get", { p_company: company }));
         }
         if (view === "onboardings") return json({ items: await rpc("onboarding_list") });
+        if (view === "handoff") {
+          if (!company) throw new HttpError("Empresa inválida.", 400);
+          const g = await rpc("handoff_get", { p_company: company });
+          return json({ ...g, inbox: enderecoRecebimento(env, g.company.inboxKey), emailReady: webhookConfigurado(env) });
+        }
         if (view === "docContext") {
           if (!company) throw new HttpError("Empresa inválida.", 400);
           const c = await rpc("doc_request_context", { p_company: company });
@@ -379,6 +405,32 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
           throw new HttpError("O n8n não confirmou o envio do e-mail. Tente de novo ou use o texto para WhatsApp.", 503);
         }
         return json({ request: pedido, inbox: enderecoRecebimento(env, pedido.inboxKey) }, 201);
+      }
+      if (body.action === "handoffSave" || body.action === "handoffWelcome") {
+        const company = uuid(body.company);
+        // Boas-vindas: só depois de o n8n confirmar o e-mail fica registrado; falha não desfaz a ficha.
+        const boasVindas = async () => {
+          const g = await rpc("handoff_get", { p_company: company });
+          if (g.handoff?.status !== "enviada" || !g.handoff.doc.decisorEmail) throw new HttpError("Envie a ficha (com o e-mail do decisor) antes das boas-vindas.", 409);
+          if (!(await mensagemN8n({ env, fetchImpl, now }, mensagemBoasVindas(env, g)))) return null;
+          return rpc("handoff_welcome_sent", { p_company: company });
+        };
+        if (body.action === "handoffWelcome") {
+          if (!webhookConfigurado(env)) throw new HttpError("Envio de e-mail indisponível: a integração com o n8n não está configurada.", 503);
+          const h = await boasVindas();
+          if (!h) throw new HttpError("O n8n não confirmou o envio. Tente de novo em instantes.", 503);
+          return json({ handoff: h });
+        }
+        const submit = body.submit === true;
+        const doc = validar((x) => validarHandoff(x, { enviar: submit }), body.doc);
+        const r = await rpc("handoff_save", { p_company: company, p_revision: revisao(body.revision, true), p_doc: doc, p_submit: submit });
+        let welcome = null;
+        if (r.first && doc.decisorEmail && webhookConfigurado(env)) {
+          const h = await boasVindas().catch(() => null);
+          welcome = !!h;
+          if (h) r.handoff = h;
+        }
+        return json({ handoff: r.handoff, first: r.first, welcome });
       }
       if (body.action === "docClose") return json({ request: await rpc("doc_request_close", { p_id: uuid(body.id, "Pedido"), p_received: body.received === true }) });
       if (body.action === "reportSave" || body.action === "reportSend") {

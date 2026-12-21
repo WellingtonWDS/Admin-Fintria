@@ -1261,3 +1261,5 @@ dialog:has(.dialog-revisao) { width: min(1080px, calc(100vw - 32px)); }
 .crm-bar { display: block; width: 100%; min-width: 60px; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .crm-bar > span { display: block; height: 100%; background: var(--brand-600); }
 @media (max-width: 900px) { .crm-detail, .crm-two { grid-template-columns: 1fr; } }
+.handoff-sec { border: 0; padding: 0; margin: 0; min-width: 0; }
+.handoff-sec legend { padding: 0; margin-bottom: 8px; color: var(--fintria-primaria); }

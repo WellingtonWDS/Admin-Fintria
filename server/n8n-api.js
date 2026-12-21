@@ -10,6 +10,8 @@
 //                                              formulário de contato: cria o lead no CRM (e-mail repetido em 1 h = o mesmo lead;
 //                                              limites contra robôs na migração 032; armadilha preenchida = ignorado)
 //      {action:"flush"}                        envia os avisos que ficaram na fila
+//      {action:"driveJobs"}                    empresas com ficha de handoff enviada e sem pasta no Drive (fluxo 7)
+//      {action:"driveDone", company, root, inbox}  pasta criada: grava o link na empresa e a subpasta dos anexos
 //      {action:"reminders"}                    lembretes de tempo devidos agora: envia os avisos no navegador
 //                                              e devolve os e-mails de "fechar o dia" para o n8n enviar; em dia útil,
 //                                              a partir das 9h, manda os lembretes de documento ao cliente e, na
@@ -119,6 +121,13 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now, relog
       }
 
       if (body.action === "flush") return json(await enviarAvisos(deps, 50));
+      if (body.action === "driveJobs") return json({ jobs: await int("int_drive_jobs", {}) });
+      if (body.action === "driveDone") {
+        const id = (v) => (typeof v === "string" && /^[A-Za-z0-9_-]{10,200}$/.test(v) ? v : null);
+        const company = typeof body.company === "string" && /^[0-9a-f-]{36}$/i.test(body.company) ? body.company : null;
+        if (!company || !id(body.root) || (body.inbox && !id(body.inbox))) throw new HttpError("Dados da pasta inválidos.", 400);
+        return json(await int("int_drive_done", { p_company: company, p_root: body.root, p_inbox: body.inbox || null }));
+      }
 
       if (body.action === "reminders") {
         const cfg = await int("int_reminders_config");
