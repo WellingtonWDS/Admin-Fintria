@@ -60,6 +60,7 @@ export const ARTIGOS = [
     duvidas: [
       ["Fechei a aba sem parar. Perdi o tempo?", "Não. O cronômetro continua no servidor e aparece de novo quando você volta."],
       ["Esqueci o cronômetro ligado a noite toda.", "O sistema encerra sessões esquecidas e marca para revisão. Corrija o horário em Tarefas › Tempo › Registros e relatórios."],
+      ["Não acho a tarefa ao ligar o cronômetro.", "O cronômetro, o \"Quanto levou?\", o Fechar o dia e o aplicativo de tempo só mostram tarefas do seu setor, de \"Todos os setores\" ou em que você é o responsável. Escolha só a empresa ou peça ao gestor para ajustar o setor."],
       ["Concluí uma tarefa sem cronômetro.", "O sistema pergunta \"Quanto levou?\". Escolha 5, 15, 30 ou 60 minutos ou digite outro valor."],
     ],
   },
