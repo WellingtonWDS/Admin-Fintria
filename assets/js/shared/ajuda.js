@@ -113,11 +113,13 @@ export const ARTIGOS = [
     resumo: "O custo da hora é a base de todos os preços: soma os gastos da operação, salários, 13º e férias, e divide pelas horas produtivas.",
     passos: [
       "Abra Precificação › Custo da hora.",
-      "Lance os custos fixos e a equipe (marque \"13º e férias\" para quem é CLT).",
+      "Lance os custos fixos e a equipe. Na coluna \"13º e férias\", marque os salários CLT (pró-labore fica desmarcado).",
+      "No bloco \"13º e férias da equipe\", confira os percentuais: 13º (8,33%), 1/3 de férias (2,78%) e encargos (8% de FGTS).",
       "Confira o custo da hora e a margem. Ele é usado nas tabelas, no simulador e na rentabilidade.",
     ],
     duvidas: [
       ["Só vejo o resultado, sem os itens.", "Seu acesso à Precificação é de leitura: por segurança, salários e margens ficam ocultos."],
+      ["Preciso cobrar honorário extra no fim do ano por causa do 13º?", "Não. O 13º e as férias já entram no custo da hora e, com ele, em todos os preços. A tela mostra quanto se acumula em 12 meses."],
     ],
   },
   {
@@ -128,14 +130,36 @@ export const ARTIGOS = [
     rota: "#/m/precificacao/simulador",
     resumo: "As tabelas definem os planos (serviços e tempo de cada um). O simulador calcula o preço de cada plano para o cliente a partir do diagnóstico.",
     passos: [
-      "Em Tabelas de preço, crie a tabela e os planos com os serviços e o tempo previsto.",
+      "Em Tabelas de preço, crie a tabela. Em \"Dados da tabela\", escolha a \"Modalidade de cobrança\": Mensal (honorário recorrente) ou Projeto (valor único).",
+      "Em \"Planos e serviços\", monte os planos com os serviços e o tempo previsto.",
       "Use o botão \"medido\" de cada serviço para preencher com o tempo real registrado.",
-      "No Simulador, responda o diagnóstico do cliente e veja preço, preço mínimo, margem e implantação de cada plano.",
-      "Em \"Simular outro preço\", teste um valor diferente e veja a margem mudar.",
+      "No Simulador, responda o diagnóstico do cliente e veja o preço e a implantação de cada plano.",
+      "Embaixo do preço aparece \"Mínimo R$ X · margem Y%\". Em \"Simular outro preço (R$)\", teste um valor e veja hora efetiva, margem e lucro mudarem. Nada é salvo nem aparece ao cliente.",
     ],
     duvidas: [
       ["Qual a diferença entre tabela mensal e de projeto?", "Na mensal o preço é por mês; na de projeto é um valor único, sem implantação."],
+      ["Um critério deve ser cobrado só uma vez (ex.: meses em atraso para pôr em dia).", "No critério, escolha \"Cobrança: Na implantação (uma vez)\". Assim ele soma só na implantação."],
       ["De onde vem o tempo real?", "Do tempo registrado nas tarefas ligadas a cada serviço. Veja em Precificação › Tempo real."],
+    ],
+  },
+
+  {
+    id: "precificacao-implantacao",
+    grupo: "precificacao",
+    titulo: "Valor de implantação (cobrança única)",
+    caminho: "Precificação › Tabelas de preço › (tabela) › Planos e serviços › Implantação",
+    rota: "#/m/precificacao/tabelas",
+    resumo: "A implantação é cobrada uma vez, no início. Ela sai da tabela de preço, como a mensalidade.",
+    passos: [
+      "Abra Precificação › Tabelas de preço e a tabela desejada.",
+      "Em \"Planos e serviços\", na parte Implantação de cada plano, preencha um ou mais campos (eles se somam): tempo da implantação (h:mm), valor fixo (R$) e % da mensalidade (100 = uma mensalidade).",
+      "No Simulador, cada plano mostra \"Implantação: R$ X (uma vez)\" com o detalhe de cada parte.",
+      "Na proposta, o campo \"Implantação oferecida (R$)\" vazio usa o valor calculado; 0 deixa a implantação isenta.",
+    ],
+    duvidas: [
+      ["O que o cliente vê?", "\"+ implantação de R$ X (cobrança única)\" ou \"Implantação isenta\"."],
+      ["E no contrato?", "O contrato gerado da proposta já vem com o valor de implantação (implantação do plano + serviços avulsos)."],
+      ["Tabela de projeto tem implantação?", "Não. Em projeto o preço é único e a implantação fica escondida."],
     ],
   },
 
@@ -170,7 +194,8 @@ export const ARTIGOS = [
     resumo: "A proposta usa a tabela de preço e o diagnóstico do cliente. O cliente recebe um link para escolher o plano.",
     passos: [
       "Clique em \"Nova proposta\" (ou em \"Criar proposta\" no lead do CRM).",
-      "Escolha a tabela, responda o diagnóstico e revise os planos e a implantação.",
+      "Escolha a tabela, responda o diagnóstico e revise os planos. Cada plano mostra \"Mínimo · margem\" e, embaixo de \"Preço oferecido\", a \"Margem neste preço\" (só a equipe vê).",
+      "Ajuste a \"Implantação oferecida (R$)\" se precisar: vazio usa o valor calculado; 0 deixa isenta.",
       "Envie ao cliente e use \"Copiar link\" se quiser mandar por outro canal.",
       "Use \"Ver como o cliente\" para conferir a página que ele vai ver.",
     ],
@@ -190,13 +215,18 @@ export const ARTIGOS = [
     resumo: "O contrato sai do modelo com os dados da empresa e da proposta. O cliente assina pelo link, confirmando com um código enviado por e-mail.",
     passos: [
       "Em Contratos, clique em \"Novo contrato\" (ou crie a partir da proposta aceita).",
-      "Confira os dados, o valor e o modelo, e clique em \"Enviar para assinatura\".",
-      "Acompanhe a situação na lista. \"Ver como o cliente\" mostra a página de assinatura.",
-      "Assinado, a empresa fica ativa com a mensalidade e a implantação começa em Tarefas.",
+      "Escolha o modelo. Se o cliente tem CPF, o sistema troca sozinho para o modelo de pessoa física.",
+      "Na etapa \"Plano e condições\", escolha a cobrança: Mensal ou Projeto (valor do projeto e parcelas, cada uma vencendo na assinatura, após a aceitação de uma etapa ou numa data).",
+      "Clique em \"Enviar para assinatura\". O cliente recebe o link, pede um código de 6 números, informa nome e CPF e aceita; depois recebe por e-mail a cópia com o registro do aceite.",
+      "Assinado: o contrato mensal vira a mensalidade da empresa; projeto e implantação viram receitas avulsas na Rentabilidade, e a implantação começa em Tarefas.",
     ],
     duvidas: [
       ["O cliente não recebeu o código.", "Peça para olhar o spam. O código vale 30 minutos e pode ser reenviado algumas vezes por hora."],
-      ["Quem edita os modelos?", "Só o administrador, em Contratos › Modelos e Dados da contratada."],
+      ["Quem edita os modelos?", "Só o administrador, em Contratos › Modelos e Dados da contratada (onde fica também o prazo de pagamento, padrão 15 dias)."],
+      ["Como provo a assinatura?", "No fim do contrato fica o registro de assinatura: envio, link aberto, código, aceite e cópia, com os códigos de verificação. Use \"Reenviar cópia ao cliente\" se ele pedir."],
+      ["Uma parcela do projeto depende de etapa.", "Quando a etapa for entregue, clique em \"Etapa N entregue e aceita\" no contrato assinado: só então a parcela entra na Rentabilidade."],
+      ["Como imprimo ou salvo em PDF?", "Use \"Imprimir / PDF\" no contrato. Sai com o logotipo e a marca d'água da Fintria, sem cabeçalho do navegador."],
+      ["Não vejo os valores do contrato.", "Seu acesso a Contratos é de leitura: valores e texto ficam ocultos."],
     ],
   },
   {
@@ -227,10 +257,13 @@ export const ARTIGOS = [
     passos: [
       "Abra Contratos › Reajustes e projetos.",
       "Informe o índice do período (IPCA) e confira o novo valor.",
-      "Clique em \"Gerar aditivo e registrar\": a nova mensalidade vale a partir do mês da data-base e o cliente é avisado por e-mail.",
+      "Clique em \"Gerar aditivo e registrar\" (com a opção de mandar o aditivo por e-mail ao cliente): a nova mensalidade vale a partir do mês do aniversário.",
       "Se o reajuste foi combinado de outro jeito, use \"Tratado fora do sistema\".",
     ],
-    duvidas: [["Onde vejo os reajustes pendentes?", "Também aparecem no Início, no quadro de reajustes."]],
+    duvidas: [
+      ["Onde vejo os reajustes pendentes?", "Também aparecem no Início, em \"Reajustes a fazer\"."],
+      ["O que mais aparece nessa aba?", "Projetos que terminam em 30 dias e parcelas aguardando a entrega de uma etapa."],
+    ],
   },
 
   // ------------------------------------------------------------------------ Tarefas ---
