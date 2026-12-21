@@ -48,7 +48,8 @@ before(async () => {
   ana = await usuario("ana@teste.local", [{ key: "tarefas", access: "write" }], { role: "operador", scope: "all", monthlyHours: 160 });
   curioso = await usuario("curioso@teste.local", [{ key: "rentabilidade", access: "read" }]);
   setup = (await vend.request("/api/contracts?setup=1")).data;
-  const s = await vend.request("/api/contracts", {
+  // Dados da contratada: só o administrador altera (migração 042).
+  const s = await admin.request("/api/contracts", {
     action: "settings",
     revision: setup.settings.revision,
     doc: { legalName: "Fintria - Finanças Inteligentes Ltda", document: "11.444.777/0001-61", address: "Rua A, 1, Centro, Curitiba/PR", representative: "Responsável", city: "Curitiba", forum: "Curitiba/PR", email: "" },

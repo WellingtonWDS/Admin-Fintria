@@ -434,7 +434,7 @@ async function indicadores({ area }) {
         indicador("Ganhos", String(r.ganhos), `${r.perdidos} ${r.perdidos === 1 ? "perdido" : "perdidos"}`),
         indicador("Conversão", pct(r.conversaoPct), "ganhos ÷ leads do período", true),
         indicador("Tempo médio até fechar", r.tempoMedioDias === null ? "—" : `${formatarNumero(r.tempoMedioDias, 0)} dias`, "dos ganhos"),
-        indicador("Em negociação agora", formatarMoeda(r.valorEmNegociacao), `${r.emNegociacao} ${r.emNegociacao === 1 ? "lead" : "leads"} com proposta ou em negociação`),
+        indicador("Em negociação agora", dados.canEdit ? formatarMoeda(r.valorEmNegociacao) : String(r.emNegociacao), `${r.emNegociacao} ${r.emNegociacao === 1 ? "lead" : "leads"} com proposta ou em negociação`),
       ),
       h(
         "div",

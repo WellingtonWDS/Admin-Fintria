@@ -128,6 +128,7 @@ export function createContractsHandler({ env, fetchImpl = fetch, now = Date.now 
 
       if (body.action === "fromProposal") {
         const p = await rpc("proposal_get", { p_id: uuid(body.proposal, "Proposta") });
+        if (p.valuesHidden) throw new HttpError("Para criar o contrato pela proposta é preciso editar Propostas.", 403);
         const plano = planoDaProposta(p);
         const setup = await rpc("contract_setup");
         const base = contratoVazio();

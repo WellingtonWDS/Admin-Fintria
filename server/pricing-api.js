@@ -7,7 +7,7 @@
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
 import { readSession } from "./session.js";
-import { validarCustos, validarTabela } from "../assets/js/shared/precificacao.js";
+import { resumirCustos, validarCustos, validarTabela } from "../assets/js/shared/precificacao.js";
 import { hojeBrasil } from "../assets/js/shared/tarefas.js";
 import { lerMes, periodoPadrao, tempoPorServico } from "../assets/js/shared/tempo-servico.js";
 
@@ -63,11 +63,22 @@ export function createPricingHandler({ env, fetchImpl = fetch, now = Date.now })
           const entity = history === "costs" ? "costs" : "table";
           return json({ history: await rpc("pricing_history", { p_entity: entity, p_entity_id: history }) });
         }
-        return json(await rpc("pricing_overview"));
+        const geral = await rpc("pricing_overview");
+        // Quem só vê a Precificação não recebe os itens de custo (salários), só o resultado.
+        if (!geral.canEdit && geral.costs?.doc) {
+          try {
+            geral.costs.doc = resumirCustos(geral.costs.doc);
+          } catch {
+            geral.costs.doc = null;
+          }
+        }
+        return json(geral);
       }
 
       if (body.action === "saveCosts") {
-        const r = await rpc("pricing_save_costs", { p_revision: revisao(body.revision), p_doc: validar(validarCustos, body.doc) });
+        const doc = validar(validarCustos, body.doc);
+        if (doc.resumo) throw new HttpError("Estes são os custos resumidos: só quem edita a Precificação altera os custos.", 400);
+        const r = await rpc("pricing_save_costs", { p_revision: revisao(body.revision), p_doc: doc });
         return json(r);
       }
       if (body.action === "saveTable") {

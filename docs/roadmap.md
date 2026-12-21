@@ -339,6 +339,13 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
 - No cadastro do usuário, o perfil define os módulos; "Personalizado" escolhe um a um.
 - Alterar um perfil atualiza todos os usuários com ele; excluir deixa-os como Personalizado,
   com os mesmos módulos. Administrador continua acessando tudo.
+- Ajustes da migração 042 (telas nos módulos certos):
+  - Ficha de handoff no contrato assinado (Contratos); a Implantação só consulta, sem o valor.
+  - Capacidade da equipe em Tarefas › Tempo (gestores de Tarefas e quem tem a Rentabilidade).
+  - Valores de fechamento só para quem edita Propostas, Contratos e CRM.
+  - Precificação em modo ver: só o resultado do Custo da hora (sem itens, salários e margens).
+  - Dados da contratada e modelos de contrato: só o administrador.
+  - Todos têm Tarefas. A seguir: "Setor" na tarefa, para cada pessoa ver só as do seu setor.
 
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createDevServer } from "../../scripts/serve.js";
 import { client, startDb } from "../helpers/db-harness.mjs";
+import { calcularHora, validarCustos } from "../../assets/js/shared/precificacao.js";
 
 let db, server, base, admin;
 const SENHA = "Provisoria123";
@@ -64,8 +65,9 @@ describe("precificação", () => {
       assert.equal((await c.request(`/api/pricing?table=${tabelaId}`)).status, 200);
     }
     const custos = (await leitor.request("/api/pricing")).data.costs;
-    assert.equal((await leitor.request("/api/pricing", { action: "saveCosts", revision: custos.revision, doc: custos.doc })).status, 403);
-    assert.equal((await propostas.request("/api/pricing", { action: "saveCosts", revision: custos.revision, doc: custos.doc })).status, 403);
+    const completo = (await editor.request("/api/pricing")).data.costs.doc;
+    assert.equal((await leitor.request("/api/pricing", { action: "saveCosts", revision: custos.revision, doc: completo })).status, 403);
+    assert.equal((await propostas.request("/api/pricing", { action: "saveCosts", revision: custos.revision, doc: completo })).status, 403);
     assert.equal((await editor.request("/api/pricing")).data.canEdit, true);
   });
 
@@ -79,6 +81,15 @@ describe("precificação", () => {
     assert.equal(depois.doc.itens[0].valor, 1000.5);
     assert.equal(depois.doc.faturavelPct, 75);
     assert.equal(depois.updatedBy, "editor@teste.local");
+    // Quem só vê recebe os custos resumidos: sem itens (salários) nem margens, e o mesmo resultado.
+    for (const c of [leitor, propostas]) {
+      const resumido = (await c.request("/api/pricing")).data.costs.doc;
+      assert.deepEqual(resumido.itens, []);
+      assert.equal(resumido.margemLucroPct, 0);
+      assert.ok(!JSON.stringify(resumido).includes("Aluguel"));
+      assert.equal(resumido.resumo.horaVenda, calcularHora(validarCustos(depois.doc)).horaVenda);
+      assert.equal((await c.request("/api/pricing", { action: "saveCosts", revision: 2, doc: resumido })).status, 400);
+    }
     // Outra pessoa com a versão antiga.
     assert.equal((await admin.request("/api/pricing", { action: "saveCosts", revision: atual.revision, doc })).status, 409);
     const invalido = await editor.request("/api/pricing", { action: "saveCosts", revision: 2, doc: { ...doc, faturavelPct: 0 } });

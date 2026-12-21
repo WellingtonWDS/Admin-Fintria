@@ -1,4 +1,5 @@
-// Ficha de handoff Comercial → Operações (Fase 19), no topo da aba Implantação da empresa.
+// Ficha de handoff Comercial → Operações (Fase 19). Preenchida no contrato assinado (Contratos);
+// a aba Implantação da empresa mostra a mesma ficha para consulta.
 // Enviar a ficha: contatos entram na empresa, check-in D+7 na Agenda, aviso à equipe, e-mail de
 // boas-vindas ao cliente (n8n) e, pelo fluxo 7, a pasta do cliente no Drive.
 import { api } from "../../api.js";
@@ -109,7 +110,7 @@ export async function cartaoHandoff(companyId, aoMudar) {
     ),
     h("p", { class: "muted small" }, "* obrigatório para enviar. O rascunho pode ficar incompleto."),
     ro
-      ? h("p", { class: "muted small" }, "Só quem edita Tarefas preenche a ficha.")
+      ? h("p", { class: "muted small" }, "Quem edita Contratos preenche a ficha, no contrato assinado.")
       : h(
           "div",
           { class: "row" },
@@ -152,7 +153,10 @@ export async function cartaoHandoff(companyId, aoMudar) {
         { class: "alert alert-warn" },
         f ? "Rascunho salvo" : "Ficha ainda não preenchida",
         d.signedAt ? ` · prazo: ${dataBr(prazo(d.signedAt))} (${PRAZO_DIAS_UTEIS} dias úteis depois da assinatura).` : ".",
+        ro ? " O Comercial preenche no contrato assinado." : null,
       );
+  // Só consulta e ainda sem ficha: o formulário vazio não ajuda.
+  if (ro && !f) form.hidden = true;
 
   colocar(
     caixa,

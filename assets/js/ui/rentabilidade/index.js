@@ -4,7 +4,6 @@
 import { api } from "../../api.js";
 import { colocar, h, toast } from "../../dom.js";
 import { rotuloMesLongo, somarMeses } from "../../shared/rentabilidade.js";
-import { renderCapacidade } from "./capacidade.js";
 import { renderMes } from "./mes.js";
 import { renderRevisao } from "./revisao.js";
 import { renderSimulador } from "./simulador.js";
@@ -16,7 +15,6 @@ const ABAS = [
   ["tendencia", "Tendência e indicadores"],
   ["revisar", "Revisar planos"],
   ["simulador", "Simulador"],
-  ["capacidade", "Capacidade"],
 ];
 
 export async function renderRentabilidade(ctx) {
@@ -29,6 +27,8 @@ export async function renderRentabilidade(ctx) {
     }
   })();
   const [abaRota] = ctx.rota || [];
+  // A Capacidade foi para Tarefas; o endereço antigo continua funcionando.
+  if (abaRota === "capacidade") return location.replace("#/m/tarefas/capacidade");
   const aba = ABAS.some(([k]) => k === abaRota) ? abaRota : ABAS.some(([k]) => k === guardado.aba) ? guardado.aba : "mes";
   const estado = { mes: sessionStorage.getItem(`${CHAVE}.mes`), admin: !!guardado.admin, inativas: !!guardado.inativas, aba };
   const guardar = () => {
@@ -92,7 +92,7 @@ export async function renderRentabilidade(ctx) {
       h(
         "div",
         { class: "row" },
-        interruptor("admin", "Incluir horas do admin", "Conta o tempo apontado por administradores no valor do minuto e na capacidade."),
+        interruptor("admin", "Incluir horas do admin", "Conta o tempo apontado por administradores no valor do minuto."),
         interruptor("inativas", "Incluir empresas suspensas/encerradas", "Considera a receita e o tempo de empresas que não estão ativas."),
       ),
     );
@@ -100,7 +100,6 @@ export async function renderRentabilidade(ctx) {
     if (estado.aba === "tendencia") return renderTendencia(c);
     if (estado.aba === "revisar") return renderRevisao(c);
     if (estado.aba === "simulador") return renderSimulador(c);
-    if (estado.aba === "capacidade") return renderCapacidade(c);
     return renderMes(c);
   }
 

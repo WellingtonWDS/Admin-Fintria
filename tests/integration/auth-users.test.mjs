@@ -169,7 +169,7 @@ describe("login, sessão e usuários", () => {
     assert.ok(ger.modules.every((m) => m.access === "write"));
     const com = l.profiles.find((p) => p.name === "Comercial");
     const chaves = (lista) => lista.map((m) => `${m.key}:${m.access}`);
-    assert.deepEqual(chaves(com.modules), ["empresas:read", "precificacao:read", "crm:write", "propostas:write", "contratos:write", "agenda:write"]);
+    assert.deepEqual(chaves(com.modules), ["empresas:read", "precificacao:read", "crm:write", "propostas:write", "contratos:write", "tarefas:write", "agenda:write"]);
 
     // Usuário com perfil: os módulos vêm do perfil, mesmo que a lista enviada seja outra.
     let atual = l.users.find((x) => x.id === userId);

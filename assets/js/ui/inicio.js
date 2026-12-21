@@ -51,7 +51,7 @@ export function renderInicio({ user, page }) {
   if (tem("tarefas")) blocoTarefas(kpis, paineis);
   if (tem("agenda")) blocoAgenda(kpis, paineis, hoje);
   if (tem("propostas") || tem("contratos")) blocoVendas(kpis, paineis, tem("propostas"), tem("contratos"));
-  if (tem("contratos")) blocoContratos(kpis, paineis);
+  if (escreve("contratos")) blocoContratos(kpis, paineis); // reajustes e parcelas trazem valores
   if (tem("tarefas")) blocoComunicacoes(kpis, paineis);
   if (tem("empresas")) blocoEmpresas(kpis);
   if (!kpis.children.length) kpis.remove();

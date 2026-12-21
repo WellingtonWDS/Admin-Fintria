@@ -9,11 +9,11 @@ import {
   TIPOS_AUSENCIA,
   simular,
 } from "../../shared/capacidade.js";
-import { rotuloMesLongo } from "../../shared/rentabilidade.js";
+import { rotuloMesLongo, somarMeses } from "../../shared/rentabilidade.js";
 import { campoSelect, rotulo } from "../campos.js";
 import { indicador } from "../comum.js";
 import { dataBr } from "../documentos.js";
-import { horas, pct } from "./mes.js";
+import { horas, pct } from "../rentabilidade/mes.js";
 
 const barra = (p) =>
   h(
@@ -23,23 +23,39 @@ const barra = (p) =>
   );
 const tipoDe = (k) => TIPOS_AUSENCIA.find(([x]) => x === k)?.[1] || k;
 
-export async function renderCapacidade(ctx) {
-  const { area, dados: base } = ctx;
+// Em Tarefas › Capacidade (#/m/tarefas/capacidade[/<AAAA-MM>]); só gestores e quem vê a Rentabilidade.
+export async function renderCapacidade(ctx, mes) {
+  const { area } = ctx;
   let d;
   try {
-    d = await api(
-      `/api/profit?view=capacity&month=${base.month.slice(0, 7)}${ctx.admin ? "&admin=1" : ""}`,
-    );
+    d = await api(`/api/profit?view=capacity${/^\d{4}-\d{2}$/.test(mes || "") ? `&month=${mes}` : ""}${ctx.admin ? "&admin=1" : ""}`);
   } catch (e) {
-    return toast(e.message, "error");
+    return colocar(area, h("div", { class: "card" }, h("div", { class: "card-body" }, h("p", { class: "muted" }, e.message))));
   }
   const cap = d.capacity;
   const t = cap.total;
-  const recarregar = () => renderCapacidade(ctx);
+  const recarregar = () => renderCapacidade(ctx, d.month.slice(0, 7));
+  const irMes = (n) => `#/m/tarefas/capacidade/${somarMeses(d.month, n).slice(0, 7)}`;
+  const admin = h("input", { type: "checkbox", checked: !!ctx.admin });
+  admin.addEventListener("change", () => renderCapacidade({ ...ctx, admin: admin.checked }, d.month.slice(0, 7)));
+  const barraMes = h(
+    "div",
+    { class: "rent-bar" },
+    h(
+      "div",
+      { class: "row nowrap" },
+      h("a", { class: "btn btn-sm", href: irMes(-1), "aria-label": "Mês anterior" }, "‹"),
+      h("strong", { class: "date-title" }, rotuloMesLongo(d.month)),
+      h("a", { class: "btn btn-sm", href: irMes(1), "aria-label": "Próximo mês" }, "›"),
+      d.month !== `${d.today.slice(0, 7)}-01` ? h("a", { class: "btn btn-sm btn-ghost", href: "#/m/tarefas/capacidade" }, "Mês atual") : null,
+    ),
+    h("label", { class: "switch small", title: "Conta o tempo apontado por administradores na carga real." }, admin, "Incluir horas do admin"),
+  );
   const nomeDe = new Map(d.people.map((p) => [p.id, p.name]));
 
   colocar(
     area,
+    barraMes,
     h(
       "div",
       { class: "kpi-row" },

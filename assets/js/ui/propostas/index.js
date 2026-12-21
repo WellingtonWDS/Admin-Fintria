@@ -91,7 +91,7 @@ async function lista({ area }) {
                 h("td", {}, h("a", { href: `#/m/propostas/${p.id}` }, String(p.number))),
                 h("td", {}, h("strong", {}, p.client.tradeName || p.client.legalName), p.company ? h("span", { class: "hint" }, `Empresa: ${p.company}`) : null),
                 h("td", {}, badgeSituacao(SITUACOES_PROPOSTA, p.status, p.expired ? "vencida" : p.status === "enviada" && p.viewedAt ? "vista" : null)),
-                h("td", { class: "small" }, p.plans.map((x) => `${x.name} ${formatarMoeda(x.price)}`).join(" · ") || "—", p.decision?.planName ? h("span", { class: "hint" }, `Escolhido: ${p.decision.planName}`) : null),
+                h("td", { class: "small" }, p.plans.map((x) => (x.price == null ? x.name : `${x.name} ${formatarMoeda(x.price)}`)).join(" · ") || "—", p.decision?.planName ? h("span", { class: "hint" }, `Escolhido: ${p.decision.planName}`) : null),
                 h("td", {}, dataBr(p.validUntil)),
                 h("td", { class: "small" }, dataBr(p.createdAt), h("span", { class: "hint" }, p.createdBy || "")),
               ),
@@ -504,14 +504,18 @@ async function detalhe({ area }, id) {
       if (!["aceita", "cancelada"].includes(p.status))
         botoes.push(h("button", { class: "btn btn-sm btn-danger", type: "button", onclick: () => confirm("Cancelar esta proposta? O link deixa de funcionar.") && acao({ action: "status", id: p.id, revision: p.revision, status: "cancelada" }, "Proposta cancelada.") }, "Cancelar"));
     }
-    const doc = documentoProposta(
-      { number: p.number, client: p.client, validUntil: p.validUntil, intro: p.doc.intro, conditions: p.doc.conditions, offer: p.snapshot.public, from: { name: p.createdBy } },
-      { destaque: p.status === "aceita" ? p.decision?.planId : null },
-    );
-    botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => baixarPdf(doc, `Proposta ${p.number} - ${p.client.tradeName || p.client.legalName}`) }, icon("download"), "Baixar PDF"));
+    // Quem só vê Propostas não recebe os valores (nem o documento, que os traz).
+    const doc = p.valuesHidden
+      ? h("p", { class: "alert alert-info" }, "Os valores e o documento da proposta ficam visíveis só para quem edita Propostas.")
+      : documentoProposta(
+          { number: p.number, client: p.client, validUntil: p.validUntil, intro: p.doc.intro, conditions: p.doc.conditions, offer: p.snapshot.public, from: { name: p.createdBy } },
+          { destaque: p.status === "aceita" ? p.decision?.planId : null },
+        );
+    if (!p.valuesHidden)
+      botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => baixarPdf(doc, `Proposta ${p.number} - ${p.client.tradeName || p.client.legalName}`) }, icon("download"), "Baixar PDF"));
 
     const d = p.decision;
-    const internos = p.snapshot.internal?.planos || [];
+    const internos = p.snapshot?.internal?.planos || [];
     colocar(
       area,
       h("a", { class: "muted small back no-print", href: "#/m/propostas" }, "‹ Propostas"),
@@ -542,7 +546,7 @@ async function detalhe({ area }, id) {
                     "dd",
                     {},
                     `${dataHoraBr(p.decidedAt)} por ${d.name}${d.email ? ` (${d.email})` : ""}`,
-                    d.planName ? h("strong", {}, ` · plano ${d.planName}, ${formatarMoeda(d.price)}${sufixoPreco(p.snapshot?.public?.modalidade)}`) : null,
+                    d.planName ? h("strong", {}, ` · plano ${d.planName}`, d.price == null ? "" : `, ${formatarMoeda(d.price)}${sufixoPreco(p.snapshot?.public?.modalidade)}`) : null,
                     d.reason ? h("span", { class: "hint" }, `Motivo: ${d.reason}`) : null,
                     h("span", { class: "hint" }, `IP ${d.ip}`),
                   ),

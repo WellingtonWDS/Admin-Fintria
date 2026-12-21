@@ -176,7 +176,9 @@ describe("propostas e contratos", () => {
     assert.match(falta.data.error, /Dados da contratada/);
 
     const setup = (await vend.request("/api/contracts?setup=1")).data;
-    const s = await vend.request("/api/contracts", {
+    // Dados da contratada: só o administrador altera (migração 042).
+    assert.equal((await vend.request("/api/contracts", { action: "settings", revision: setup.settings.revision, doc: {} })).status, 403);
+    const s = await admin.request("/api/contracts", {
       action: "settings",
       revision: setup.settings.revision,
       doc: { legalName: "Fintria - Finanças Inteligentes Ltda", document: "11.444.777/0001-61", address: "Rua A, 1, Centro, Curitiba/PR", representative: "Wellington", city: "Curitiba", forum: "Curitiba/PR", email: "" },
@@ -302,13 +304,15 @@ describe("propostas e contratos", () => {
   });
 
   test("modelos, rascunho de proposta, duplicar e cancelar", async () => {
-    const ruim = await vend.request("/api/contracts", { action: "template", name: "Outro", body: "Olá {{cliente.apelido}}" });
+    // Modelos: só o administrador altera (migração 042).
+    assert.equal((await vend.request("/api/contracts", { action: "template", name: "Outro", body: "# Outro" })).status, 403);
+    const ruim = await admin.request("/api/contracts", { action: "template", name: "Outro", body: "Olá {{cliente.apelido}}" });
     assert.equal(ruim.status, 400);
     assert.match(ruim.data.error, /cliente\.apelido/);
-    const t = await vend.request("/api/contracts", { action: "template", name: "Aditivo", body: "# Aditivo\n\n{{cliente.nome}} — {{valor.mensal}}" });
+    const t = await admin.request("/api/contracts", { action: "template", name: "Aditivo", body: "# Aditivo\n\n{{cliente.nome}} — {{valor.mensal}}" });
     assert.equal(t.status, 201, t.text);
-    assert.equal((await vend.request("/api/contracts", { action: "template", name: "aditivo", body: "x" })).status, 409);
-    assert.equal((await vend.request("/api/contracts", { action: "template", id: t.data.template.id, revision: 1, name: "Aditivo", body: "y", active: false })).data.template.active, false);
+    assert.equal((await admin.request("/api/contracts", { action: "template", name: "aditivo", body: "x" })).status, 409);
+    assert.equal((await admin.request("/api/contracts", { action: "template", id: t.data.template.id, revision: 1, name: "Aditivo", body: "y", active: false })).data.template.active, false);
 
     const dup = await vend.request("/api/proposals", { action: "duplicate", id: proposta.id });
     assert.equal(dup.status, 201, dup.text);
@@ -326,5 +330,11 @@ describe("propostas e contratos", () => {
     assert.equal(lista.items.length, 2);
     assert.equal(lista.canEdit, false);
     assert.equal((await leitor.request("/api/proposals?status=aceita")).data.items.length, 1);
+    // Valores de fechamento só para quem edita Propostas (migração 042).
+    assert.ok(lista.items.every((x) => x.valuesHidden && x.plans.every((y) => y.price === undefined)));
+    const v = (await leitor.request(`/api/proposals?id=${lista.items[0].id}`)).data.proposal;
+    assert.equal(v.snapshot, undefined);
+    assert.equal(v.doc, undefined);
+    assert.ok((await vend.request(`/api/proposals?id=${lista.items[0].id}`)).data.proposal.snapshot);
   });
 });

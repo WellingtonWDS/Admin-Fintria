@@ -36,7 +36,12 @@ const soma = (lista, f) => lista.reduce((t, x) => t + (Number(f(x)) || 0), 0);
 // Padrões da provisão: 13º = 1 salário ÷ 12 meses; 1/3 de férias ÷ 12 meses; FGTS sobre os dois.
 export const PROVISAO_PADRAO = { provisao13Pct: 8.33, provisaoFeriasPct: 2.78, encargosProvisaoPct: 8 };
 
+// Quem só VÊ a Precificação recebe os custos resumidos (resumirCustos): sem itens, salários,
+// provisões nem margens, só o resultado. O cálculo de preço usa esse resultado como está.
+const CAMPOS_RESUMO = ["custoMensal", "diasUteisAno", "horasMes", "horasFaturaveis", "custoHora", "horaMinima", "horaVenda", "fatorImposto", "faturamentoEquilibrio", "faturamentoCapacidade"];
+
 export function calcularHora(c) {
+  if (c.resumo) return { subtotal: 0, porCategoria: {}, baseClt: 0, provisao13: 0, provisaoFerias: 0, encargosProvisao: 0, provisao: 0, reserva: 0, ...c.resumo };
   const subtotal = soma(c.itens, (i) => i.valor);
   const porCategoria = {};
   for (const i of c.itens) porCategoria[i.categoria] = (porCategoria[i.categoria] || 0) + (Number(i.valor) || 0);
@@ -327,7 +332,24 @@ export function validarCustos(doc) {
     impostoPct: num(doc.impostoPct, "Imposto sobre o faturamento", { max: 60 }),
   };
   if (c.diasSemana * 52 - c.feriadosAno - c.feriasDiasUteis <= 0) falha("Feriados e férias somam mais dias do que o ano tem.");
+  if (doc.resumo !== undefined) {
+    // Sem arredondar: o preço tem de sair igual ao calculado com os custos completos.
+    if (!doc.resumo || typeof doc.resumo !== "object") falha("Resumo dos custos inválido.");
+    c.resumo = Object.fromEntries(
+      CAMPOS_RESUMO.map((k) => {
+        const n = doc.resumo[k];
+        return [k, typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : falha("Resumo dos custos inválido.")];
+      }),
+    );
+  }
   return c;
+}
+
+export function resumirCustos(doc) {
+  const c = validarCustos(doc);
+  const r = calcularHora(c);
+  const zero = { reservaPct: 0, provisao13Pct: 0, provisaoFeriasPct: 0, encargosProvisaoPct: 0, margemSegurancaPct: 0, margemLucroPct: 0, impostoPct: 0 };
+  return { ...c, ...zero, itens: [], resumo: Object.fromEntries(CAMPOS_RESUMO.map((k) => [k, r[k]])) };
 }
 
 export function validarTabela(doc) {

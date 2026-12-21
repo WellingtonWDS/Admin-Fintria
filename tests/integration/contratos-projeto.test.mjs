@@ -46,7 +46,8 @@ before(async () => {
   vend = await usuario("vendas@teste.local", [{ key: "contratos", access: "write" }]);
   leitor = await usuario("leitor@teste.local", [{ key: "contratos", access: "read" }]);
   setup = (await vend.request("/api/contracts?setup=1")).data;
-  const s = await vend.request("/api/contracts", {
+  // Dados da contratada: só o administrador altera (migração 042).
+  const s = await admin.request("/api/contracts", {
     action: "settings",
     revision: setup.settings.revision,
     doc: { legalName: "Fintria - Finanças Inteligentes Ltda", document: "11.444.777/0001-61", address: "Rua A, 1, Centro, Curitiba/PR", representative: "Responsável", city: "Curitiba", forum: "Curitiba/PR", email: "" },
@@ -139,9 +140,11 @@ describe("contratos: projeto e reajuste anual", () => {
       `${fim.slice(0, 7)}-01|3000.00|Contrato nº ${c.number} — parcela 2/2 (vence ${fim.split("-").reverse().join("/")})`,
     ]);
 
-    // Projeto termina em menos de 30 dias: aparece na lista; leitor vê, mas não edita.
-    const d = (await leitor.request("/api/contracts?due=30")).data;
-    assert.equal(d.canEdit, false);
+    // Projeto termina em menos de 30 dias: aparece na lista. Quem só vê Contratos não recebe a
+    // lista (traz valores; migração 042).
+    assert.equal((await leitor.request("/api/contracts?due=30")).status, 403);
+    const d = (await vend.request("/api/contracts?due=30")).data;
+    assert.equal(d.canEdit, true);
     const p = d.projects.find((x) => x.contractId === c.id);
     assert.ok(p, "projeto terminando aparece");
     assert.equal(p.amount, 6000);
@@ -186,6 +189,13 @@ describe("contratos: projeto e reajuste anual", () => {
     assert.equal(copia.data.cpf, "***.982.247-**");
     assert.ok(copia.data.text.includes("Padaria Registro Ltda"));
     assert.ok(copia.link.endsWith(`/cliente.html#contrato/${c.token}`));
+
+    // Quem só vê Contratos não recebe os valores nem o texto (migração 042).
+    const lido = (await leitor.request(`/api/contracts?id=${c.id}`)).data.contract;
+    assert.equal(lido.valuesHidden, true);
+    assert.equal(lido.terms.monthly, undefined);
+    assert.equal(lido.body, undefined);
+    assert.ok((await vend.request(`/api/contracts?id=${c.id}`)).data.contract.body);
 
     // Trilha na equipe, em ordem; evidências congeladas e conferíveis pelo hash.
     const t = (await leitor.request(`/api/contracts?events=${c.id}`)).data;
@@ -293,7 +303,8 @@ describe("contratos: projeto e reajuste anual", () => {
     const mes = `${hoje.slice(0, 7)}-01`;
     assert.deepEqual(receitas(c.companyId).filter((x) => x.includes(`nº ${c.number} `)), [`${mes}|1500.00|Contrato nº ${c.number} — parcela 1/3 (na assinatura)`]);
 
-    let p = (await leitor.request(`/api/contracts?installments=${c.id}`)).data.items;
+    assert.equal((await leitor.request(`/api/contracts?installments=${c.id}`)).status, 403);
+    let p = (await vend.request(`/api/contracts?installments=${c.id}`)).data.items;
     assert.deepEqual(p.map((x) => [x.trigger, x.stage, x.amount, !!x.releasedOn]), [["assinatura", null, 1500, true], ["etapa", 2, 2000, false], ["etapa", 3, 1500, false]]);
     let d = (await vend.request("/api/contracts?due=30")).data;
     assert.deepEqual(d.stages.filter((x) => x.contractId === c.id).map((x) => [x.index, x.stage, x.amount]), [[2, 2, 2000], [3, 3, 1500]]);

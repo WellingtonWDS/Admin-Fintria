@@ -5,11 +5,13 @@
 //                  #/m/tarefas/empresa/<id>[/<aba>] empresa: tarefas, rotinas, checklist, implantação, e-mails, calendário
 //   Tempo          #/m/tarefas/fechar[/<data>]     fechar o dia (lançar o tempo que faltou)
 //                  #/m/tarefas/tempo               registros e relatórios de tempo
+//                  #/m/tarefas/capacidade[/<mês>]  capacidade da equipe (gestores; Fase 17)
 //   Relatórios     #/m/tarefas/relatorios          prazos, reaberturas e checklists
 //                  #/m/tarefas/relatorio-cliente[/<mês>[/<id>]]  relatório mensal ao cliente (Fase 16)
 //   Configurações  #/m/tarefas/config              tarefas padrão, checklist padrão, feriados, regras
 // Endereço antigo mantido: #/m/tarefas/rotinas/<id> abre a aba Rotinas da empresa.
 import { anexar, h } from "../../dom.js";
+import { renderCapacidade } from "./capacidade.js";
 import { renderComunicacoes } from "./comunicacoes.js";
 import { renderConfig } from "./config.js";
 import { renderFechar } from "./fechar.js";
@@ -24,7 +26,7 @@ import { renderTempo } from "./tempo.js";
 const ABAS = [
   ["", "Hoje", [""]],
   ["empresas", "Empresas", ["empresas", "comunicacoes", "empresa", "rotinas"]],
-  ["fechar", "Tempo", ["fechar", "tempo"]],
+  ["fechar", "Tempo", ["fechar", "tempo", "capacidade"]],
   ["relatorios", "Relatórios", ["relatorios", "relatorio-cliente"]],
   ["config", "Configurações", ["config"]],
 ];
@@ -53,8 +55,11 @@ export async function renderTarefas(ctx) {
   // Navegação secundária fica fora da área, que cada tela redesenha por inteiro.
   if (secao === "empresas" || secao === "comunicacoes")
     anexar(ctx.page, subnav("Empresas", [["#/m/tarefas/empresas", "Painel das empresas"], ["#/m/tarefas/comunicacoes", "E-mails recebidos"]], `#/m/tarefas/${secao}`));
-  if (secao === "fechar" || secao === "tempo")
-    anexar(ctx.page, subnav("Tempo", [["#/m/tarefas/fechar", "Fechar o dia"], ["#/m/tarefas/tempo", "Registros e relatórios"]], `#/m/tarefas/${secao}`));
+  if (secao === "fechar" || secao === "tempo" || secao === "capacidade")
+    anexar(
+      ctx.page,
+      subnav("Tempo", [["#/m/tarefas/fechar", "Fechar o dia"], ["#/m/tarefas/tempo", "Registros e relatórios"], ["#/m/tarefas/capacidade", "Capacidade da equipe"]], `#/m/tarefas/${secao}`),
+    );
   if (secao === "relatorios" || secao === "relatorio-cliente")
     anexar(ctx.page, subnav("Relatórios", [["#/m/tarefas/relatorios", "Prazos e checklists"], ["#/m/tarefas/relatorio-cliente", "Relatório ao cliente"]], `#/m/tarefas/${secao}`));
   anexar(ctx.page, area);
@@ -65,6 +70,7 @@ export async function renderTarefas(ctx) {
   if (secao === "comunicacoes") return renderComunicacoes(c);
   if (secao === "fechar") return renderFechar(c, id);
   if (secao === "tempo") return renderTempo(c);
+  if (secao === "capacidade") return renderCapacidade(c, id);
   if (secao === "config") return renderConfig(c);
   if (secao === "relatorios") return renderRelatorios(c);
   if (secao === "relatorio-cliente") return renderRelatorioCliente(c, id, sub);

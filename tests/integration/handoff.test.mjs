@@ -9,7 +9,7 @@ import { assinar } from "../../server/n8n.js";
 import { client, startDb } from "../helpers/db-harness.mjs";
 import { empresaVazia } from "../../assets/js/shared/empresas.js";
 
-let db, server, base, admin, gestor, gestorId, leitor, webhook, env;
+let db, server, base, admin, gestor, gestorId, leitor, opera, webhook, env;
 let webhookFora = false;
 const SENHA = "Provisoria123";
 const recebidos = [];
@@ -42,7 +42,9 @@ before(async () => {
   env.APP_ORIGIN = base;
   admin = client(base);
   assert.equal((await admin.login("admin@teste.local", "SenhaAdmin123")).status, 200);
-  ({ c: gestor, id: gestorId } = await usuario("gestor@teste.local", "write"));
+  // A ficha é preenchida por quem edita Contratos (migração 042); Tarefas só consulta.
+  ({ c: gestor, id: gestorId } = await usuario("gestor@teste.local", "write", [{ key: "contratos", access: "write" }]));
+  ({ c: opera } = await usuario("opera@teste.local", "write"));
   ({ c: leitor } = await usuario("leitor@teste.local", "read"));
 });
 after(() => {
@@ -51,8 +53,8 @@ after(() => {
   db?.stop();
 });
 
-async function usuario(email, access) {
-  const r = await admin.request("/api/users", { action: "create", name: email.split("@")[0], email, password: SENHA, modules: [{ key: "tarefas", access }], team: { role: "gestor", scope: "all", monthlyHours: 160 } });
+async function usuario(email, access, extra = []) {
+  const r = await admin.request("/api/users", { action: "create", name: email.split("@")[0], email, password: SENHA, modules: [{ key: "tarefas", access }, ...extra], team: { role: "gestor", scope: "all", monthlyHours: 160 } });
   assert.equal(r.status, 201, r.text);
   const c = client(base);
   assert.equal((await c.login(email, SENHA)).status, 200);
@@ -122,6 +124,12 @@ describe("Ficha de handoff (Fase 19)", () => {
     assert.equal(g.data.canEdit, false);
     assert.equal(g.data.inbox, "docs+padaria-pao-quente-ltda@fintria.test");
     assert.equal((await leitor.request("/api/tasks", { action: "handoffSave", company: cId, revision: null, doc: { clienteNome: "x" } })).status, 403);
+    // Edita Tarefas mas não Contratos: só consulta, e sem o valor contratado.
+    const op = await opera.request(`/api/tasks?view=handoff&company=${cId}`);
+    assert.equal(op.status, 200, op.text);
+    assert.equal(op.data.canEdit, false);
+    assert.equal(op.data.defaults.valorMensal, undefined);
+    assert.equal((await opera.request("/api/tasks", { action: "handoffSave", company: cId, revision: null, doc: { clienteNome: "x" } })).status, 403);
 
     // Rascunho aceita campos vazios; envio exige os obrigatórios; opção desconhecida é recusada.
     const s = await gestor.request("/api/tasks", { action: "handoffSave", company: cId, revision: null, doc: { clienteNome: "Marta" } });

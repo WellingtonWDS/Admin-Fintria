@@ -36,6 +36,7 @@ import { campoNumero, campoSelect, campoTexto, rotulo } from "../campos.js";
 import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
 import { dataBr, dataHoraBr, documentoContrato, imprimir, trilhaDoAceite } from "../documentos.js";
 import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
+import { cartaoHandoff } from "../tarefas/handoff.js";
 
 const ABAS = [
   ["", "Contratos"],
@@ -605,10 +606,10 @@ async function detalhe({ area }, id) {
     }
     if (c.canEdit && c.status === "assinado" && r.emailReady)
       botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => acao({ action: "sendCopy", id: c.id }, `Cópia enviada para ${c.signer.email}.`) }, "Reenviar cópia ao cliente"));
-    botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => imprimir(`Contrato ${c.number} - ${c.client?.tradeName || c.client?.legalName || ""}`) }, "Imprimir / PDF"));
+    if (!c.valuesHidden) botoes.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => imprimir(`Contrato ${c.number} - ${c.client?.tradeName || c.client?.legalName || ""}`) }, "Imprimir / PDF"));
 
     let corpo = c.body;
-    if (!corpo && c.template) {
+    if (!corpo && c.template && !c.valuesHidden) {
       try {
         corpo = montarContrato(c.template.body, camposDoContrato({ numero: c.number, client: c.client, signer: c.signer, terms: c.terms }, c.settings, hojeBrasil()));
       } catch {
@@ -636,9 +637,11 @@ async function detalhe({ area }, id) {
             { class: "alert alert-ok no-print" },
             `Assinado em ${dataHoraBr(c.signedAt)} por ${c.signature?.name}. `,
             c.companyId ? h("a", { href: `#/m/empresas/${c.companyId}` }, c.createdCompany ? "Empresa criada como ativa" : "Empresa atualizada para ativa") : null,
-            projeto(c.terms)
-              ? [", e o valor do projeto (", formatarMoeda(c.terms?.monthly), ") registrado como receita avulsa na Rentabilidade."]
-              : [" com a mensalidade de ", formatarMoeda(c.terms?.monthly), "."],
+            c.valuesHidden
+              ? null
+              : projeto(c.terms)
+                ? [", e o valor do projeto (", formatarMoeda(c.terms?.monthly), ") registrado como receita avulsa na Rentabilidade."]
+                : [" com a mensalidade de ", formatarMoeda(c.terms?.monthly), "."],
           )
         : null,
       h(
@@ -674,16 +677,22 @@ async function detalhe({ area }, id) {
           c.status === "rascunho" && !c.settings?.legalName ? h("p", { class: "alert alert-warn" }, "Preencha os dados da contratada antes de enviar. ", h("a", { href: "#/m/contratos/contratada" }, "Abrir")) : null,
         ),
       ),
-      c.status === "assinado" && !projeto(c.terms) ? blocoReajustes : null,
+      c.status === "assinado" && !projeto(c.terms) && c.companyId ? blocoHandoff : null,
+      c.status === "assinado" && !projeto(c.terms) && !c.valuesHidden ? blocoReajustes : null,
       c.status === "enviado" && trilha?.events?.length ? h("div", { class: "no-print" }, trilhaDoAceite(null, trilha.events)) : null,
-      corpo
+      c.valuesHidden
+        ? h("p", { class: "alert alert-info" }, "Os valores e o texto do contrato ficam visíveis só para quem edita Contratos.")
+        : corpo
         ? documentoContrato({ number: c.number, body: corpo, hash: c.hash, signature: c.signature, evidenceHash: trilha?.evidenceHash, events: trilha?.events, rascunho: c.status === "rascunho" })
         : h("p", { class: "muted" }, "Sem modelo escolhido."),
     );
-    if (c.status === "assinado" && !projeto(c.terms)) desenharReajustes(c);
-    if (projeto(c.terms)) desenharParcelas(c);
+    if (c.status === "assinado" && !projeto(c.terms) && c.companyId) cartaoHandoff(c.companyId, carregar).then((el) => colocar(blocoHandoff, el));
+    if (c.status === "assinado" && !projeto(c.terms) && !c.valuesHidden) desenharReajustes(c);
+    if (projeto(c.terms) && !c.valuesHidden) desenharParcelas(c);
   }
 
+  // Ficha de handoff Comercial → Operações: preenchida aqui, depois da assinatura.
+  const blocoHandoff = h("div", { class: "no-print" });
   // Histórico de reajustes do contrato (aditivos), com o aviso ao cliente.
   const blocoReajustes = h("section", { class: "card no-print" });
   async function desenharReajustes(c) {
@@ -904,6 +913,7 @@ function somarDiasIso(iso, n) {
 // ------------------------------------------------------------------------- modelos ---
 async function modelos({ area }) {
   const setup = await api("/api/contracts?setup=1");
+  setup.canEdit = !!setup.canConfigure; // modelos e dados da contratada: só o administrador altera
   const lista = h("div", { class: "models-bar" });
   const editorArea = h("div", { class: "stack" });
 
@@ -1060,6 +1070,7 @@ async function modelos({ area }) {
 // --------------------------------------------------------------------- contratada ---
 async function contratada({ area }) {
   const setup = await api("/api/contracts?setup=1");
+  setup.canEdit = !!setup.canConfigure; // modelos e dados da contratada: só o administrador altera
   let s = setup.settings;
   let d = { ...contratadaVazia(), ...s.doc };
   const erro = erroBox();

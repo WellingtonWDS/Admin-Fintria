@@ -153,6 +153,11 @@ describe("rentabilidade", () => {
     assert.match(db.psql("SELECT string_agg(version, ',') FROM adm_private.schema_migrations;"), /037_capacidade/);
     const verCap = (c) => c.request(`/api/profit?view=capacity&month=${mes.slice(0, 7)}`);
     assert.equal((await verCap(op)).status, 403);
+    // Em Tarefas (migração 042): o gestor de Tarefas vê e cadastra férias, mesmo sem a Rentabilidade.
+    const { c: gestorT } = await usuario("gestor.tarefas@teste.local", [{ key: "tarefas", access: "write" }], { role: "gestor", scope: "all", monthlyHours: 160, countsHours: false });
+    const g = await verCap(gestorT);
+    assert.equal(g.status, 200, g.text);
+    assert.equal(g.data.canEdit, true);
     const r0 = await verCap(leitor);
     assert.equal(r0.status, 200, r0.text);
     assert.equal(r0.data.canEdit, false);

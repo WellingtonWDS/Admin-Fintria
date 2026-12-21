@@ -5,9 +5,49 @@ import { CATEGORIAS, PROVISAO_PADRAO, calcularHora, formatarNumero, novoId, vali
 import { campoNumero, campoSelect, campoTexto, rotulo } from "../campos.js";
 import { barraSalvar, clonar, erroBox, indicador, infoAtualizacao, moeda } from "./comum.js";
 
+// Coluna "Resultado": o que quem só vê a Precificação enxerga.
+function indicadoresHora(r, doc) {
+  return [
+    indicador("Custo mensal", moeda(r.custoMensal), doc.resumo ? "Custos, 13º e férias e reserva" : r.provisao ? "Custos + 13º e férias + reserva" : "Custos + reserva"),
+    indicador("Horas faturáveis por mês", `${formatarNumero(r.horasFaturaveis, 1)} h`, `${formatarNumero(r.horasMes, 1)} h trabalhadas × ${formatarNumero(doc.faturavelPct, 0)}%`),
+    indicador("Custo da hora", moeda(r.custoHora), "Quanto custa cada hora faturável"),
+    indicador("Hora mínima", moeda(r.horaMinima), "Com margem de segurança e imposto"),
+    indicador("Hora de venda", moeda(r.horaVenda), "Com margem de lucro e imposto. Base das tabelas de preço.", true),
+    indicador("Faturamento de equilíbrio", moeda(r.faturamentoEquilibrio), "Só paga custos e imposto"),
+    indicador("Faturamento com a agenda cheia", moeda(r.faturamentoCapacidade), "Todas as horas faturáveis vendidas na hora de venda"),
+  ];
+}
+
+// Modo ver: o servidor manda só o resultado (sem itens, salários, provisões e margens).
+function resumoSomenteLeitura(area, dados) {
+  let corpo;
+  try {
+    const doc = validarCustos(dados.costs.doc);
+    corpo = h("div", { class: "kpi-row" }, indicadoresHora(calcularHora(doc), doc));
+  } catch {
+    corpo = h("p", { class: "muted" }, "O custo da hora ainda não foi definido.");
+  }
+  anexar(
+    area,
+    h(
+      "section",
+      { class: "card" },
+      h(
+        "div",
+        { class: "card-body stack" },
+        h("h2", {}, "Resultado"),
+        h("p", { class: "muted small" }, "Os custos, salários, provisões e margens ficam visíveis só para quem edita a Precificação."),
+        corpo,
+        h("p", { class: "muted small" }, infoAtualizacao(dados.costs.updatedBy, dados.costs.updatedAt)),
+      ),
+    ),
+  );
+}
+
 export function renderCustos(ctx) {
   const { area, dados } = ctx;
   const pode = dados.canEdit;
+  if (!pode) return resumoSomenteLeitura(area, dados);
   let salvo = dados.costs;
   let doc = clonar(salvo.doc);
   const erro = erroBox();
@@ -107,15 +147,7 @@ export function renderCustos(ctx) {
     resumoProvisao.textContent = r.baseClt
       ? `Salários CLT marcados: ${moeda(r.baseClt)} por mês. A provisão de ${moeda(r.provisao)} por mês entra no custo da hora, ou seja, em todos os honorários. Em 12 meses ela soma ${moeda(r.provisao * 12)}: o 13º (${moeda(r.provisao13 * 12)}), o 1/3 de férias (${moeda(r.provisaoFerias * 12)}) e os encargos (${moeda(r.encargosProvisao * 12)}). Separe esse valor todo mês para chegar ao fim do ano com o 13º pago.`
       : 'Marque na coluna "13º e férias" os custos que são salários CLT para ratear esses gastos no honorário mensal.';
-    colocar(resultado, 
-      indicador("Custo mensal", moeda(r.custoMensal), r.provisao ? "Custos + 13º e férias + reserva" : "Custos + reserva"),
-      indicador("Horas faturáveis por mês", `${formatarNumero(r.horasFaturaveis, 1)} h`, `${formatarNumero(r.horasMes, 1)} h trabalhadas × ${formatarNumero(doc.faturavelPct, 0)}%`),
-      indicador("Custo da hora", moeda(r.custoHora), "Quanto custa cada hora faturável"),
-      indicador("Hora mínima", moeda(r.horaMinima), "Com margem de segurança e imposto"),
-      indicador("Hora de venda", moeda(r.horaVenda), "Com margem de lucro e imposto. Base das tabelas de preço.", true),
-      indicador("Faturamento de equilíbrio", moeda(r.faturamentoEquilibrio), "Só paga custos e imposto"),
-      indicador("Faturamento com a agenda cheia", moeda(r.faturamentoCapacidade), "Todas as horas faturáveis vendidas na hora de venda"),
-    );
+    colocar(resultado, ...indicadoresHora(r, doc));
     formula.textContent = `${formatarNumero(r.diasUteisAno, 0)} dias úteis no ano × ${formatarNumero(doc.horasDia, 1)} h ÷ 12 meses × ${formatarNumero(doc.pessoas, 1)} pessoa(s) = ${formatarNumero(r.horasMes, 1)} h por mês.`;
   }
 

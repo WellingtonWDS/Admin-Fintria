@@ -8,6 +8,7 @@ import {
   formatarHoras,
   limiteFinal,
   opcoesSimNao,
+  resumirCustos,
   validarCustos,
   validarTabela,
 } from "../../assets/js/shared/precificacao.js";
@@ -262,4 +263,22 @@ test("campos no formato brasileiro", () => {
   assert.equal(mostrarTempo(125), "2:05");
   assert.equal(formatarHoras(125), "2h05");
   assert.equal(formatarHoras(120), "2h");
+});
+
+test("custos resumidos (modo ver): sem itens nem margens e com o mesmo preço", () => {
+  const completo = validarCustos({
+    ...custos,
+    itens: [...custos.itens, { id: "s", descricao: "Salário analista", categoria: "pessoal", valor: 3333.33, clt: true }],
+  });
+  const resumo = resumirCustos(completo);
+  assert.deepEqual(resumo.itens, []);
+  assert.equal(resumo.margemLucroPct, 0);
+  assert.equal(resumo.impostoPct, 0);
+  assert.ok(!JSON.stringify(resumo).includes("Salário"));
+  // Passa pela validação da interface (JSON → validarCustos) sem arredondar o resultado.
+  const volta = validarCustos(JSON.parse(JSON.stringify(resumo)));
+  const a = calcularHora(completo);
+  const b = calcularHora(volta);
+  for (const k of ["custoMensal", "horasFaturaveis", "custoHora", "horaMinima", "horaVenda", "fatorImposto"]) assert.equal(b[k], a[k], k);
+  assert.throws(() => validarCustos({ ...resumo, resumo: { custoHora: -1 } }), /Resumo dos custos inválido/);
 });
