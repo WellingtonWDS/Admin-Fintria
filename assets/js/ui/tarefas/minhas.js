@@ -77,7 +77,7 @@ export async function renderMinhas(ctx) {
                 class: "btn btn-primary",
                 type: "button",
                 onclick: async () => {
-                  if (await novaAvulsa({ empresas: dados.companies, team: dados.team, hoje: data })) await carregar();
+                  if (await novaAvulsa({ empresas: dados.companies, team: dados.team, hoje: data, setores: dados })) await carregar();
                 },
               },
               icon("plus"),

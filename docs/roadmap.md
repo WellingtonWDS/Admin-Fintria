@@ -347,6 +347,15 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
   - Dados da contratada e modelos de contrato: só o administrador.
   - Todos têm Tarefas. A seguir: "Setor" na tarefa, para cada pessoa ver só as do seu setor.
 
+### ✅ Fase 22 — Setor das tarefas (migração 043)
+- Rotinas, tarefas padrão e tarefas avulsas têm um setor = perfil de acesso (ou "Todos os
+  setores"); a rotina sem setor próprio segue o da tarefa padrão de origem.
+- Administradores e gestores veem todos os setores; os demais, o próprio setor, "Todos os
+  setores" e as tarefas em que são responsáveis. O banco filtra e recusa gravar em outro setor;
+  salvar as rotinas não apaga as de outros setores.
+- Tarefas internas: a própria Fintria cadastrada como empresa.
+- Fora por enquanto: setor no checklist de implantação e nos pedidos de documento.
+
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
 IA, WhatsApp. Ideias para depois: controle das mensalidades a receber da própria Fintria (Pix e

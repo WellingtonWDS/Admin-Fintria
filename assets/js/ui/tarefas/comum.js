@@ -459,8 +459,17 @@ export function proximasDatas(rotina, config, hoje, n = 4) {
   }
 }
 
+// ------------------------------------------------------------ setores ---
+// Setor = perfil de acesso. Quem não vê todos os setores só escolhe o seu (ou "Todos os setores").
+// d: {sectors, mySector, seesAllSectors} (vindos de /api/tasks); seesAllSectors ausente = todos.
+export function opcoesSetor(d, vazio = "Todos os setores") {
+  const lista = (d.sectors || []).filter((s) => d.seesAllSectors !== false || s.id === d.mySector);
+  return [["", vazio], ...lista.map((s) => [s.id, s.name])];
+}
+export const nomeSetor = (d, id) => (id ? (d.sectors || []).find((s) => s.id === id)?.name || "Setor excluído" : "Todos os setores");
+
 // ------------------------------------------------------------ tarefa avulsa ---
-export async function novaAvulsa({ empresas, team, empresaFixa, hoje }) {
+export async function novaAvulsa({ empresas, team, empresaFixa, hoje, setores = {} }) {
   return openDialog((close) => {
     const erro = h("div", { class: "alert alert-error", hidden: true });
     const empresa = empresaFixa
@@ -471,6 +480,8 @@ export async function novaAvulsa({ empresas, team, empresaFixa, hoje }) {
     const prioridade = h("select", { class: "input" }, PRIORIDADES_TAREFA.map(([k, t]) => h("option", { value: k, selected: k === "media" }, t)));
     const responsavel = h("select", { class: "input" }, h("option", { value: "" }, "Principal da empresa"), team.map((t) => h("option", { value: t.id }, t.name)));
     const obs = h("textarea", { class: "input", rows: 3, maxlength: 4000 });
+    let setor = setores.mySector || "";
+    const campoSetor = campoSelect({ valor: setor, opcoes: opcoesSetor(setores), aoMudar: (v) => (setor = v) });
     const salvar = h("button", { class: "btn btn-primary", type: "submit" }, "Criar tarefa");
     const form = h(
       "form",
@@ -483,7 +494,7 @@ export async function novaAvulsa({ empresas, team, empresaFixa, hoje }) {
         empresa ? rotulo("Empresa", empresa) : null,
         rotulo("O que fazer", nome),
         h("div", { class: "two" }, rotulo("Data", campoData(data)), rotulo("Prioridade", prioridade)),
-        rotulo("Responsável", responsavel),
+        h("div", { class: "two" }, rotulo("Responsável", responsavel), rotulo("Setor", campoSetor, "Quem vê a tarefa.")),
         rotulo("Observações", obs),
       ),
       h("div", { class: "dialog-foot" }, h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancelar"), salvar),
@@ -495,7 +506,7 @@ export async function novaAvulsa({ empresas, team, empresaFixa, hoje }) {
         await api("/api/tasks", {
           action: "addTask",
           company: empresaFixa ? empresaFixa.id : empresa.value,
-          task: { nome: nome.value, inicio: data.value, prioridade: prioridade.value, responsavel: responsavel.value || null, observacoes: obs.value, repeticao: { tipo: "unica" } },
+          task: { nome: nome.value, inicio: data.value, prioridade: prioridade.value, responsavel: responsavel.value || null, setor: setor || null, observacoes: obs.value, repeticao: { tipo: "unica" } },
         });
         toast("Tarefa criada.");
         close(true);

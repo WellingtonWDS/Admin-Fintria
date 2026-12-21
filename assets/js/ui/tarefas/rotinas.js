@@ -6,7 +6,7 @@ import { campoData } from "../datas.js";
 import { PRIORIDADES_TAREFA, descreverRepeticao, novoIdTarefa, validarRotinas } from "../../shared/tarefas.js";
 import { barraSalvar, clonar, erroBox } from "../comum.js";
 import { campoSelect, campoTexto, rotulo } from "../campos.js";
-import { CORES_PRIORIDADE, DICA_SERVICO, campoServico, editorRepeticao, nomeServico, proximasDatas, vazio } from "./comum.js";
+import { CORES_PRIORIDADE, DICA_SERVICO, campoServico, editorRepeticao, nomeServico, nomeSetor, opcoesSetor, proximasDatas, vazio } from "./comum.js";
 
 // Aba Rotinas da empresa (o cabeçalho com o nome e as abas vem de empresa.js).
 export async function renderRotinas(ctx, id) {
@@ -79,12 +79,15 @@ export async function renderRotinas(ctx, id) {
 
   const servicoDoModelo = (id) => dados.templates.find((m) => m.id === id)?.servico || null;
   const servicoEfetivo = (r) => r.servico || (r.modelo ? servicoDoModelo(r.modelo) : null);
+  const setorDoModelo = (id) => dados.templates.find((m) => m.id === id)?.setor || null;
+  const setorEfetivo = (r) => r.setor || (r.modelo ? setorDoModelo(r.modelo) : null);
 
   function nova(modelo) {
     return {
       id: novoIdTarefa(),
       modelo: modelo?.id || null,
       servico: null, // vazio = segue o serviço da tarefa padrão
+      setor: modelo ? null : dados.mySector || null, // vazio = segue o setor da tarefa padrão
       nome: modelo?.nome || "",
       prioridade: modelo?.prioridade || "media",
       responsavel: null,
@@ -174,7 +177,16 @@ export async function renderRotinas(ctx, id) {
           rotulo("Prioridade", campoSelect({ valor: r.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, aoMudar: (v) => alterar("prioridade", v) })),
           rotulo("Responsável", campoSelect({ valor: r.responsavel || "", opcoes: pessoas, desabilitado: !pode, aoMudar: (v) => alterar("responsavel", v || null) })),
         ),
-        rotulo("Serviço da precificação", campoServico(dados.services || [], r.servico, { desabilitado: !pode, herdado: r.modelo ? servicoDoModelo(r.modelo) : undefined, aoMudar: (v) => alterar("servico", v) }), DICA_SERVICO),
+        h(
+          "div",
+          { class: "two" },
+          rotulo("Serviço da precificação", campoServico(dados.services || [], r.servico, { desabilitado: !pode, herdado: r.modelo ? servicoDoModelo(r.modelo) : undefined, aoMudar: (v) => alterar("servico", v) }), DICA_SERVICO),
+          rotulo(
+            "Setor",
+            campoSelect({ valor: r.setor || "", opcoes: opcoesSetor(dados, r.modelo ? `Igual à tarefa padrão (${nomeSetor(dados, setorDoModelo(r.modelo))})` : "Todos os setores"), desabilitado: !pode, aoMudar: (v) => alterar("setor", v || null) }),
+            "Só quem é do setor vê a tarefa (administradores e gestores veem todas).",
+          ),
+        ),
         datas,
         rotulo("Subitens (checklist da tarefa)", subitens),
         rotulo("Observações / instruções", obs),
@@ -247,7 +259,7 @@ export async function renderRotinas(ctx, id) {
         h(
           "span",
           {},
-          [descreverRepeticao(r.repeticao), resp, servicoEfetivo(r) ? `Serviço: ${nomeServico(dados.services || [], servicoEfetivo(r))}` : null, r.subitens.length ? `${r.subitens.length} subite${r.subitens.length > 1 ? "ns" : "m"}` : null].filter(Boolean).join(" · "),
+          [descreverRepeticao(r.repeticao), resp, nomeSetor(dados, setorEfetivo(r)), servicoEfetivo(r) ? `Serviço: ${nomeServico(dados.services || [], servicoEfetivo(r))}` : null, r.subitens.length ? `${r.subitens.length} subite${r.subitens.length > 1 ? "ns" : "m"}` : null].filter(Boolean).join(" · "),
         ),
         h("small", {}, r.ativa ? `Próximas: ${proximasDatas(r, dados.config, hoje) || "—"}` : "Pausada: não gera tarefas."),
       ),

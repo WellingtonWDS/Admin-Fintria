@@ -76,7 +76,7 @@ export async function renderAmbiente(ctx, id, abaInicial) {
                 class: "btn btn-primary btn-sm",
                 type: "button",
                 onclick: async () => {
-                  if (await novaAvulsa({ team: dados.team, empresaFixa: empresa, hoje: data || dados.today })) await carregar();
+                  if (await novaAvulsa({ team: dados.team, empresaFixa: empresa, hoje: data || dados.today, setores: dados })) await carregar();
                 },
               },
               icon("plus"),
