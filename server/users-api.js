@@ -1,6 +1,8 @@
 // /api/users — administração de usuários e dos módulos liberados (somente Admin; o banco confere).
-// GET: {users, modules}; ?view=security: verificação em duas etapas da equipe.
+// GET: {users, modules, profiles}; ?view=security: verificação em duas etapas da equipe.
 // POST {action:"create"|"save"|"resetPassword", ...} | {action:"mfaEnforce", enforced} | {action:"mfaReset", id}.
+// create/save aceitam profileId (perfil de acesso; null = Personalizado): os módulos passam a ser os do perfil.
+// Perfis: POST {action:"profileSave", id|null, revision, name, description, modules} | {action:"profileDelete", id}.
 import bcrypt from "bcryptjs";
 import { createDb } from "./db.js";
 import { BCRYPT_COST, normalizarEmail } from "./identity.js";
@@ -42,8 +44,8 @@ function equipe(body) {
     throw new HttpError(error.message, 400);
   }
 }
-function id(v) {
-  if (typeof v !== "string" || !UUID.test(v)) throw new HttpError("Usuário inválido.", 400);
+function id(v, erro = "Usuário inválido.") {
+  if (typeof v !== "string" || !UUID.test(v)) throw new HttpError(erro, 400);
   return v;
 }
 
@@ -58,12 +60,32 @@ export function createUsersHandler({ env, fetchImpl = fetch, now = Date.now }) {
 
       if (request.method === "GET") {
         if (new URL(request.url).searchParams.get("view") === "security") return json({ security: await rpc("security_get") });
-        const [users, modules] = await Promise.all([rpc("list_users"), rpc("list_modules")]);
-        return json({ users, modules });
+        const [users, modules, profiles] = await Promise.all([rpc("list_users"), rpc("list_modules"), rpc("access_profiles_list")]);
+        return json({ users, modules, profiles });
+      }
+      if (body.action === "profileSave") {
+        if (body.id !== null && (body.revision === undefined || !Number.isSafeInteger(body.revision))) throw new HttpError("Revisão inválida.", 400);
+        if (typeof body.name !== "string" || typeof (body.description ?? "") !== "string") throw new HttpError("Informe o nome do perfil.", 400);
+        const profile = await rpc("access_profile_save", {
+          p_id: body.id === null ? null : id(body.id, "Perfil inválido."),
+          p_revision: body.id === null ? null : body.revision,
+          p_name: body.name,
+          p_description: body.description ?? "",
+          p_modules: modulos(body.modules ?? []),
+        });
+        return json({ profile }, body.id === null ? 201 : 200);
+      }
+      if (body.action === "profileDelete") {
+        await rpc("access_profile_delete", { p_id: id(body.id, "Perfil inválido.") });
+        return json({ ok: true });
       }
       const team = body.action === "create" || body.action === "save" ? equipe(body) : undefined;
-      const comEquipe = async (user) =>
-        team === undefined ? user : rpc("save_team_profile", { p_user_id: user.id, p_profile: team });
+      // profileId: ausente = não mexe; null = Personalizado; id = perfil (os módulos vêm dele).
+      const perfil = !("profileId" in (body || {})) ? undefined : body.profileId === null ? null : id(body.profileId, "Perfil inválido.");
+      const comEquipe = async (user) => {
+        if (perfil !== undefined) user = await rpc("user_set_profile", { p_user: user.id, p_profile: perfil });
+        return team === undefined ? user : rpc("save_team_profile", { p_user_id: user.id, p_profile: team });
+      };
       if (body.action === "create") {
         const user = await rpc("create_user", {
           p_email: email(body.email),

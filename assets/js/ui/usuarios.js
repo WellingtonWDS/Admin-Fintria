@@ -1,4 +1,5 @@
-// Administração de usuários: cadastro, perfil, situação, senha provisória e módulos liberados.
+// Administração de usuários: cadastro, perfil de acesso, situação, senha provisória e módulos liberados.
+// Perfis de acesso: conjuntos de módulos; ao alterar um perfil, os usuários com ele são atualizados.
 import { api } from "../api.js";
 import { accessLabel, formatDateTime, h, icon, openDialog, toast } from "../dom.js";
 import { PAPEIS, rotuloDe } from "../shared/empresas.js";
@@ -11,9 +12,21 @@ export async function renderUsuarios(ctx) {
   const busca = h("input", { class: "input", type: "search", placeholder: "Buscar por nome ou e-mail", "aria-label": "Buscar usuários" });
   const corpo = h("tbody");
   const resumo = h("span", { class: "muted small" });
-  let dados = { users: [], modules: [] };
+  let dados = { users: [], modules: [], profiles: [] };
 
   const novo = h("button", { class: "btn btn-primary", type: "button", onclick: () => editar(null) }, icon("plus"), "Novo usuário");
+  const corpoPerfis = h("tbody");
+  const cartaoPerfis = h(
+    "div",
+    { class: "card", style: "margin-top:20px" },
+    h(
+      "div",
+      { class: "toolbar" },
+      h("div", {}, h("strong", {}, "Perfis de acesso"), h("p", { class: "muted small", style: "margin:2px 0 0" }, "Conjuntos de módulos para escolher ao cadastrar um usuário. Ao alterar um perfil, todos os usuários com ele são atualizados.")),
+      h("button", { class: "btn", type: "button", style: "margin-left:auto", onclick: () => editarPerfil(null) }, icon("plus"), "Novo perfil"),
+    ),
+    h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Perfil"), h("th", {}, "Módulos"), h("th", {}, "Usuários ativos"), h("th", {}, h("span", { class: "sr-only" }, "Ações")))), corpoPerfis)),
+  );
   page.append(
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, "Usuários"), h("p", {}, "Quem acessa o sistema e quais módulos cada pessoa pode usar.")), novo),
     h(
@@ -31,6 +44,7 @@ export async function renderUsuarios(ctx) {
         ),
       ),
     ),
+    cartaoPerfis,
     cartaoSegurancaEquipe(ctx),
   );
 
@@ -46,15 +60,13 @@ export async function renderUsuarios(ctx) {
           "tr",
           { class: u.active ? "" : "inactive" },
           h("td", {}, h("div", { class: "who" }, h("strong", {}, u.name, u.id === ctx.user.id ? " (você)" : ""), h("span", {}, u.email))),
-          h("td", {}, u.isAdmin ? h("span", { class: "badge badge-brand" }, "Administrador") : h("span", { class: "badge" }, "Usuário")),
+          h("td", {}, u.isAdmin ? h("span", { class: "badge badge-brand" }, "Administrador") : h("span", { class: "badge" }, dados.profiles.find((p) => p.id === u.profileId)?.name || "Personalizado")),
           h(
             "td",
             {},
             u.isAdmin
               ? h("span", { class: "muted small" }, "Todos")
-              : u.modules.length
-                ? h("div", { class: "chips" }, u.modules.map((m) => h("span", { class: "badge", title: accessLabel(m.access) }, nomeModulo(m.key), m.access === "read" ? " · leitura" : "")))
-                : h("span", { class: "muted small" }, "Nenhum"),
+              : chips(u.modules),
           ),
           h(
             "td",
@@ -78,6 +90,30 @@ export async function renderUsuarios(ctx) {
       ),
     );
     if (!lista.length) corpo.append(h("tr", {}, h("td", { colspan: 7, class: "muted" }, termo ? "Nenhum usuário encontrado." : "Nenhum usuário cadastrado.")));
+    corpoPerfis.replaceChildren(
+      ...dados.profiles.map((p) =>
+        h(
+          "tr",
+          {},
+          h("td", {}, h("div", { class: "who" }, h("strong", {}, p.name), p.description ? h("span", {}, p.description) : null)),
+          h("td", {}, chips(p.modules)),
+          h("td", {}, String(p.users)),
+          h("td", { class: "actions" }, h("button", { class: "btn btn-sm", type: "button", onclick: () => editarPerfil(p) }, "Editar")),
+        ),
+      ),
+    );
+    if (!dados.profiles.length) corpoPerfis.append(h("tr", {}, h("td", { colspan: 4, class: "muted" }, "Nenhum perfil cadastrado.")));
+  }
+
+  function chips(lista) {
+    return lista.length
+      ? h("div", { class: "chips" }, lista.map((m) => h("span", { class: "badge", title: accessLabel(m.access) }, nomeModulo(m.key), m.access === "read" ? " · leitura" : "")))
+      : h("span", { class: "muted small" }, "Nenhum");
+  }
+
+  async function editarPerfil(perfil) {
+    const salvo = await openDialog((close) => formularioPerfil(perfil, dados.modules, close));
+    if (salvo) await carregar();
   }
 
   async function carregar() {
@@ -86,7 +122,7 @@ export async function renderUsuarios(ctx) {
   }
 
   async function editar(usuario) {
-    const salvo = await openDialog((close) => formulario(usuario, dados.modules, ctx.user, close));
+    const salvo = await openDialog((close) => formulario(usuario, dados.modules, dados.profiles, ctx.user, close));
     if (!salvo) return;
     if (salvo.senha) await mostrarSenha(salvo.user, salvo.senha);
     await carregar();
@@ -111,19 +147,11 @@ function gerarSenha() {
   return s;
 }
 
-function formulario(usuario, modulos, eu, close) {
-  const novo = !usuario;
-  const proprio = usuario?.id === eu.id;
-  const erro = h("div", { class: "alert alert-error", role: "alert", hidden: true });
-  const nome = h("input", { class: "input", name: "name", value: usuario?.name || "", required: true, maxLength: 160, autocomplete: "off" });
-  const email = h("input", { class: "input", name: "email", type: "email", value: usuario?.email || "", required: true, autocomplete: "off" });
-  const admin = h("input", { type: "checkbox", checked: !!usuario?.isAdmin, disabled: proprio });
-  const ativo = h("input", { type: "checkbox", checked: novo || !!usuario?.active, disabled: proprio });
-  const senha = h("input", { class: "input", name: "password", value: novo ? gerarSenha() : "", autocomplete: "off", spellcheck: false });
-
-  const atual = new Map((usuario?.modules || []).map((m) => [m.key, m.access]));
+// Escolha de acesso por módulo (Sem acesso / Ver / Editar).
+function seletorModulos(modulos, lista, prefixo = "mod") {
+  const atual = new Map((lista || []).map((m) => [m.key, m.access]));
   const linhas = modulos.map((m) => {
-    const nomeGrupo = `mod-${m.key}`;
+    const nomeGrupo = `${prefixo}-${m.key}`;
     const opcao = (valor, texto) =>
       h("label", {}, h("input", { type: "radio", name: nomeGrupo, value: valor, checked: (atual.get(m.key) || "") === valor }), h("span", {}, texto));
     return h(
@@ -133,13 +161,101 @@ function formulario(usuario, modulos, eu, close) {
       h("div", { class: "seg", role: "radiogroup", "aria-label": `Acesso a ${m.name}` }, opcao("", "Sem acesso"), opcao("read", "Ver"), opcao("write", "Editar")),
     );
   });
-  const listaModulos = h("div", { class: "perm-list" }, linhas);
+  const el = h("div", { class: "perm-list" }, linhas);
+  return {
+    el,
+    valores: () => modulos.map((m) => ({ key: m.key, access: el.querySelector(`input[name="${prefixo}-${m.key}"]:checked`)?.value || "" })).filter((m) => m.access),
+    definir: (nova) => {
+      const mapa = new Map(nova.map((m) => [m.key, m.access]));
+      el.querySelectorAll("input").forEach((i) => (i.checked = (mapa.get(i.name.slice(prefixo.length + 1)) || "") === i.value));
+    },
+    travar: (sim) => el.querySelectorAll("input").forEach((i) => (i.disabled = sim)),
+  };
+}
+
+function formularioPerfil(perfil, modulos, close) {
+  const novo = !perfil;
+  const erro = h("div", { class: "alert alert-error", role: "alert", hidden: true });
+  const nome = h("input", { class: "input", value: perfil?.name || "", required: true, maxLength: 80, autocomplete: "off" });
+  const descricao = h("input", { class: "input", value: perfil?.description || "", maxLength: 300, autocomplete: "off" });
+  const sel = seletorModulos(modulos, perfil?.modules, "perfil");
+  const salvar = h("button", { class: "btn btn-primary", type: "submit" }, novo ? "Criar perfil" : "Salvar");
+  const excluir = novo
+    ? null
+    : h("button", { class: "btn btn-ghost spacer", type: "button", onclick: async () => {
+        if (!confirm(`Excluir o perfil "${perfil.name}"? Quem usa este perfil fica como Personalizado, com os mesmos módulos de hoje.`)) return;
+        try {
+          await api("/api/users", { action: "profileDelete", id: perfil.id });
+          toast("Perfil excluído.");
+          close(true);
+        } catch (e) {
+          falha(e.message);
+        }
+      } }, icon("trash"), "Excluir perfil");
+  const falha = (msg) => {
+    erro.textContent = msg;
+    erro.hidden = false;
+    erro.scrollIntoView({ block: "nearest" });
+  };
+  const form = h(
+    "form",
+    { class: "dialog", novalidate: true },
+    h("div", { class: "dialog-head" }, h("h2", {}, novo ? "Novo perfil de acesso" : "Editar perfil de acesso"), perfil?.users ? h("p", { class: "muted small" }, `${perfil.users} usuário(s) ativo(s) com este perfil recebem as alterações ao salvar.`) : null),
+    h(
+      "div",
+      { class: "dialog-body" },
+      h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Nome"), nome), h("label", { class: "field" }, h("span", {}, "Descrição"), descricao)),
+      h("div", { class: "field" }, h("span", {}, "Módulos"), sel.el),
+      erro,
+    ),
+    h("div", { class: "dialog-foot" }, excluir, h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancelar"), salvar),
+  );
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    erro.hidden = true;
+    if (!nome.value.trim()) return falha("Informe o nome do perfil.");
+    salvar.disabled = true;
+    try {
+      await api("/api/users", { action: "profileSave", id: perfil?.id ?? null, revision: perfil?.revision ?? null, name: nome.value, description: descricao.value, modules: sel.valores() });
+      toast(novo ? "Perfil criado." : "Perfil salvo.");
+      close(true);
+    } catch (ex) {
+      falha(ex.message);
+    } finally {
+      salvar.disabled = false;
+    }
+  });
+  return form;
+}
+
+function formulario(usuario, modulos, perfis, eu, close) {
+  const novo = !usuario;
+  const proprio = usuario?.id === eu.id;
+  const erro = h("div", { class: "alert alert-error", role: "alert", hidden: true });
+  const nome = h("input", { class: "input", name: "name", value: usuario?.name || "", required: true, maxLength: 160, autocomplete: "off" });
+  const email = h("input", { class: "input", name: "email", type: "email", value: usuario?.email || "", required: true, autocomplete: "off" });
+  const admin = h("input", { type: "checkbox", checked: !!usuario?.isAdmin, disabled: proprio });
+  const ativo = h("input", { type: "checkbox", checked: novo || !!usuario?.active, disabled: proprio });
+  const senha = h("input", { class: "input", name: "password", value: novo ? gerarSenha() : "", autocomplete: "off", spellcheck: false });
+
+  const sel = seletorModulos(modulos, usuario?.modules);
+  const perfil = h(
+    "select",
+    { class: "input", "aria-label": "Perfil de acesso" },
+    h("option", { value: "" }, "Personalizado (escolher os módulos abaixo)"),
+    perfis.map((p) => h("option", { value: p.id, selected: p.id === usuario?.profileId }, p.name)),
+  );
   const avisoAdmin = h("p", { class: "hint" }, "Administradores acessam todos os módulos e gerenciam usuários.");
+  const avisoPerfil = h("p", { class: "hint" }, "Os módulos vêm do perfil. Para mudar só para esta pessoa, escolha Personalizado.");
   const sincronizar = () => {
-    listaModulos.querySelectorAll("input").forEach((i) => (i.disabled = admin.checked));
+    const p = perfis.find((x) => x.id === perfil.value);
+    if (p) sel.definir(p.modules);
+    sel.travar(admin.checked || !!p);
     avisoAdmin.hidden = !admin.checked;
+    avisoPerfil.hidden = admin.checked || !p;
   };
   admin.addEventListener("change", sincronizar);
+  perfil.addEventListener("change", sincronizar);
   sincronizar();
 
   // Equipe: dados de colaborador (papel, visão das empresas, carga horária, salário).
@@ -202,7 +318,8 @@ function formulario(usuario, modulos, eu, close) {
       h("label", { class: "switch" }, admin, "Administrador"),
       proprio ? h("p", { class: "hint" }, "Você não pode tirar o seu próprio acesso de administrador nem se desativar.") : null,
       novo ? null : h("label", { class: "switch" }, ativo, "Ativo (pode entrar no sistema)"),
-      h("div", { class: "field" }, h("span", {}, "Módulos liberados"), avisoAdmin, listaModulos),
+      h("label", { class: "field" }, h("span", {}, "Perfil de acesso"), perfil),
+      h("div", { class: "field" }, h("span", {}, "Módulos liberados"), avisoAdmin, avisoPerfil, sel.el),
       h("div", { class: "field" }, h("span", {}, "Equipe"), h("span", { class: "hint" }, "Quem atende as empresas: pode ser vinculado a elas e, nas próximas fases, recebe tarefas e marca tempo."), papel, camposEquipe),
       erro,
     ),
@@ -235,12 +352,10 @@ function formulario(usuario, modulos, eu, close) {
       const m = validarSenha(senha.value);
       if (m) return falha(m);
     }
-    const modulesSel = admin.checked
-      ? []
-      : modulos.map((m) => ({ key: m.key, access: form.querySelector(`input[name="mod-${m.key}"]:checked`)?.value || "" })).filter((m) => m.access);
+    const modulesSel = admin.checked ? [] : sel.valores();
     const team = equipeParaEnviar();
     if (team && (!Number.isFinite(team.monthlyHours) || team.monthlyHours < 1 || team.monthlyHours > 400)) return falha("Carga horária: informe entre 1 e 400 horas por mês.");
-    const extra = team === undefined ? {} : { team };
+    const extra = { ...(team === undefined ? {} : { team }), profileId: perfil.value || null };
     salvar.disabled = true;
     try {
       const r = novo

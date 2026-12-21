@@ -161,6 +161,47 @@ describe("login, sessão e usuários", () => {
     assert.deepEqual((await u.request("/api/auth")).data.user.modules.map((m) => m.key), ["tarefas"]);
   });
 
+  test("perfis de acesso: padrões, usuário com perfil, alterar, criar e excluir", async () => {
+    const l = (await a.request("/api/users")).data;
+    assert.deepEqual(l.profiles.map((p) => p.name), ["Comercial", "Gerência", "Operação", "Sucesso do Cliente"]);
+    const ger = l.profiles.find((p) => p.name === "Gerência");
+    assert.equal(ger.modules.length, l.modules.length);
+    assert.ok(ger.modules.every((m) => m.access === "write"));
+    const com = l.profiles.find((p) => p.name === "Comercial");
+    const chaves = (lista) => lista.map((m) => `${m.key}:${m.access}`);
+    assert.deepEqual(chaves(com.modules), ["empresas:read", "precificacao:read", "crm:write", "propostas:write", "contratos:write", "agenda:write"]);
+
+    // Usuário com perfil: os módulos vêm do perfil, mesmo que a lista enviada seja outra.
+    let atual = l.users.find((x) => x.id === userId);
+    const base_ = { action: "save", id: userId, name: atual.name, email: atual.email, isAdmin: false, active: true, modules: [] };
+    let r = await a.request("/api/users", { ...base_, revision: atual.revision, profileId: com.id });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.data.user.profileId, com.id);
+    assert.deepEqual(chaves((await u.request("/api/auth")).data.user.modules), chaves(com.modules));
+    assert.equal((await a.request("/api/users", { ...base_, revision: r.data.user.revision, profileId: "nao-existe" })).status, 400);
+
+    // Alterar o perfil atualiza quem o usa.
+    r = await a.request("/api/users", { action: "profileSave", id: com.id, revision: com.revision, name: "Comercial", description: com.description, modules: [{ key: "crm", access: "write" }] });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.data.profile.users, 1);
+    assert.deepEqual(chaves((await u.request("/api/auth")).data.user.modules), ["crm:write"]);
+    assert.equal((await a.request("/api/users", { action: "profileSave", id: com.id, revision: com.revision, name: "Comercial", modules: [] })).status, 409);
+
+    // Criar: nome repetido, módulo inválido, só admin.
+    assert.equal((await a.request("/api/users", { action: "profileSave", id: null, name: " operação ", modules: [] })).status, 409);
+    assert.equal((await a.request("/api/users", { action: "profileSave", id: null, name: "Financeiro", modules: [{ key: "x", access: "write" }] })).status, 400);
+    assert.equal((await u.request("/api/users", { action: "profileSave", id: null, name: "Financeiro", modules: [] })).status, 403);
+    r = await a.request("/api/users", { action: "profileSave", id: null, name: "Financeiro", description: "Rentabilidade", modules: [{ key: "rentabilidade", access: "read" }] });
+    assert.equal(r.status, 201, r.text);
+
+    // Excluir: quem usava fica Personalizado, com os mesmos módulos.
+    assert.equal((await a.request("/api/users", { action: "profileDelete", id: com.id })).status, 200);
+    atual = (await a.request("/api/users")).data.users.find((x) => x.id === userId);
+    assert.equal(atual.profileId, null);
+    assert.deepEqual(chaves(atual.modules), ["crm:write"]);
+    assert.equal((await a.request("/api/users", { action: "profileDelete", id: com.id })).status, 404);
+  });
+
   test("admin não se desativa nem tira o próprio perfil", async () => {
     const eu = (await a.request("/api/users")).data.users.find((x) => x.email === ADMIN.email);
     const r = await a.request("/api/users", { action: "save", id: eu.id, revision: eu.revision, name: eu.name, email: eu.email, isAdmin: true, active: false, modules: [] });

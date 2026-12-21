@@ -333,6 +333,13 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
 - Recebe todo aviso que o sistema gera para a pessoa (os mesmos dos e-mails da equipe), mesmo com
   os avisos por e-mail desligados em Minha conta; quem fez a ação não é avisado.
 
+### ✅ Fase 21 — Perfis de acesso (migração 041)
+- Perfis = conjuntos de módulos (ver ou editar), cadastrados em Usuários › Perfis de acesso.
+  Padrões: Comercial, Operação, Gerência e Sucesso do Cliente; o administrador cria outros.
+- No cadastro do usuário, o perfil define os módulos; "Personalizado" escolhe um a um.
+- Alterar um perfil atualiza todos os usuários com ele; excluir deixa-os como Personalizado,
+  com os mesmos módulos. Administrador continua acessando tudo.
+
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
 IA, WhatsApp. Ideias para depois: controle das mensalidades a receber da própria Fintria (Pix e
