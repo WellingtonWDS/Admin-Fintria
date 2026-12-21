@@ -2,8 +2,8 @@
   "name": "Fintria — Pasta do cliente no Drive",
   "nodes": [
     {
-      "id": "6f3664d0-ffff-4e5e-8814-ba97b08a29b4",
-      "name": "A cada 10 minutos",
+      "id": "fe84ae7c-003a-4dfd-828d-0909dd49a935",
+      "name": "De hora em hora (dias úteis)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -14,8 +14,8 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes",
-              "minutesInterval": 10
+              "field": "cronExpression",
+              "expression": "0 8-18 * * 1-5"
             }
           ]
         }
@@ -335,7 +335,7 @@
     }
   ],
   "connections": {
-    "A cada 10 minutos": {
+    "De hora em hora (dias úteis)": {
       "main": [
         [
           {

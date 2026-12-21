@@ -685,7 +685,7 @@ function fluxoContato() {
 }
 
 // ================================================= 7. Pasta do cliente no Drive ===
-// A cada 10 minutos: pede ao sistema as empresas com ficha de handoff enviada e sem pasta, cria
+// De hora em hora, das 8h às 18h em dias úteis: pede ao sistema as empresas com ficha de handoff enviada e sem pasta, cria
 // a pasta do cliente (dentro de pastaClientes) com as subpastas e devolve os ids. A subpasta
 // "10 - Recebidos por e-mail" passa a receber os anexos da caixa de recebimento (fluxo 3).
 function fluxoPastas() {
@@ -715,7 +715,7 @@ return [{ json: { retorno: { action: 'driveDone', company: $('Uma empresa por ve
       { notes: "Credencial: Google Drive", notesInFlow: true },
     );
   const nos = [
-    no(f, "A cada 10 minutos", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 300], { rule: { interval: [{ field: "minutes", minutesInterval: 10 }] } }),
+    no(f, "De hora em hora (dias úteis)", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 300], { rule: { interval: [{ field: "cronExpression", expression: "0 8-18 * * 1-5" }] } }),
     configuracao(f, [220, 300], [
       ["sistema", SISTEMA],
       ["pastaClientes", ""],
@@ -732,7 +732,7 @@ return [{ json: { retorno: { action: 'driveDone', company: $('Uma empresa por ve
     ...gravar.nos.map((n) => ({ ...n, position: [n.position[0], n.position[1] + 100] })),
   ];
   return fluxo("Fintria — Pasta do cliente no Drive", nos, {
-    "A cada 10 minutos": [["Configuração"]],
+    "De hora em hora (dias úteis)": [["Configuração"]],
     Configuração: [[pedir.nomes[0]]],
     ...pedir.ligacoes,
     [pedir.nomes[2]]: [["Separar empresas"]],

@@ -11,7 +11,7 @@ pasta [`n8n/`](../n8n):
 | `4-reenviar-avisos.json` | opcional: a cada 15 minutos manda os avisos que ficaram na fila (por exemplo, depois de o n8n ficar fora do ar) |
 | `5-lembretes-de-tempo.json` | nos dias úteis, a cada 15 minutos das 7h às 21h45, pede ao sistema os lembretes de tempo: o sistema envia na hora os avisos no navegador (Web Push) e devolve os e-mails de "fechar o dia" de quem pediu por e-mail, que o fluxo manda por e-mail |
 | `6-formulario-de-contato.json` | recebe o formulário de contato do site (webhook) e cria o **lead** no CRM, na etapa "Novo"; avisa os administradores e quem edita o CRM |
-| `7-pasta-do-cliente.json` | a cada 10 minutos pede ao sistema as empresas com **ficha de handoff enviada** e sem pasta no Drive, cria a pasta do cliente (ex.: `C - Padaria Ltda`) dentro de `pastaClientes` com as subpastas de `subpastas` e grava o link na empresa; os anexos que chegam por e-mail vão para a subpasta `subpastaRecebidos` |
+| `7-pasta-do-cliente.json` | de hora em hora (8h às 18h, dias úteis) pede ao sistema as empresas com **ficha de handoff enviada** e sem pasta no Drive, cria a pasta do cliente (ex.: `C - Padaria Ltda`) dentro de `pastaClientes` com as subpastas de `subpastas` e grava o link na empresa; os anexos que chegam por e-mail vão para a subpasta `subpastaRecebidos` |
 
 Tudo o que passa entre o n8n e o sistema é **assinado** com a chave `N8N_SECRET`. Sem assinatura
 válida, os dois lados recusam a mensagem. Os arquivos **não têm chaves nem senhas**: elas ficam

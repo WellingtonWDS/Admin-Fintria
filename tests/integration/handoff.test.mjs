@@ -103,10 +103,18 @@ describe("Ficha de handoff (Fase 19)", () => {
   let cId;
 
   test("rascunho, permissões e validação", async () => {
-    assert.match(db.psql("SELECT string_agg(version, ',') FROM adm_private.schema_migrations;"), /038_ficha_handoff/);
+    assert.match(db.psql("SELECT string_agg(version, ',') FROM adm_private.schema_migrations;"), /039_ajustes_handoff/);
     const r = await admin.request("/api/companies", { action: "save", id: null, revision: null, company: { ...empresaVazia(), document: "11.222.333/0001-81", legalName: "Padaria Pão Quente Ltda", status: "ativa", members: [{ userId: gestorId, lead: true }] } });
     assert.equal(r.status, 201, r.text);
     cId = r.data.company.id;
+
+    // Sugestões: contrato mensal (não o projeto mais recente) e mensalidade em vigor, já reajustada.
+    const contrato = (billing, monthly, dias) => `INSERT INTO adm_private.contracts (status, company_id, doc, body, body_hash, signed_at, signature)
+      VALUES ('assinado', '${cId}', '{"terms": {"billing": "${billing}", "monthly": ${monthly}, "planName": "${billing}"}}', 'x', repeat('a', 64), now() - interval '${dias} days', '{}');`;
+    db.psql(contrato("mensal", 1000, 400) + contrato("projeto", 5000, 1) +
+      `INSERT INTO adm_private.company_fees (company_id, starts_on, amount) VALUES ('${cId}', date_trunc('month', now())::date, 1100);`);
+    const sug = (await gestor.request(`/api/tasks?view=handoff&company=${cId}`)).data.defaults;
+    assert.deepEqual([sug.pacote, sug.valorMensal], ["mensal", 1100]);
 
     const g = await leitor.request(`/api/tasks?view=handoff&company=${cId}`);
     assert.equal(g.status, 200, g.text);
@@ -164,7 +172,7 @@ describe("Ficha de handoff (Fase 19)", () => {
 
     // Editar depois de enviada: grava sem repetir o envio.
     const rev2 = (await gestor.request(`/api/tasks?view=handoff&company=${cId}`)).data.handoff.revision;
-    const e2 = await gestor.request("/api/tasks", { action: "handoffSave", company: cId, revision: rev2, doc: ficha({ dores: "Atualizado.", vendedorId: gestorId }), submit: true });
+    const e2 = await gestor.request("/api/tasks", { action: "handoffSave", company: cId, revision: rev2, doc: ficha({ dores: "Atualizado.", segmento: "terceiro", vendedorId: gestorId }), submit: true });
     assert.equal(e2.status, 200, e2.text);
     assert.equal(e2.data.first, false);
     assert.equal(db.psql(`SELECT count(*) FROM adm_private.events WHERE company_id = '${cId}';`), "1");
@@ -173,7 +181,7 @@ describe("Ficha de handoff (Fase 19)", () => {
   test("pasta no Drive pelo n8n e anexos na subpasta", async () => {
     const j = await n8n({ action: "driveJobs" });
     assert.equal(j.status, 200, JSON.stringify(j.data));
-    assert.deepEqual(j.data.jobs, [{ companyId: cId, folderName: "C - Padaria Pão Quente Ltda" }]);
+    assert.deepEqual(j.data.jobs, [{ companyId: cId, folderName: "A - Padaria Pão Quente Ltda" }]);
     assert.equal((await n8n({ action: "driveDone", company: cId, root: "../../etc", inbox: null })).status, 400);
     const d = await n8n({ action: "driveDone", company: cId, root: "1AbcDefGhiJkl", inbox: "1InboxFolder99" });
     assert.equal(d.status, 200, JSON.stringify(d.data));
