@@ -81,4 +81,10 @@ test("setor das tarefas", async () => {
   assert.deepEqual(nomes((await ver(gestor)).doc.rotinas), ["Com o operador", "Conciliar banco", "Do padrão", "Ligar para leads", "Proposta X"]);
   assert.equal((await com.request("/api/tasks", { action: "addTask", company: cId, task: { nome: "Avulsa", inicio: hoje, repeticao: { tipo: "unica" }, setor: OP } })).status, 403);
   assert.equal((await com.request("/api/tasks", { action: "addTask", company: cId, task: { nome: "Avulsa", inicio: hoje, repeticao: { tipo: "unica" }, setor: COM } })).status, 201);
+
+  // Tempo: não dá para registrar em tarefa de outro setor (cronômetro e "Quanto levou?").
+  const quick = (routine) => com.request("/api/time", { action: "quick", company: cId, minutes: 5, routine, key: hoje });
+  assert.equal((await quick("t-op")).status, 404);
+  assert.equal((await quick("t-com")).status, 201);
+  assert.equal((await com.request("/api/time", { action: "timer", op: "start", company: cId, routine: "t-op", key: hoje })).status, 404);
 });
