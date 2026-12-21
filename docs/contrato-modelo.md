@@ -98,9 +98,9 @@ Cliente com CPF pode ser consumidor (Código de Defesa do Consumidor). Para ele 
 
 - **"BPO Financeiro — Pessoa física (consumidor)":** serviço mensal (BPO financeiro pessoal: contas a
   pagar, recebimentos, conciliação, orçamento, relatórios e documentos para o imposto de renda).
-- **"Projeto — Pessoa física (consumidor)":** projeto com começo, meio e fim. O anexo é de organização
-  financeira pessoal (diagnóstico 30%, plano 40%, apresentação e treinamento 30%). Para outro projeto,
-  troque só o resumo e o anexo.
+- **"Projeto — Pessoa física (consumidor)":** projeto com começo, meio e fim, com o mesmo anexo de
+  **Precificação** do modelo de empresa (migração 046; antes havia um anexo de organização financeira
+  pessoal, que é outro serviço). Para outro tipo de projeto, crie um modelo próprio com o anexo dele.
 
 Diferenças em relação aos modelos de empresa:
 

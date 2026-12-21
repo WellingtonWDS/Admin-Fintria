@@ -268,6 +268,9 @@ describe("contratos: projeto e reajuste anual", () => {
     });
     const tp = sem(p.body);
     assert.ok(tp.includes("POR PROJETO — PESSOA FÍSICA"));
+    // Anexo de Precificação, não de organização financeira pessoal (migração 046).
+    assert.ok(tp.includes("PARTE II — ANEXO DE PROJETO: PRECIFICAÇÃO"));
+    assert.ok(!tp.includes("ORGANIZAÇÃO FINANCEIRA PESSOAL"));
     assert.ok(tp.includes("Parcela única: R$ 1.200,00"));
     assert.ok(tp.includes("foro do domicílio do CLIENTE"));
     assert.ok(!tp.includes("{{"));
