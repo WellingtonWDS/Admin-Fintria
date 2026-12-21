@@ -5,6 +5,7 @@ import { MODULE_ICONS, colocar, confirmarSaida, h, icon, initials, registrarPend
 import { iniciarAvisos } from "./ui/avisos.js";
 import { renderConta } from "./ui/conta.js";
 import { renderInicio } from "./ui/inicio.js";
+import { iniciarSino, renderNotificacoes, sino } from "./ui/notificacoes.js";
 import { barraTempo, ligarAtalho } from "./ui/barra-tempo.js";
 import { iniciarCronometro } from "./ui/cronometro.js";
 import { renderModulo } from "./ui/modulo.js";
@@ -92,7 +93,12 @@ function layout() {
     h(
       "div",
       { class: "sidebar-foot" },
-      h("a", { href: "#/conta", class: "me", style: "text-decoration:none", title: "Minha conta" }, h("span", { class: "avatar" }, initials(u.name)), h("div", {}, h("strong", {}, u.name), h("span", {}, u.email))),
+      h(
+        "div",
+        { class: "me-linha" },
+        h("a", { href: "#/conta", class: "me", style: "text-decoration:none", title: "Minha conta" }, h("span", { class: "avatar" }, initials(u.name)), h("div", {}, h("strong", {}, u.name), h("span", {}, u.email))),
+        bloqueado ? null : sino(),
+      ),
       h("div", { class: "row nowrap" }, sair, tema),
     ),
   );
@@ -102,6 +108,7 @@ function layout() {
     h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-label": "Abrir menu", onclick: () => app.classList.toggle("menu-open") }, icon("menu")),
     h("a", { href: "#/inicio", "aria-label": "Início" }, h("img", { class: "topbar-logo logo-claro", src: "/assets/img/fintria-logo.svg", alt: "Fintria" }), h("img", { class: "topbar-logo logo-escuro", src: "/assets/img/fintria-logo-branco.svg", alt: "Fintria" })),
     bloqueado ? null : barraTempo({ compacto: true }),
+    bloqueado ? null : sino("sino-topo"),
   );
   const main = h("main", { class: "main" }, topbar, bloqueado ? null : barraTempo(), h("div", { class: "page", id: "page" }));
   app.append(sidebar, main);
@@ -134,6 +141,7 @@ async function render() {
   window.scrollTo(0, 0);
   if (pagina === "usuarios" && u.isAdmin) return renderUsuarios(ctx);
   if (pagina === "conta") return renderConta(ctx);
+  if (pagina === "notificacoes") return renderNotificacoes(ctx);
   if (pagina === "m") {
     const modulo = u.modules.find((m) => m.key === param);
     if (modulo) return renderModulo(ctx, modulo);
@@ -148,7 +156,10 @@ async function refreshUser() {
   state.expiresAt = data.expiresAt;
   document.title = "Fintria Admin";
   layout();
-  if (!travado(state.user) && iniciarCronometro(state.user)) ligarAtalho();
+  if (!travado(state.user)) {
+    iniciarSino();
+    if (iniciarCronometro(state.user)) ligarAtalho();
+  }
   await render();
 }
 

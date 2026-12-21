@@ -325,6 +325,14 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
 - Fora por enquanto: análise por IA (score e risco) e as tarefas de onboarding no Notion (o
   checklist de implantação faz esse papel; cadastre os itens em Tarefas › Configurações).
 
+### ✅ Fase 20 — Notificações no sistema (migração 040)
+- Sino ao lado do nome do usuário na barra lateral (e no topo, no celular), com contador vermelho
+  das não lidas, conferido a cada minuto.
+- Tela Notificações: todas ou só as não lidas, abrir o item (marca como lida), marcar uma ou
+  todas como lidas. Não há exclusão.
+- Recebe todo aviso que o sistema gera para a pessoa (os mesmos dos e-mails da equipe), mesmo com
+  os avisos por e-mail desligados em Minha conta; quem fez a ação não é avisado.
+
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
 IA, WhatsApp. Ideias para depois: controle das mensalidades a receber da própria Fintria (Pix e

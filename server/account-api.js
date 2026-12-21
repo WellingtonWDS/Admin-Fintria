@@ -9,6 +9,8 @@
 //      {action:"mfaRecovery", code} (novos códigos) | {action:"mfaDisable", code}
 //      {action:"mfaForgetDevices"} (os aparelhos lembrados voltam a pedir o código).
 // Aplicativo da área de trabalho: GET ?view=devices; POST {action:"deviceRevoke", id}.
+// Notificações (sino): GET ?view=unread → {unread}; GET ?view=notifications[&before=<id>][&unread=1] → {items, unread, more};
+//      POST {action:"notificationsRead", ids?} (sem ids = todas) → {unread}. Não há exclusão.
 import { createDb } from "./db.js";
 import { bucket, createIdentity } from "./identity.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
@@ -64,11 +66,25 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
         const view = new URL(request.url).searchParams.get("view");
         if (view === "mfa") return json({ mfa: await rpc("mfa_status") });
         if (view === "devices") return json({ devices: await rpc("device_list") });
+        if (view === "unread") return json({ unread: await rpc("notifications_unread") });
+        if (view === "notifications") {
+          const q = new URL(request.url).searchParams;
+          const before = q.get("before");
+          if (before !== null && !/^[1-9]\d{0,17}$/.test(before)) throw new HttpError("Consulta inválida.", 400);
+          const r = await rpc("notifications_list", { p_before: before, p_limit: 30, p_unread: q.get("unread") === "1" });
+          return json({ items: r.items.slice(0, 30), unread: r.unread, more: r.items.length > 30 });
+        }
         if (view === "reminders") return json({ ...(await rpc("reminders_get")), publicKey: vapidConfigurado(env) ? env.VAPID_PUBLIC_KEY : null });
         if (view !== "prefs") throw new HttpError("Consulta inválida.", 400);
         return json({ prefs: await rpc("notify_prefs_get") });
       }
       if (["mfaStart", "mfaEnable", "mfaRecovery", "mfaDisable"].includes(body.action)) return json(await duasEtapas(body, session, rpc));
+      if (body.action === "notificationsRead") {
+        const ids = body.ids ?? null;
+        if (ids !== null && (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every((x) => Number.isSafeInteger(x) && x > 0)))
+          throw new HttpError("Notificações inválidas.", 400);
+        return json({ unread: await rpc("notifications_read", { p_ids: ids }) });
+      }
       if (body.action === "mfaForgetDevices") return json({ mfa: await rpc("mfa_forget_devices") });
       if (body.action === "reminders") {
         const p = body.prefs;

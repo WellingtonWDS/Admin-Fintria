@@ -7,6 +7,7 @@
 // Assinatura (nos dois sentidos): cabeçalho X-Fintria-Signature: t=<segundos>,v1=<hex>, em que
 // v1 = HMAC-SHA256(N8N_SECRET, "<t>.<corpo exato>"). Vale por 5 minutos.
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { rotaDoAviso } from "../assets/js/shared/notificacoes.js";
 import { createDb } from "./db.js";
 
 export const CABECALHO = "x-fintria-signature";
@@ -97,17 +98,8 @@ export async function mensagemN8n({ env, fetchImpl = fetch, now = Date.now }, { 
   }
 }
 
-// Link de cada aviso da fila.
-function linkDoAviso(origem, a) {
-  if (a.type.startsWith("proposta.")) return `${origem}/#/m/propostas/${a.data.proposalId}`;
-  if (a.type.startsWith("contrato.")) return `${origem}/#/m/contratos/${a.data.contractId}`;
-  if (a.type.startsWith("crm.")) return `${origem}/#/m/crm/${a.data.leadId}`;
-  if (a.type === "relatorio.mensal") return `${origem}/#/m/tarefas/relatorio-cliente`;
-  const aba = { "comunicacao.recebida": "/comunicacoes", "implantacao.pendente": "/implantacao", "checklist.atribuido": "/checklist", "handoff.enviada": "/implantacao" }[a.type] || "";
-  return a.data?.companyId
-    ? `${origem}/#/m/tarefas/empresa/${a.data.companyId}${aba}`
-    : `${origem}/#/m/tarefas/comunicacoes`;
-}
+// Link de cada aviso da fila (a mesma rota do sino de notificações).
+const linkDoAviso = (origem, a) => `${origem}/${rotaDoAviso(a.type, a.data)}`;
 
 // Envia ao n8n os avisos da fila (até `limite`). Nunca lança erro: o que falhar volta para a
 // fila e é tentado de novo no próximo envio.

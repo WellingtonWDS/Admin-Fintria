@@ -1263,3 +1263,31 @@ dialog:has(.dialog-revisao) { width: min(1080px, calc(100vw - 32px)); }
 @media (max-width: 900px) { .crm-detail, .crm-two { grid-template-columns: 1fr; } }
 .handoff-sec { border: 0; padding: 0; margin: 0; min-width: 0; }
 .handoff-sec legend { padding: 0; margin-bottom: 8px; color: var(--fintria-primaria); }
+
+/* Notificações (sino e tela) ---------------------------------------------------------- */
+.me-linha { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.me-linha .me { flex: 1; }
+.sino { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-sm); color: var(--sidebar-ink); }
+.sino:hover { background: rgb(255 255 255 / 8%); }
+.sino svg { width: 20px; height: 20px; }
+.sino[aria-current] { background: rgb(255 255 255 / 12%); }
+.sino-conta { position: absolute; top: 1px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #d92d20; color: #fff;
+  font-size: 0.68rem; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--sidebar-bg, #0b2b4c); }
+.sino-conta[hidden] { display: none; }
+.sino-topo { color: var(--ink-2); margin-left: auto; }
+.sino-topo:hover { background: var(--surface-2, rgb(0 0 0 / 5%)); }
+.sino-topo .sino-conta { box-shadow: 0 0 0 2px var(--surface); }
+.tempo-mini + .sino-topo { margin-left: 0; }
+.sidebar-mini .me-linha { flex-direction: column; }
+.notif-lista { display: grid; }
+.notif { display: grid; grid-template-columns: 10px 1fr auto; gap: 12px; align-items: start; padding: 14px 18px; border-top: 1px solid var(--line); }
+.notif:first-child { border-top: 0; }
+.notif-ponto { width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; }
+.notif-nova { background: var(--brand-50); }
+.notif-nova .notif-ponto { background: #d92d20; }
+.notif-corpo { display: grid; gap: 2px; min-width: 0; }
+.notif-corpo p { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .notif { grid-template-columns: 10px 1fr; }
+  .notif > .row { grid-column: 2; }
+}

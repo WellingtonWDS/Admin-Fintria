@@ -190,4 +190,37 @@ describe("Ficha de handoff (Fase 19)", () => {
     const l = await n8n({ action: "lookup", to: ["docs+padaria-pao-quente-ltda@fintria.test"], from: "marta@padaria.test" });
     assert.equal(l.data.inboxFolder, "1InboxFolder99");
   });
+
+  // Migração 040: o aviso também fica no sino de quem foi avisado (nunca de quem fez a ação).
+  test("notificações no sistema: lista, contador, marcar como lida", async () => {
+    assert.equal((await admin.request("/api/account?view=unread")).data.unread, 0);
+    const u = await gestor.request("/api/account?view=unread");
+    assert.equal(u.status, 200, u.text);
+    assert.ok(u.data.unread >= 1);
+    const l = await gestor.request("/api/account?view=notifications");
+    const n = l.data.items.find((x) => x.type === "handoff.enviada");
+    assert.equal(n.data.company, "Padaria Pão Quente Ltda");
+    assert.equal(n.data.doc, undefined);
+    assert.equal(n.readAt, null);
+    assert.equal(l.data.more, false);
+
+    // Outra pessoa não marca a notificação de ninguém; ids inválidos são recusados.
+    assert.equal((await leitor.request("/api/account", { action: "notificationsRead", ids: [n.id] })).data.unread, 0);
+    assert.equal((await gestor.request("/api/account?view=notifications&unread=1")).data.items.some((x) => x.id === n.id), true);
+    assert.equal((await gestor.request("/api/account", { action: "notificationsRead", ids: ["1; drop"] })).status, 400);
+    assert.equal((await gestor.request("/api/account?view=notifications&before=abc")).status, 400);
+
+    const r = await gestor.request("/api/account", { action: "notificationsRead", ids: [n.id] });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.data.unread, u.data.unread - 1);
+    assert.ok((await gestor.request("/api/account?view=notifications")).data.items.find((x) => x.id === n.id).readAt);
+    assert.equal((await gestor.request("/api/account", { action: "notificationsRead" })).data.unread, 0);
+
+    // Sem avisos por e-mail, o sino continua recebendo; a fila do n8n não.
+    db.psql(`INSERT INTO adm_private.notification_prefs (user_id, events, digest) VALUES ('${gestorId}', false, false) ON CONFLICT (user_id) DO UPDATE SET events = false;`);
+    const antes = db.psql(`SELECT count(*) FROM adm_private.outbox WHERE user_id = '${gestorId}';`);
+    db.psql(`SELECT adm_private.notify('${gestorId}', 'crm.lead', '{"lead": "Teste"}');`);
+    assert.equal(db.psql(`SELECT count(*) FROM adm_private.outbox WHERE user_id = '${gestorId}';`), antes);
+    assert.equal((await gestor.request("/api/account?view=unread")).data.unread, 1);
+  });
 });
