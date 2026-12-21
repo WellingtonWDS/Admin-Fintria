@@ -1,8 +1,9 @@
 // Estrutura da aplicação: carrega o usuário, monta o menu conforme os módulos liberados
-// e troca as páginas pelo endereço (#/inicio, #/usuarios, #/conta, #/m/<módulo>).
+// e troca as páginas pelo endereço (#/inicio, #/usuarios, #/conta, #/ajuda, #/m/<módulo>).
 import { api, irParaLogin } from "./api.js";
 import { MODULE_ICONS, colocar, confirmarSaida, h, icon, initials, registrarPendencias, toast } from "./dom.js";
 import { iniciarAvisos } from "./ui/avisos.js";
+import { renderAjuda } from "./ui/ajuda.js";
 import { renderConta } from "./ui/conta.js";
 import { renderInicio } from "./ui/inicio.js";
 import { iniciarSino, renderNotificacoes, sino } from "./ui/notificacoes.js";
@@ -93,6 +94,7 @@ function layout() {
     h(
       "div",
       { class: "sidebar-foot" },
+      bloqueado ? null : h("nav", { class: "nav", "aria-label": "Ajuda" }, link("#/ajuda", "ajuda", "Central de Soluções")),
       h(
         "div",
         { class: "me-linha" },
@@ -133,7 +135,7 @@ async function render() {
   if (travado(u)) pagina = "conta";
   const atual = `#/${pagina}${param ? "/" + param : ""}`;
   for (const a of document.querySelectorAll(".nav a"))
-    if (a.dataset.route === atual) a.setAttribute("aria-current", "page");
+    if (a.dataset.route === atual || (pagina === "ajuda" && a.dataset.route === "#/ajuda")) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   const ctx = { user: u, refreshUser, page, rota: resto };
   registrarPendencias(null);
@@ -142,6 +144,7 @@ async function render() {
   if (pagina === "usuarios" && u.isAdmin) return renderUsuarios(ctx);
   if (pagina === "conta") return renderConta(ctx);
   if (pagina === "notificacoes") return renderNotificacoes(ctx);
+  if (pagina === "ajuda") return renderAjuda(ctx, param);
   if (pagina === "m") {
     const modulo = u.modules.find((m) => m.key === param);
     if (modulo) return renderModulo(ctx, modulo);
