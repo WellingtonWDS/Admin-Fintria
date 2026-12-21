@@ -356,12 +356,12 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
 - Tarefas internas: a própria Fintria cadastrada como empresa.
 - Fora por enquanto: setor no checklist de implantação e nos pedidos de documento.
 
-### ✅ Central de Soluções (sem migração)
+### ✅ Central de Soluções (migração 045)
 - Botão "Central de Soluções" na barra lateral, acima do nome do usuário (`#/ajuda`).
 - Artigos por módulo, com busca por palavra, caminho na tela, passo a passo, dúvidas comuns e
   link "Abrir a tela"; os módulos liberados para a pessoa aparecem primeiro, em destaque.
 - Trilha para iniciantes adaptada ao acesso (módulos, edição, administrador), com marca de feito
-  e progresso guardado no navegador.
+  e progresso guardado na conta da pessoa (migração 045).
 - Conteúdo em `assets/js/shared/ajuda.js`; o teste confere rotas e que todo módulo tem artigo.
   Atualizar os artigos a cada entrega nova.
 

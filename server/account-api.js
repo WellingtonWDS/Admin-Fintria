@@ -11,6 +11,7 @@
 // Aplicativo da área de trabalho: GET ?view=devices; POST {action:"deviceRevoke", id}.
 // Notificações (sino): GET ?view=unread → {unread}; GET ?view=notifications[&before=<id>][&unread=1] → {items, unread, more};
 //      POST {action:"notificationsRead", ids?} (sem ids = todas) → {unread}. Não há exclusão.
+// Trilha da Central de Soluções: GET ?view=help → {steps}; POST {action:"helpStep", step, done} → {steps}.
 import { createDb } from "./db.js";
 import { bucket, createIdentity } from "./identity.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
@@ -66,6 +67,7 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
         const view = new URL(request.url).searchParams.get("view");
         if (view === "mfa") return json({ mfa: await rpc("mfa_status") });
         if (view === "devices") return json({ devices: await rpc("device_list") });
+        if (view === "help") return json({ steps: await rpc("help_steps") });
         if (view === "unread") return json({ unread: await rpc("notifications_unread") });
         if (view === "notifications") {
           const q = new URL(request.url).searchParams;
@@ -84,6 +86,10 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
         if (ids !== null && (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every((x) => Number.isSafeInteger(x) && x > 0)))
           throw new HttpError("Notificações inválidas.", 400);
         return json({ unread: await rpc("notifications_read", { p_ids: ids }) });
+      }
+      if (body.action === "helpStep") {
+        if (typeof body.step !== "string" || !/^[a-z0-9-]{1,40}$/.test(body.step) || typeof body.done !== "boolean") throw new HttpError("Passo da trilha inválido.", 400);
+        return json({ steps: await rpc("help_step_set", { p_step: body.step, p_done: body.done }) });
       }
       if (body.action === "mfaForgetDevices") return json({ mfa: await rpc("mfa_forget_devices") });
       if (body.action === "reminders") {

@@ -2,25 +2,11 @@
 // #/ajuda            artigos (busca e grupos; os módulos liberados vêm primeiro, em destaque)
 // #/ajuda/trilha     trilha para iniciantes, adaptada ao acesso da pessoa
 // #/ajuda/<artigo>   artigos, com aquele já aberto
-import { MODULE_ICONS, anexar, colocar, h, icon } from "../dom.js";
+import { api } from "../api.js";
+import { MODULE_ICONS, anexar, colocar, h, icon, toast } from "../dom.js";
 import { ARTIGOS, GRUPOS, buscar, grupoLiberado, trilhaDe } from "../shared/ajuda.js";
 
 const ICONES = { inicio: "home", usuarios: "users", conta: "user", notificacoes: "bell", ...MODULE_ICONS };
-
-// shortcut: progresso da trilha só neste navegador; levar ao banco se pedirem em vários aparelhos.
-const chaveTrilha = (user) => `fintria.trilha.${user.id}`;
-function lerFeitos(user) {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(chaveTrilha(user)) || "[]"));
-  } catch {
-    return new Set();
-  }
-}
-function guardarFeitos(user, feitos) {
-  try {
-    localStorage.setItem(chaveTrilha(user), JSON.stringify([...feitos]));
-  } catch {}
-}
 
 export function renderAjuda(ctx, secao) {
   const { page, user } = ctx;
@@ -91,9 +77,10 @@ function artigos(page, user, aberto) {
   if (aberto && ARTIGOS.some((a) => a.id === aberto)) document.getElementById(`ajuda-${aberto}`)?.scrollIntoView({ block: "start" });
 }
 
-function trilha(page, user) {
+async function trilha(page, user) {
   const passos = trilhaDe(user);
-  const feitos = lerFeitos(user);
+  // Progresso guardado na conta da pessoa (migração 045), igual em qualquer aparelho.
+  const feitos = new Set((await api("/api/account?view=help")).steps);
   const progresso = h("p", { class: "muted" });
   const barra = h("div", { class: "ajuda-progresso", role: "progressbar", "aria-label": "Progresso da trilha", "aria-valuemin": "0", "aria-valuemax": String(passos.length) }, h("span"));
   const atualizar = () => {
@@ -111,11 +98,18 @@ function trilha(page, user) {
       h("div", {}, h("strong", {}, p.titulo), h("p", { class: "muted small" }, p.texto)),
       h("div", { class: "row nowrap" }, h("a", { class: "btn btn-sm btn-primary", href: p.rota }, "Ir para a tela"), h("a", { class: "btn btn-sm", href: `#/ajuda/${p.artigo}` }, "Saiba mais")),
     );
-    marca.addEventListener("change", () => {
-      if (marca.checked) feitos.add(p.id);
-      else feitos.delete(p.id);
+    marca.addEventListener("change", async () => {
+      marca.disabled = true;
+      try {
+        const { steps } = await api("/api/account", { action: "helpStep", step: p.id, done: marca.checked });
+        feitos.clear();
+        for (const s of steps) feitos.add(s);
+      } catch (e) {
+        toast(e.message, "error");
+      }
+      marca.checked = feitos.has(p.id);
+      marca.disabled = false;
       li.classList.toggle("feito", marca.checked);
-      guardarFeitos(user, feitos);
       atualizar();
     });
     return li;
@@ -126,7 +120,7 @@ function trilha(page, user) {
     h(
       "section",
       { class: "card" },
-      h("div", { class: "card-body" }, h("h2", {}, "Seus primeiros passos"), h("p", {}, "Os passos seguem o que está liberado para você. Marque cada um ao terminar: o progresso fica guardado neste navegador."), barra, progresso, h("ol", { class: "ajuda-trilha" }, itens)),
+      h("div", { class: "card-body" }, h("h2", {}, "Seus primeiros passos"), h("p", {}, "Os passos seguem o que está liberado para você. Marque cada um ao terminar: o progresso fica guardado na sua conta."), barra, progresso, h("ol", { class: "ajuda-trilha" }, itens)),
     ),
   );
 }
