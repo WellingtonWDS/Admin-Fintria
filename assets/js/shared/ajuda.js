@@ -276,14 +276,17 @@ export const ARTIGOS = [
     rota: "#/m/tarefas",
     resumo: "A aba Hoje mostra as suas tarefas do dia e as atrasadas, separadas por empresa.",
     passos: [
-      "Abra Tarefas: a aba Hoje é a primeira.",
-      "Marque cada tarefa ao concluir. Atrasadas da mesma rotina aparecem numa linha só; use \"Concluir todas\".",
+      "Abra Tarefas: a aba Hoje é a primeira, com um cartão por empresa.",
+      "No filtro do topo, escolha Minhas tarefas, Toda a equipe, Sem responsável ou uma pessoa.",
+      "Marque cada tarefa ao concluir. Atrasadas da mesma tarefa aparecem numa linha só (ex.: \"14 atrasadas · desde 24/11\"): clique em \"ver os dias\" para ver cada dia, ou marque a caixa da linha para concluir todas de uma vez.",
+      "As concluídas ficam recolhidas; clique em \"mostrar\" para vê-las.",
       "Clique em \"Abrir empresa\" para ver tudo daquela empresa.",
       "Para algo fora da rotina, crie uma tarefa avulsa.",
     ],
     duvidas: [
       ["Não vejo uma tarefa que um colega vê.", "Cada pessoa vê as tarefas do seu setor, as de \"Todos os setores\" e as que tem como responsável. Gestores veem todas."],
       ["Reabri uma tarefa por engano.", "Basta concluir de novo. A reabertura pede um motivo, que fica no histórico."],
+      ["Uma rotina está sem responsável. Com quem ela fica?", "Com o responsável principal da empresa."],
       ["Posso adiar uma tarefa?", "Sim: antecipe ou postergue a data na própria tarefa."],
     ],
   },
@@ -296,7 +299,9 @@ export const ARTIGOS = [
     resumo: "Cada empresa tem abas Tarefas, Rotinas, Checklist, Implantação, E-mails e Calendário.",
     passos: [
       "Em Tarefas › Empresas, clique na empresa no painel.",
-      "Na aba Rotinas, use \"Adicionar do padrão\" ou crie uma rotina própria: responsável, setor, repetição, início e fim.",
+      "Na aba Rotinas, use \"Adicionar do padrão\" para trazer as tarefas padrão ou \"Nova rotina\" para criar uma só desta empresa.",
+      "Em cada rotina, defina responsável, prioridade, setor, repetição, início e fim e o serviço. Clique em \"Aplicar\" na janela e depois em \"Salvar\" na barra de baixo.",
+      "Para algo de uma vez só, use \"Tarefa avulsa\".",
       "Na aba Checklist, acompanhe os itens da implantação com responsável e prazo.",
       "Na aba Calendário, veja o mês inteiro das tarefas da empresa.",
     ],
@@ -400,8 +405,12 @@ export const ARTIGOS = [
       "Em tarefas padrão, cadastre a tarefa com prioridade, subitens, setor e o serviço da precificação.",
       "No checklist padrão, cadastre os itens que toda empresa nova recebe.",
       "Em feriados, inclua os estaduais, municipais e o recesso (os nacionais já vêm prontos).",
+      "Clique em \"Salvar\", no rodapé: um botão só grava todas as seções.",
     ],
-    duvidas: [["Por que ligar a tarefa a um serviço?", "Para o tempo real de cada serviço aparecer na Precificação e ajustar os planos."]],
+    duvidas: [
+      ["Não consigo alterar as configurações.", "Só administradores e gestores alteram as Configurações de Tarefas."],
+      ["Por que ligar a tarefa a um serviço?", "Para o tempo real de cada serviço aparecer na Precificação e ajustar os planos."],
+    ],
   },
 
   // ------------------------------------------------------------------------- Agenda ---
