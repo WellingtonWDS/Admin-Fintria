@@ -303,7 +303,7 @@ Objetivo: saber quem está sobrecarregado e quanto cabe de cliente novo.
 
 ### ✅ Fase 18 — Base de Conhecimento no Notion (sem migração)
 A Base de Conhecimento continua no Notion (o sistema só lê, não copia nem edita).
-- **Busca no Início**: procura pelo título nas páginas da Base (página oficial
+- **Busca na Central de Soluções** (aba Base de Conhecimento): procura pelo título nas páginas da Base (página oficial
   "🏛️ Fintria – Base de Conhecimento", com o conteúdo nas Categorias Principais) e abre no Notion.
   A integração tem só leitura e acesso apenas a essa página (`NOTION_TOKEN` na Vercel).
 - **Procedimento** (link da página no Notion) na tarefa padrão, na rotina (vazio = o da tarefa

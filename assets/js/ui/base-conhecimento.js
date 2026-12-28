@@ -1,5 +1,5 @@
-// Busca na Base de Conhecimento da Fintria (Notion), no Início. Só aparece com a integração
-// configurada (NOTION_TOKEN na Vercel). Cada resultado abre a página no Notion.
+// Busca na Base de Conhecimento da Fintria (Notion), na Central de Soluções. Sem a integração
+// configurada (NOTION_TOKEN na Vercel), mostra um aviso. Cada resultado abre a página no Notion.
 import { api } from "../api.js";
 import { h, icon } from "../dom.js";
 import { formatarDataCurta } from "../shared/tarefas.js";
@@ -10,7 +10,7 @@ export function buscaBase() {
   const resultado = h("div", { "aria-live": "polite" });
   const secao = h(
     "section",
-    { class: "card dash-panel", hidden: true },
+    { class: "card dash-panel" },
     h("div", { class: "dash-panel-head" }, h("h2", {}, icon("ajuda"), "Base de Conhecimento")),
     h(
       "div",
@@ -54,8 +54,9 @@ export function buscaBase() {
     }
   }
 
+  const avisar = (texto) => resultado.replaceChildren(h("p", { class: "muted small dash-msg" }, texto));
   api("/api/notion")
-    .then((r) => (secao.hidden = !r.configured))
-    .catch(() => {});
+    .then((r) => r.configured || ((campo.disabled = botao.disabled = true), avisar("A ligação com o Notion ainda não está configurada. Fale com o administrador.")))
+    .catch((e) => avisar(e.message));
   return secao;
 }

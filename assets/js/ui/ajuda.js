@@ -1,26 +1,31 @@
 // Central de Soluções: artigos de ajuda por módulo (com busca) e trilha para iniciantes.
 // #/ajuda            artigos (busca e grupos; os módulos liberados vêm primeiro, em destaque)
 // #/ajuda/trilha     trilha para iniciantes, adaptada ao acesso da pessoa
+// #/ajuda/base-conhecimento  busca na Base de Conhecimento da Fintria (Notion)
 // #/ajuda/<artigo>   artigos, com aquele já aberto
 import { api } from "../api.js";
 import { MODULE_ICONS, anexar, colocar, h, icon, toast } from "../dom.js";
 import { ARTIGOS, GRUPOS, buscar, grupoLiberado, trilhaDe } from "../shared/ajuda.js";
+import { buscaBase } from "./base-conhecimento.js";
 
 const ICONES = { inicio: "home", usuarios: "users", conta: "user", notificacoes: "bell", ...MODULE_ICONS };
 
 export function renderAjuda(ctx, secao) {
   const { page, user } = ctx;
   const naTrilha = secao === "trilha";
+  const naBase = secao === "base-conhecimento";
   anexar(
     page,
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, "Central de Soluções"), h("p", { class: "page-desc" }, "Tire dúvidas sobre as telas do sistema ou siga a trilha para começar."))),
     h(
       "nav",
       { class: "tabs", "aria-label": "Seções da Central" },
-      h("a", { href: "#/ajuda", "aria-current": naTrilha ? null : "page" }, "Artigos"),
+      h("a", { href: "#/ajuda", "aria-current": naTrilha || naBase ? null : "page" }, "Artigos"),
       h("a", { href: "#/ajuda/trilha", "aria-current": naTrilha ? "page" : null }, "Trilha para iniciantes"),
+      h("a", { href: "#/ajuda/base-conhecimento", "aria-current": naBase ? "page" : null }, "Base de Conhecimento"),
     ),
   );
+  if (naBase) return void page.append(buscaBase());
   return naTrilha ? trilha(page, user) : artigos(page, user, secao);
 }
 

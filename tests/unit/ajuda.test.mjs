@@ -14,6 +14,7 @@ const fonteDoModulo = (m) =>
 // A rota existe se a tela trata aquela página/seção (literal do link, chave de aba ou comparação).
 function rotaExiste(rota) {
   const [pagina, mod, secao] = rota.replace(/^#\//, "").split("/");
+  if (pagina === "ajuda" && mod) return ler("assets/js/ui/ajuda.js").includes(`=== "${mod}"`);
   if (pagina !== "m") return !mod && (pagina === "inicio" || main.includes(`pagina === "${pagina}"`));
   if (!new RegExp(`\\b${mod}: render`).test(modulos)) return false;
   if (!secao) return true;
@@ -25,6 +26,7 @@ test("ajuda: toda rota citada nos artigos e na trilha existe", () => {
   for (const r of [...ARTIGOS, ...TRILHA].map((x) => x.rota)) assert.ok(rotaExiste(r), `rota inexistente: ${r}`);
   assert.equal(rotaExiste("#/m/tarefas/nao-existe"), false);
   assert.equal(rotaExiste("#/m/foo"), false);
+  assert.equal(rotaExiste("#/ajuda/nao-existe"), false);
 });
 
 test("ajuda: todo módulo do catálogo tem artigo", () => {

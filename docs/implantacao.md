@@ -244,7 +244,7 @@ estiver em outro lugar, ajuste `regions` no `vercel.json`.
 
 ### Base de Conhecimento no Notion (`NOTION_TOKEN`) 🔐
 
-Opcional: sem a chave, a busca no Início não aparece. O link "Ver procedimento" das tarefas
+Opcional: sem a chave, a busca da Central de Soluções fica desativada. O link "Ver procedimento" das tarefas
 funciona com ou sem ela.
 
 1. Em <https://www.notion.so/profile/integrations>, crie uma integração **interna** chamada
@@ -255,7 +255,7 @@ funciona com ou sem ela.
    `NOTION_TOKEN` (Production), e refaça o deploy. Não cole a chave em chats nem no repositório.
 4. No Notion, abra **🏛️ Fintria – Base de Conhecimento** (a oficial) → **⋯** → **Conexões** →
    adicione "Fintria Admin". A integração enxerga só essa página e o que está dentro dela.
-5. Confira: no sistema, no Início, o quadro **Base de Conhecimento** aparece. Busque por
+5. Confira: no sistema, em **Central de Soluções › Base de Conhecimento**, busque por
    "pró-labore".
 
 A busca é pelo título das páginas. Só aparecem páginas de conteúdo, não linhas de bancos de dados.

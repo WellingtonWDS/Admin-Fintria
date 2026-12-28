@@ -7,7 +7,6 @@ import { formatarDataCurta, formatarDataLonga, hojeBrasil, somarDias } from "../
 import { formatarDuracao, sugerirFechamento } from "../shared/tempo.js";
 import { ativarAvisos, situacaoAvisos } from "./avisos.js";
 import { atualizarResumo } from "./barra-tempo.js";
-import { buscaBase } from "./base-conhecimento.js";
 import { atualizarCronometro, cronometro } from "./cronometro.js";
 
 const LIMITE = 6;
@@ -46,7 +45,7 @@ export function renderInicio({ user, page }) {
 
   const kpis = h("div", { class: "dash-kpis" });
   const paineis = h("div", { class: "dash-grid" });
-  page.append(kpis, paineis, buscaBase(), acessoRapido(user));
+  page.append(kpis, paineis, acessoRapido(user));
 
   if (tem("tarefas")) blocoTempo(kpis, paineis);
   if (tem("tarefas")) blocoTarefas(kpis, paineis);
