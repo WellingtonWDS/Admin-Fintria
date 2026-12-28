@@ -18,6 +18,7 @@ export const GRUPOS = [
   { chave: "rentabilidade", nome: "Rentabilidade", modulo: "rentabilidade" },
   { chave: "apoio", nome: "Apoio", modulo: "apoio" },
   { chave: "usuarios", nome: "Usuários", admin: true },
+  { chave: "saude", nome: "Saúde do sistema", admin: true },
   { chave: "conta", nome: "Minha conta" },
   { chave: "notificacoes", nome: "Notificações" },
 ];
@@ -533,6 +534,27 @@ export const ARTIGOS = [
     ],
   },
 
+  // --------------------------------------------------------------- Saúde do sistema ---
+  {
+    id: "saude-sistema",
+    grupo: "saude",
+    titulo: "Conferir a saúde do sistema",
+    caminho: "Administração › Saúde do sistema",
+    rota: "#/saude",
+    resumo: "Só o administrador. Mostra num lugar só se falta aplicar alguma atualização do banco, se os avisos estão saindo e se os fluxos automáticos do n8n estão rodando.",
+    passos: [
+      "Na barra lateral, em Administração, clique em Saúde do sistema.",
+      "Em Migrações do banco, veja se falta aplicar alguma atualização na VPS. Cada uma traz os 3 comandos prontos para copiar.",
+      "Em Fila de avisos, confira quantos avisos estão aguardando, os parados há mais de 30 minutos, os não enviados em 7 dias e o último erro.",
+      "Em Fluxos do n8n, veja quando cada fluxo rodou pela última vez: \"Em dia\" ou \"Parado\" para Reenviar avisos, Lembretes, Resumo diário e Pasta do cliente. Caixa de recebimento e Formulário aparecem como \"Sob demanda\".",
+    ],
+    duvidas: [
+      ["Há avisos parados há mais de 30 minutos.", "Confira no n8n o fluxo 4 (Reenviar avisos): ele é quem manda os avisos que ficaram na fila."],
+      ["Os fluxos aparecem como \"Ainda sem registro\".", "É normal logo depois da atualização: o registro aparece quando cada fluxo rodar. Não precisa reimportar nada no n8n."],
+      ["Um fluxo está \"Parado\".", "Abra o n8n e veja se o fluxo está ativo e se a última execução deu erro."],
+    ],
+  },
+
   // -------------------------------------------------------------------- Minha conta ---
   {
     id: "conta-senha",
@@ -623,6 +645,7 @@ export const TRILHA = [
   { id: "precificacao", titulo: "Teste o simulador de preços", texto: "Veja quanto custa cada plano para um cliente.", rota: "#/m/precificacao/simulador", artigo: "precificacao-tabelas", modulo: "precificacao" },
   { id: "rentabilidade", titulo: "Veja a rentabilidade do mês", texto: "Quem dá lucro e quem precisa de revisão.", rota: "#/m/rentabilidade/mes", artigo: "rentabilidade-mes", modulo: "rentabilidade" },
   { id: "apoio", titulo: "Encontre senhas e atas no Apoio", texto: "Tudo do cliente num só lugar.", rota: "#/m/apoio", artigo: "apoio-uso", modulo: "apoio" },
+  { id: "saude", titulo: "Confira a saúde do sistema", texto: "Atualizações do banco, fila de avisos e fluxos do n8n.", rota: "#/saude", artigo: "saude-sistema", admin: true },
   { id: "usuarios", titulo: "Cadastre usuários e perfis", texto: "Libere os módulos de cada pessoa.", rota: "#/usuarios", artigo: "usuarios-cadastro", admin: true },
 ];
 

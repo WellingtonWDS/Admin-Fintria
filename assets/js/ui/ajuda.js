@@ -8,7 +8,7 @@ import { MODULE_ICONS, anexar, colocar, h, icon, toast } from "../dom.js";
 import { ARTIGOS, GRUPOS, buscar, grupoLiberado, trilhaDe } from "../shared/ajuda.js";
 import { buscaBase } from "./base-conhecimento.js";
 
-const ICONES = { central: "ajuda", inicio: "home", usuarios: "users", conta: "user", notificacoes: "bell", ...MODULE_ICONS };
+const ICONES = { central: "ajuda", inicio: "home", usuarios: "users", saude: "monitor", conta: "user", notificacoes: "bell", ...MODULE_ICONS };
 
 export function renderAjuda(ctx, secao) {
   const { page, user } = ctx;
