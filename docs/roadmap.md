@@ -364,6 +364,8 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
   e progresso guardado na conta da pessoa (migração 045).
 - Certificado de conclusão do onboarding (`#/ajuda/certificado`): liberado com todos os passos feitos,
   com o nome da pessoa, os tópicos da trilha dela e a data; imprime em A4 deitado ou salva em PDF.
+- Trilha com os passos da operação: pedir documentos, implantação de cliente novo, relatório mensal e Base de
+  Conhecimento (os de gestores e administração ficam fora).
 - Conteúdo em `assets/js/shared/ajuda.js`; o teste confere rotas e que todo módulo tem artigo.
   Atualizar os artigos a cada entrega nova.
 

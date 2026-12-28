@@ -637,6 +637,9 @@ export const TRILHA = [
   { id: "tempo", titulo: "Registre o seu tempo", texto: "Ligue o cronômetro na barra do topo ao começar um trabalho (tecla T).", rota: "#/m/tarefas", artigo: "inicio-barra-tempo", modulo: "tarefas" },
   { id: "fechar-dia", titulo: "Feche o dia", texto: "No fim do expediente, lance o tempo que faltou.", rota: "#/m/tarefas/fechar", artigo: "tarefas-fechar-dia", modulo: "tarefas" },
   { id: "empresa-tarefas", titulo: "Abra uma empresa em Tarefas", texto: "Conheça as abas Rotinas, Checklist, E-mails e Calendário.", rota: "#/m/tarefas/empresas", artigo: "tarefas-empresa", modulo: "tarefas" },
+  { id: "documentos", titulo: "Peça documentos ao cliente", texto: "Use o endereço de envio da empresa e veja os e-mails recebidos.", rota: "#/m/tarefas/comunicacoes", artigo: "tarefas-documentos", modulo: "tarefas" },
+  { id: "implantacao", titulo: "Acompanhe a implantação de um cliente novo", texto: "Rotinas do plano e checklist com prazos depois da assinatura.", rota: "#/m/tarefas/empresas", artigo: "tarefas-implantacao", modulo: "tarefas" },
+  { id: "relatorio-cliente", titulo: "Gere o relatório mensal do cliente", texto: "O resumo do mês que vai para o cliente.", rota: "#/m/tarefas/relatorio-cliente", artigo: "tarefas-relatorios", modulo: "tarefas" },
   { id: "empresas", titulo: "Conheça a ficha da empresa", texto: "Contatos, mensalidade, equipe e pasta no Drive.", rota: "#/m/empresas", artigo: "empresas-ficha", modulo: "empresas" },
   { id: "agenda", titulo: "Conecte o Google Agenda", texto: "Seus compromissos nos dois lugares.", rota: "#/m/agenda", artigo: "agenda-uso", modulo: "agenda" },
   { id: "crm", titulo: "Cadastre um lead no CRM", texto: "Acompanhe a venda pelo funil.", rota: "#/m/crm", artigo: "crm-funil", modulo: "crm", escrita: true },
@@ -645,6 +648,7 @@ export const TRILHA = [
   { id: "precificacao", titulo: "Teste o simulador de preços", texto: "Veja quanto custa cada plano para um cliente.", rota: "#/m/precificacao/simulador", artigo: "precificacao-tabelas", modulo: "precificacao" },
   { id: "rentabilidade", titulo: "Veja a rentabilidade do mês", texto: "Quem dá lucro e quem precisa de revisão.", rota: "#/m/rentabilidade/mes", artigo: "rentabilidade-mes", modulo: "rentabilidade" },
   { id: "apoio", titulo: "Encontre senhas e atas no Apoio", texto: "Tudo do cliente num só lugar.", rota: "#/m/apoio", artigo: "apoio-uso", modulo: "apoio" },
+  { id: "base-conhecimento", titulo: "Consulte a Base de Conhecimento", texto: "Procedimentos e padrões da Fintria, com busca.", rota: "#/ajuda/base-conhecimento", artigo: "central-base-conhecimento" },
   { id: "saude", titulo: "Confira a saúde do sistema", texto: "Atualizações do banco, fila de avisos e fluxos do n8n.", rota: "#/saude", artigo: "saude-sistema", admin: true },
   { id: "usuarios", titulo: "Cadastre usuários e perfis", texto: "Libere os módulos de cada pessoa.", rota: "#/usuarios", artigo: "usuarios-cadastro", admin: true },
 ];
