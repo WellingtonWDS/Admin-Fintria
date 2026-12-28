@@ -2,16 +2,20 @@
 // #/ajuda            artigos (busca e grupos; os módulos liberados vêm primeiro, em destaque)
 // #/ajuda/trilha     trilha para iniciantes, adaptada ao acesso da pessoa
 // #/ajuda/base-conhecimento  busca na Base de Conhecimento da Fintria (Notion)
+// #/ajuda/certificado  certificado de conclusão do onboarding (trilha toda feita), para imprimir ou salvar em PDF
 // #/ajuda/<artigo>   artigos, com aquele já aberto
 import { api } from "../api.js";
 import { MODULE_ICONS, anexar, colocar, h, icon, toast } from "../dom.js";
-import { ARTIGOS, GRUPOS, buscar, grupoLiberado, trilhaDe } from "../shared/ajuda.js";
+import { FUSO } from "../shared/agenda.js";
+import { ARTIGOS, GRUPOS, buscar, certificadoDe, grupoLiberado, trilhaDe } from "../shared/ajuda.js";
 import { buscaBase } from "./base-conhecimento.js";
+import { imprimir } from "./documentos.js";
 
 const ICONES = { central: "ajuda", inicio: "home", usuarios: "users", saude: "monitor", conta: "user", notificacoes: "bell", ...MODULE_ICONS };
 
 export function renderAjuda(ctx, secao) {
   const { page, user } = ctx;
+  if (secao === "certificado") return certificado(page, user);
   const naTrilha = secao === "trilha";
   const naBase = secao === "base-conhecimento";
   anexar(
@@ -87,9 +91,11 @@ async function trilha(page, user) {
   const feitos = new Set((await api("/api/account?view=help")).steps);
   const progresso = h("p", { class: "muted" });
   const barra = h("div", { class: "ajuda-progresso", role: "progressbar", "aria-label": "Progresso da trilha", "aria-valuemin": "0", "aria-valuemax": String(passos.length) }, h("span"));
+  const verCertificado = h("a", { class: "btn btn-primary", href: "#/ajuda/certificado", hidden: true, style: "justify-self:start" }, icon("check"), "Ver o certificado de conclusão");
   const atualizar = () => {
     const n = passos.filter((p) => feitos.has(p.id)).length;
     progresso.textContent = n === passos.length ? "Trilha concluída. Você já conhece o essencial!" : `${n} de ${passos.length} passos feitos.`;
+    verCertificado.hidden = n !== passos.length;
     barra.setAttribute("aria-valuenow", String(n));
     barra.firstChild.style.width = `${(100 * n) / passos.length}%`;
   };
@@ -124,7 +130,36 @@ async function trilha(page, user) {
     h(
       "section",
       { class: "card" },
-      h("div", { class: "card-body" }, h("h2", {}, "Seus primeiros passos"), h("p", {}, "Os passos seguem o que está liberado para você. Marque cada um ao terminar: o progresso fica guardado na sua conta."), barra, progresso, h("ol", { class: "ajuda-trilha" }, itens)),
+      h("div", { class: "card-body" }, h("h2", {}, "Seus primeiros passos"), h("p", {}, "Os passos seguem o que está liberado para você. Marque cada um ao terminar: o progresso fica guardado na sua conta."), barra, progresso, verCertificado, h("ol", { class: "ajuda-trilha" }, itens)),
+    ),
+  );
+}
+
+async function certificado(page, user) {
+  const { completo, topicos } = certificadoDe(user, new Set((await api("/api/account?view=help")).steps));
+  const voltar = h("a", { class: "btn", href: "#/ajuda/trilha" }, "Voltar à trilha");
+  if (!completo)
+    return void anexar(
+      page,
+      h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "icon" }, icon("lock")), h("h2", {}, "Certificado ainda não liberado"), h("p", {}, "Conclua todos os passos da trilha para iniciantes para receber o certificado."), voltar)),
+    );
+  const hoje = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: FUSO }).format(new Date());
+  anexar(
+    page,
+    h("div", { class: "row no-print" }, voltar, h("button", { class: "btn btn-primary", type: "button", onclick: () => imprimir(`Certificado de onboarding - ${user.name}`) }, icon("download"), "Imprimir / PDF")),
+    h(
+      "article",
+      { class: "certificado" },
+      h("img", { class: "certificado-logo logo-claro", src: "/assets/img/fintria-logo.svg", alt: "Fintria" }),
+      h("img", { class: "certificado-logo logo-escuro", src: "/assets/img/fintria-logo-branco.svg", alt: "" }),
+      h("p", { class: "certificado-tipo" }, "Certificado de conclusão"),
+      h("h1", {}, "Onboarding no Fintria Admin"),
+      h("p", {}, "Certificamos que"),
+      h("p", { class: "certificado-nome" }, user.name),
+      h("p", {}, "concluiu a trilha para iniciantes do sistema administrativo da Fintria, passando pelos seguintes tópicos:"),
+      h("ul", { class: "certificado-topicos" }, topicos.map((t) => h("li", {}, t))),
+      h("p", { class: "certificado-data" }, `Emitido em ${hoje}.`),
+      h("p", { class: "certificado-empresa" }, "Fintria - Finanças Inteligentes Ltda"),
     ),
   );
 }

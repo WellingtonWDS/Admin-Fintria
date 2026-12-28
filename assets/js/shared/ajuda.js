@@ -679,3 +679,10 @@ export function buscar(termo, artigos = ARTIGOS) {
     return palavras.every((p) => t.includes(p));
   });
 }
+
+// Certificado de conclusão do onboarding: só com todos os passos da trilha da pessoa feitos.
+// Os tópicos saem da própria trilha (o que ela viu no sistema), então acompanham passos novos.
+export function certificadoDe(user, feitos) {
+  const passos = trilhaDe(user);
+  return { completo: passos.length > 0 && passos.every((p) => feitos.has(p.id)), topicos: passos.map((p) => p.titulo) };
+}

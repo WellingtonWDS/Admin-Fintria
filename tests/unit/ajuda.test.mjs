@@ -75,3 +75,14 @@ test("ajuda: trilha e destaque seguem o acesso", () => {
   assert.equal(grupoLiberado(GRUPOS.find((g) => g.chave === "conta"), operador), true);
   assert.equal(grupoLiberado(GRUPOS.find((g) => g.chave === "usuarios"), operador), false);
 });
+
+test("ajuda: certificado só com a trilha toda feita, listando os tópicos da pessoa", async () => {
+  const { certificadoDe } = await import("../../assets/js/shared/ajuda.js");
+  const u = { id: "u1", isAdmin: false, modules: [{ key: "tarefas", access: "write" }] };
+  const ids = trilhaDe(u).map((p) => p.id);
+  assert.equal(certificadoDe(u, new Set(ids.slice(1))).completo, false);
+  const c = certificadoDe(u, new Set([...ids, "passo-antigo"]));
+  assert.equal(c.completo, true);
+  assert.deepEqual(c.topicos, trilhaDe(u).map((p) => p.titulo));
+  assert.ok(!c.topicos.includes("Cadastre usuários e perfis"));
+});

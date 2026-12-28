@@ -362,6 +362,8 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
   link "Abrir a tela"; os módulos liberados para a pessoa aparecem primeiro, em destaque.
 - Trilha para iniciantes adaptada ao acesso (módulos, edição, administrador), com marca de feito
   e progresso guardado na conta da pessoa (migração 045).
+- Certificado de conclusão do onboarding (`#/ajuda/certificado`): liberado com todos os passos feitos,
+  com o nome da pessoa, os tópicos da trilha dela e a data; imprime em A4 deitado ou salva em PDF.
 - Conteúdo em `assets/js/shared/ajuda.js`; o teste confere rotas e que todo módulo tem artigo.
   Atualizar os artigos a cada entrega nova.
 

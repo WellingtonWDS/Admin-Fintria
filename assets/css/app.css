@@ -1326,3 +1326,22 @@ dialog:has(.dialog-revisao) { width: min(1080px, calc(100vw - 32px)); }
   .ajuda-passo { grid-template-columns: auto 1fr; }
   .ajuda-passo > .row { grid-column: 1 / -1; flex-wrap: wrap; }
 }
+
+/* Certificado de conclusão do onboarding (Central de Soluções), em A4 deitado na impressão. */
+.certificado { position: relative; overflow: hidden; background: var(--surface); border: 2px solid var(--brand-600); outline: 1px solid var(--brand-100); outline-offset: -10px;
+  border-radius: var(--radius-sm); padding: 48px 56px; text-align: center; display: grid; gap: 10px; justify-items: center; max-width: 1000px; margin: 16px auto 0; }
+.certificado-logo { height: 34px; width: auto; margin-bottom: 8px; }
+.certificado-tipo { text-transform: uppercase; letter-spacing: 0.18em; font-weight: 600; color: var(--brand-700); font-size: 0.85rem; }
+.certificado h1 { font-size: 2rem; margin: 0 0 8px; }
+.certificado-nome { font-size: 1.9rem; font-weight: 700; color: var(--brand-700); border-bottom: 1px solid var(--line-2); padding: 0 24px 6px; }
+.certificado-topicos { columns: 2; column-gap: 32px; text-align: left; margin: 6px 0; padding-left: 20px; font-size: 0.9rem; }
+.certificado-topicos li { break-inside: avoid; margin-bottom: 3px; }
+.certificado-data { color: var(--ink-2); margin-top: 8px; }
+.certificado-empresa { font-weight: 600; margin-top: 12px; border-top: 1px solid var(--line-2); padding: 8px 40px 0; }
+@media (max-width: 640px) { .certificado { padding: 28px 20px; } .certificado-topicos { columns: 1; } .certificado h1 { font-size: 1.5rem; } .certificado-nome { font-size: 1.4rem; } }
+@media print {
+  @page certificado { size: A4 landscape; margin: 0; }
+  .page:has(.certificado) { padding: 0 !important; }
+  .certificado { page: certificado; width: 297mm; height: 210mm; max-width: none; margin: 0; padding: 18mm 22mm; border-radius: 0; box-sizing: border-box; align-content: center; font-size: 15px; }
+  .certificado, .certificado * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
