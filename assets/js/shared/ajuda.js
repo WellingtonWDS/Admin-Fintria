@@ -68,6 +68,26 @@ export const ARTIGOS = [
   },
 
   {
+    id: "central-trilha-fintria",
+    grupo: "central",
+    titulo: "Trilha da Fintria (o que fica fora do sistema)",
+    caminho: "Central de Soluções › Trilha da Fintria",
+    rota: "#/ajuda/fintria",
+    resumo: "Só o administrador. Cadastra o que todo funcionário deve fazer fora do sistema (manual, PLR, políticas). Os itens entram na trilha das pessoas, no quiz e no certificado.",
+    passos: [
+      "Na Central de Soluções, abra a aba Trilha da Fintria.",
+      "Clique em \"Adicionar item\" e preencha o título, uma descrição curta e, se houver, o link do documento (começando com https://).",
+      "Em \"Para quem\", deixe Todos ou desmarque e escolha os perfis de acesso que devem fazer o item.",
+      "Se quiser que o item caia no quiz, clique em \"Adicionar pergunta\" (até 5): escreva o enunciado, 3 ou 4 alternativas e marque a bolinha da correta.",
+      "Clique em Salvar. A partir daí, o item aparece na trilha das pessoas na seção \"Fintria (fora do sistema)\".",
+    ],
+    duvidas: [
+      ["O item precisa ter pergunta?", "Não. Sem pergunta, ele conta só na trilha. Com perguntas, o quiz sorteia uma delas a cada tentativa."],
+      ["Quem já tinha o certificado precisa fazer o item novo?", "Sim. O certificado só volta a abrir quando a pessoa marcar os itens novos como feitos."],
+      ["Apareceu um aviso de que a trilha foi alterada por outra pessoa.", "Outro administrador salvou antes. Recarregue a página e refaça a alteração."],
+    ],
+  },
+  {
     id: "central-base-conhecimento",
     grupo: "central",
     titulo: "Buscar na Base de Conhecimento (Notion)",
@@ -686,8 +706,9 @@ export function buscar(termo, artigos = ARTIGOS) {
 
 // Certificado de conclusão do onboarding: só com todos os passos da trilha da pessoa feitos.
 // Os tópicos saem da própria trilha (o que ela viu no sistema), então acompanham passos novos.
-export function certificadoDe(user, feitos) {
-  const passos = trilhaDe(user);
+// extras: passos da trilha da Fintria (fora do sistema), no formato { id, titulo }.
+export function certificadoDe(user, feitos, extras = []) {
+  const passos = [...trilhaDe(user), ...extras];
   // "quiz" é gravado como um passo a mais quando a pessoa passa no quiz (shared/quiz.js).
   return { completo: passos.length > 0 && passos.every((p) => feitos.has(p.id)), quiz: feitos.has("quiz"), topicos: passos.map((p) => p.titulo) };
 }

@@ -2,6 +2,7 @@
 // tema da trilha dela (um tema = um passo da trilha). Passa com 80% de acerto.
 // Cada pergunta: tema (id do passo), p (pergunta), certa e erradas (3 alternativas).
 import { trilhaDe } from "./ajuda.js";
+import { passoDoItem } from "./onboarding.js";
 
 export const NOTA_MINIMA = 0.8;
 
@@ -75,7 +76,15 @@ function embaralhar(lista, rand) {
 }
 
 // Uma pergunta sorteada por tema da trilha da pessoa, com as alternativas embaralhadas.
-export function montarQuiz(user, rand = Math.random) {
+// itensFintria: itens da trilha da Fintria da pessoa; os que têm pergunta entram com uma sorteada.
+export function montarQuiz(user, rand = Math.random, itensFintria = []) {
+  const daFintria = itensFintria
+    .filter((it) => it.perguntas?.length)
+    .map((it) => {
+      const q = sortear(it.perguntas, rand);
+      const certa = q.alternativas[q.correta];
+      return { tema: passoDoItem(it), titulo: it.titulo, artigo: null, link: it.link || null, pergunta: q.pergunta, certa, alternativas: embaralhar(q.alternativas, rand) };
+    });
   return trilhaDe(user)
     .map((passo) => {
       const opcoes = PERGUNTAS.filter((q) => q.tema === passo.id);
@@ -83,7 +92,8 @@ export function montarQuiz(user, rand = Math.random) {
       const q = sortear(opcoes, rand);
       return { tema: passo.id, titulo: passo.titulo, artigo: passo.artigo, pergunta: q.p, certa: q.certa, alternativas: embaralhar([q.certa, ...q.erradas], rand) };
     })
-    .filter(Boolean);
+    .filter(Boolean)
+    .concat(daFintria);
 }
 
 // respostas: alternativa escolhida em cada pergunta, na mesma ordem.

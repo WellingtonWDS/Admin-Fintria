@@ -368,6 +368,8 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
   Conhecimento (os de gestores e administração ficam fora).
 - Quiz da trilha (`#/ajuda/quiz`): uma pergunta sorteada de cada tema da trilha da pessoa (banco em
   `assets/js/shared/quiz.js`), alternativas embaralhadas; com 80% de acerto, libera o certificado.
+- Trilha da Fintria (migração 048): o administrador cadastra o que fica fora do sistema (manual, PLR,
+  políticas) por perfil, com perguntas opcionais; entra na trilha, no quiz e no certificado.
 - Conteúdo em `assets/js/shared/ajuda.js`; o teste confere rotas e que todo módulo tem artigo.
   Atualizar os artigos a cada entrega nova.
 

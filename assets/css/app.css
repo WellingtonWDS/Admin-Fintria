@@ -1391,3 +1391,10 @@ dialog:has(.dialog-revisao) { width: min(1080px, calc(100vw - 32px)); }
 .quiz-retorno { font-weight: 600; }
 .certo .quiz-retorno { color: var(--ok); }
 .errado .quiz-retorno { color: var(--danger); }
+
+/* Editor da trilha da Fintria (Central de Soluções). */
+.fintria-itens { display: grid; gap: 16px; margin: 16px 0; }
+.fintria-item { display: grid; gap: 12px; }
+.fintria-item h3, .fintria-item h4 { margin: 0; }
+.fintria-perfis { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.fintria-perfis legend { font-weight: 600; margin-bottom: 6px; }

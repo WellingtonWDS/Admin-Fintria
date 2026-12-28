@@ -12,9 +12,12 @@
 // Notificações (sino): GET ?view=unread → {unread}; GET ?view=notifications[&before=<id>][&unread=1] → {items, unread, more};
 //      POST {action:"notificationsRead", ids?} (sem ids = todas) → {unread}. Não há exclusão.
 // Trilha da Central de Soluções: GET ?view=help → {steps}; POST {action:"helpStep", step, done} → {steps}.
+// Trilha da Fintria (048): GET ?view=onboarding → {doc, revision?, profiles?, profileId};
+//      POST {action:"onboardingSave", revision, doc} (só administrador).
 import { createDb } from "./db.js";
 import { bucket, createIdentity } from "./identity.js";
 import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
+import { validarOnboarding } from "../assets/js/shared/onboarding.js";
 import { enviarParaAparelhos } from "./lembretes.js";
 import { readSession } from "./session.js";
 import { conferirCodigo, enderecoOtp, hashRecuperacao, matrizQr, novoSegredo, novosCodigosRecuperacao } from "./totp.js";
@@ -59,7 +62,7 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
   return async (request) => {
     try {
       allow(request, ["GET", "POST"]);
-      const body = request.method === "POST" ? await readWrite(request, 4096) : null;
+      const body = request.method === "POST" ? await readWrite(request, 210_000) : null; // a trilha da Fintria é um documento maior
       const session = await readSession(request.headers.get("cookie"), env, now());
       if (!session) throw new HttpError("Sessão expirada. Entre novamente.", 401);
       const rpc = (nome, args) => createDb(env, { fetchImpl, now }).actor(session)(nome, args);
@@ -68,6 +71,7 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
         if (view === "mfa") return json({ mfa: await rpc("mfa_status") });
         if (view === "devices") return json({ devices: await rpc("device_list") });
         if (view === "help") return json({ steps: await rpc("help_steps") });
+        if (view === "onboarding") return json(await rpc("onboarding_config_get"));
         if (view === "unread") return json({ unread: await rpc("notifications_unread") });
         if (view === "notifications") {
           const q = new URL(request.url).searchParams;
@@ -90,6 +94,16 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
       if (body.action === "helpStep") {
         if (typeof body.step !== "string" || !/^[a-z0-9-]{1,40}$/.test(body.step) || typeof body.done !== "boolean") throw new HttpError("Passo da trilha inválido.", 400);
         return json({ steps: await rpc("help_step_set", { p_step: body.step, p_done: body.done }) });
+      }
+      if (body.action === "onboardingSave") {
+        if (!Number.isSafeInteger(body.revision) || body.revision < 1) throw new HttpError("Revisão inválida.", 400);
+        let doc;
+        try {
+          doc = validarOnboarding(body.doc);
+        } catch (e) {
+          throw new HttpError(e.message, 400);
+        }
+        return json(await rpc("onboarding_config_save", { p_revision: body.revision, p_doc: doc }));
       }
       if (body.action === "mfaForgetDevices") return json({ mfa: await rpc("mfa_forget_devices") });
       if (body.action === "reminders") {

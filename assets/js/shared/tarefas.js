@@ -338,7 +338,7 @@ export function setorDaRotina(r, modelos = []) {
 }
 
 // Link opcional (http/https); vazio = "".
-function linkOpcional(v, rotulo) {
+export function linkOpcional(v, rotulo) {
   const link = typeof v === "string" ? v.trim() : "";
   if (!link) return "";
   let ok = false;

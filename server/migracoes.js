@@ -48,4 +48,5 @@ export const MIGRACOES = [
   "045_trilha_ajuda",
   "046_anexo_projeto_pessoa_fisica",
   "047_saude_do_sistema",
+  "048_trilha_fintria",
 ];
