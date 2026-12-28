@@ -119,7 +119,7 @@ export const ARTIGOS = [
       "Confira o custo da hora e a margem. Ele é usado nas tabelas, no simulador e na rentabilidade.",
     ],
     duvidas: [
-      ["Só vejo o resultado, sem os itens.", "Seu acesso à Precificação é de leitura: por segurança, salários e margens ficam ocultos."],
+      ["Só vejo o resultado, sem os itens.", "Seu acesso à Precificação é de leitura: você vê só o cartão Resultado (custo mensal, horas faturáveis, custo da hora, hora mínima, hora de venda e faturamentos). Custos, salários, 13º e férias e margens ficam com quem edita."],
       ["Preciso cobrar honorário extra no fim do ano por causa do 13º?", "Não. O 13º e as férias já entram no custo da hora e, com ele, em todos os preços. A tela mostra quanto se acumula em 12 meses."],
     ],
   },
@@ -180,6 +180,7 @@ export const ARTIGOS = [
     ],
     duvidas: [
       ["Como marco um lead como perdido?", "Use \"Marcar como perdido\" na ficha. O motivo é obrigatório."],
+      ["Não vejo o valor do lead.", "Seu acesso ao CRM é de leitura: valores ficam com quem edita. Em Indicadores, \"Em negociação agora\" mostra o número de leads."],
       ["Leads chegam sozinhos?", "Sim, quando alguém preenche o formulário de contato do site."],
       ["Onde vejo a conversão?", "Em CRM › Indicadores: conversão por etapa e origem, tempo até fechar e valor em negociação."],
     ],
@@ -202,6 +203,7 @@ export const ARTIGOS = [
     ],
     duvidas: [
       ["O preço mudou na tabela depois do envio.", "A proposta enviada fica com os preços do dia do envio."],
+      ["Não vejo os preços nem o documento da proposta.", "Seu acesso a Propostas é de leitura: preços, documento, PDF e impressão ficam com quem edita."],
       ["O cliente aceitou. E agora?", "Crie o contrato a partir da proposta aceita, em Contratos."],
     ],
   },
@@ -223,11 +225,11 @@ export const ARTIGOS = [
     ],
     duvidas: [
       ["O cliente não recebeu o código.", "Peça para olhar o spam. O código vale 30 minutos e pode ser reenviado algumas vezes por hora."],
-      ["Quem edita os modelos?", "Só o administrador, em Contratos › Modelos e Dados da contratada (onde fica também o prazo de pagamento, padrão 15 dias)."],
+      ["Quem edita os modelos?", "Só o administrador altera Contratos › Modelos e Dados da contratada (os demais veem em modo leitura) (onde fica também o prazo de pagamento, padrão 15 dias)."],
       ["Como provo a assinatura?", "No fim do contrato fica o registro de assinatura: envio, link aberto, código, aceite e cópia, com os códigos de verificação. Use \"Reenviar cópia ao cliente\" se ele pedir."],
       ["Uma parcela do projeto depende de etapa.", "Quando a etapa for entregue, clique em \"Etapa N entregue e aceita\" no contrato assinado: só então a parcela entra na Rentabilidade."],
       ["Como imprimo ou salvo em PDF?", "Use \"Imprimir / PDF\" no contrato. Sai com o logotipo e a marca d'água da Fintria, sem cabeçalho do navegador."],
-      ["Não vejo os valores do contrato.", "Seu acesso a Contratos é de leitura: valores e texto ficam ocultos."],
+      ["Não vejo os valores do contrato.", "Seu acesso a Contratos é de leitura: mensalidade, valor do projeto, parcelas, reajustes e o texto ficam ocultos, e não aparecem PDF nem impressão."],
     ],
   },
   {
@@ -236,15 +238,15 @@ export const ARTIGOS = [
     titulo: "Ficha de handoff (Comercial → Operações)",
     caminho: "Contratos › (contrato assinado) › Ficha de handoff",
     rota: "#/m/contratos",
-    resumo: "Depois da assinatura, o Comercial preenche a ficha de handoff para a Operação começar bem. O prazo é de 2 dias úteis.",
+    resumo: "Depois da assinatura, quem edita Contratos (Comercial, Gerência ou administrador) preenche a ficha de handoff para a Operação começar bem. O prazo é de 2 dias úteis.",
     passos: [
-      "Abra o contrato assinado e vá até a Ficha de handoff.",
+      "Abra o contrato assinado: o cartão Ficha de handoff fica logo abaixo dos dados do contrato.",
       "Revise as sugestões que vêm do contrato e do plano, complete decisor, financeiro e observações.",
       "Use \"Salvar rascunho\" se precisar terminar depois, e \"Enviar ficha\" quando estiver pronta.",
       "Ao enviar: os contatos entram na empresa, o check-in de 7 dias vai para a Agenda e o cliente recebe o e-mail de boas-vindas.",
     ],
     duvidas: [
-      ["A Operação pode ver a ficha?", "Sim, em Tarefas › Empresas › (empresa) › Implantação, só para consulta."],
+      ["A Operação pode ver a ficha?", "Sim, em Tarefas › Empresas › (empresa) › Implantação, só para consulta e sem o valor mensal. Antes do envio, aparece o aviso com o prazo."],
       ["E a pasta do cliente no Drive?", "É criada automaticamente com as subpastas padrão, e o link fica na ficha da empresa."],
     ],
   },
@@ -262,7 +264,7 @@ export const ARTIGOS = [
       "Se o reajuste foi combinado de outro jeito, use \"Tratado fora do sistema\".",
     ],
     duvidas: [
-      ["Onde vejo os reajustes pendentes?", "Também aparecem no Início, em \"Reajustes a fazer\"."],
+      ["Onde vejo os reajustes pendentes?", "Também aparecem no Início, em \"Reajustes a fazer\", para quem edita Contratos."],
       ["O que mais aparece nessa aba?", "Projetos que terminam em 30 dias e parcelas aguardando a entrega de uma etapa."],
     ],
   },
@@ -373,11 +375,15 @@ export const ARTIGOS = [
     resumo: "Mostra as horas disponíveis de cada pessoa no mês e a carga prevista e real, para saber quem está sobrecarregado e quando contratar.",
     passos: [
       "Abra Tarefas › Tempo › Capacidade da equipe (gestores de Tarefas e quem tem a Rentabilidade).",
-      "Cadastre férias e ausências: elas descontam as horas disponíveis.",
+      "Use as setas para trocar o mês e a caixa \"Incluir horas do admin\", se quiser.",
+      "Cadastre férias e ausências (gestores de Tarefas e quem edita a Rentabilidade): elas descontam as horas disponíveis.",
       "Compare carga prevista (planos das empresas) e real (tempo registrado) de cada pessoa.",
       "Use a simulação para ver quem pode atender um cliente novo de um plano.",
     ],
-    duvidas: [["O que significa o alerta de contratar?", "A equipe passou de 85% da capacidade prevista."]],
+    duvidas: [
+      ["O que significa o alerta de contratar?", "A equipe passou de 85% da capacidade prevista."],
+      ["A Capacidade ficava na Rentabilidade.", "Mudou para Tarefas › Tempo. O endereço antigo leva para a tela nova."],
+    ],
   },
   {
     id: "tarefas-relatorios",
