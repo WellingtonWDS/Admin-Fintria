@@ -253,7 +253,7 @@ details.alert ul { margin: 8px 0 0; padding-left: 20px; }
 .dash-link:hover { text-decoration: underline; }
 .dash-msg { padding: 18px 20px; }
 .dash-list { list-style: none; margin: 0; padding: 4px 0; }
-.dash-list li > a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; text-decoration: none; color: inherit; }
+.dash-list li > a, .dash-list li > .dash-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; text-decoration: none; color: inherit; }
 .dash-list li > a:hover { background: var(--surface-2); }
 .dash-list li + li { border-top: 1px solid var(--line); }
 .dash-item { display: grid; min-width: 0; }
@@ -293,7 +293,7 @@ details.alert ul { margin: 8px 0 0; padding-left: 20px; }
   .dash-kpi strong { font-size: 1.5rem; }
   .dash-tiles { grid-template-columns: 1fr 1fr; }
   .dash-tile { padding: 12px; gap: 10px; }
-  .dash-list li > a, .dash-panel-head { padding-left: 16px; padding-right: 16px; }
+  .dash-list li > a, .dash-list li > .dash-row, .dash-panel-head { padding-left: 16px; padding-right: 16px; }
 }
 
 /* Tabela --------------------------------------------------------------------------- */

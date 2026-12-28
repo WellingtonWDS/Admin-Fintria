@@ -365,14 +365,22 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
 - Conteúdo em `assets/js/shared/ajuda.js`; o teste confere rotas e que todo módulo tem artigo.
   Atualizar os artigos a cada entrega nova.
 
+### ✅ Fase 23 — Saúde do sistema (migração 047)
+- Administração › Saúde do sistema (`#/saude`, só administrador), em três quadros:
+  - Migrações: compara as aplicadas na VPS com a lista do sistema (`server/migracoes.js`, que o
+    teste confere com `database/migrations`) e mostra os comandos de cada uma que falta.
+  - Fila de avisos: aguardando, parados há mais de 30 minutos, não enviados em 7 dias e o último erro.
+  - Fluxos do n8n: cada chamada do n8n grava a hora da última execução; a tela avisa "Parado"
+    quando o fluxo não rodou no horário esperado (reenviar avisos, lembretes, resumo diário,
+    pasta do cliente). Caixa de recebimento e formulário só mostram a última vez (sob demanda).
+- Fora por enquanto: aviso por e-mail ou no sino quando algo parar; checagem das chaves da Vercel.
+
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
 IA, WhatsApp. Ideias para depois: controle das mensalidades a receber da própria Fintria (Pix e
 boleto por API de banco), leitura de extratos (Open Finance) e IA para classificar os e-mails
 recebidos. Itens do PlayBPO como produto (planos, checkout, indicação, benefícios,
 tour, chat de suporte, NPS) não se aplicam.
-- Tela de saúde do sistema para o administrador (saiu da Fase 11): migrações que faltam
-  aplicar na VPS, fila de avisos parada e lembretes ou fluxos do n8n que pararam de rodar.
 
 ## Arquivos (documentos, anexos, atas)
 

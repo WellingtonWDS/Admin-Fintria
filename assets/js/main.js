@@ -1,5 +1,5 @@
 // Estrutura da aplicação: carrega o usuário, monta o menu conforme os módulos liberados
-// e troca as páginas pelo endereço (#/inicio, #/usuarios, #/conta, #/ajuda, #/m/<módulo>).
+// e troca as páginas pelo endereço (#/inicio, #/usuarios, #/saude, #/conta, #/ajuda, #/m/<módulo>).
 import { api, irParaLogin } from "./api.js";
 import { MODULE_ICONS, colocar, confirmarSaida, h, icon, initials, registrarPendencias, toast } from "./dom.js";
 import { iniciarAvisos } from "./ui/avisos.js";
@@ -12,6 +12,7 @@ import { iniciarCronometro } from "./ui/cronometro.js";
 import { renderModulo } from "./ui/modulo.js";
 import { alternarTema, aoMudarTema, temaEscuro } from "./ui/tema.js";
 import { renderUsuarios } from "./ui/usuarios.js";
+import { renderSaude } from "./ui/saude.js";
 
 const state = { user: null, expiresAt: 0 };
 // Só Minha conta: senha provisória ou verificação em duas etapas exigida e ainda não ativada.
@@ -49,7 +50,7 @@ function layout() {
       : u.modules.map((m) =>
           link(`#/m/${m.key}`, MODULE_ICONS[m.key] || "box", m.name, m.available ? null : h("span", { class: "badge" }, "em breve")),
         ),
-    !bloqueado && u.isAdmin ? [h("div", { class: "nav-title" }, "Administração"), link("#/usuarios", "users", "Usuários")] : null,
+    !bloqueado && u.isAdmin ? [h("div", { class: "nav-title" }, "Administração"), link("#/usuarios", "users", "Usuários"), link("#/saude", "monitor", "Saúde do sistema")] : null,
   );
   const sair = h("button", { class: "btn btn-sm", type: "button", title: "Sair", onclick: sair_ }, icon("logout"), h("span", {}, "Sair"));
   const tema = h("button", { class: "btn btn-sm theme-toggle", type: "button", onclick: alternarTema });
@@ -142,6 +143,7 @@ async function render() {
   page.replaceChildren();
   window.scrollTo(0, 0);
   if (pagina === "usuarios" && u.isAdmin) return renderUsuarios(ctx);
+  if (pagina === "saude" && u.isAdmin) return renderSaude(ctx);
   if (pagina === "conta") return renderConta(ctx);
   if (pagina === "notificacoes") return renderNotificacoes(ctx);
   if (pagina === "ajuda") return renderAjuda(ctx, param);

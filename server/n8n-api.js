@@ -16,6 +16,7 @@
 //                                              e devolve os e-mails de "fechar o dia" para o n8n enviar; em dia útil,
 //                                              a partir das 9h, manda os lembretes de documento ao cliente e, na
 //                                              primeira semana do mês, avisa os responsáveis dos relatórios ao cliente
+// Toda chamada assinada grava a hora da última execução da ação (tela Saúde do sistema).
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json } from "./http.js";
 import { CABECALHO, destinoNaCaixa, enderecoRecebimento, enviarAvisos, mensagemN8n, motivoRecusa, n8nConfigurado } from "./n8n.js";
@@ -62,6 +63,9 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now, relog
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError("Requisição inválida.", 400);
       const int = createDb(env, { fetchImpl, now }).integration;
       const deps = { env, fetchImpl, now };
+      // Hora da última execução de cada ação, para a tela Saúde do sistema. Falha aqui (ex.: migração 047
+      // ainda não aplicada) não pode parar o fluxo.
+      await int("int_heartbeat", { p_action: String(body.action ?? "") }).catch(() => {});
 
       if (body.action === "ping") return json({ ok: true, inboxAddress: env.INBOX_ADDRESS || null, webhook: !!env.N8N_WEBHOOK_URL });
 
