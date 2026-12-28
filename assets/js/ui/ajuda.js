@@ -2,6 +2,7 @@
 // #/ajuda            artigos (busca e grupos; os módulos liberados vêm primeiro, em destaque)
 // #/ajuda/trilha     trilha para iniciantes, adaptada ao acesso da pessoa
 // #/ajuda/base-conhecimento  busca na Base de Conhecimento da Fintria (Notion)
+// #/ajuda/quiz      quiz da trilha (perguntas sorteadas por tema, 80% para passar), antes do certificado
 // #/ajuda/certificado  certificado de conclusão do onboarding (trilha toda feita), para imprimir ou salvar em PDF
 // #/ajuda/<artigo>   artigos, com aquele já aberto
 import { api } from "../api.js";
@@ -10,12 +11,14 @@ import { FUSO } from "../shared/agenda.js";
 import { ARTIGOS, GRUPOS, buscar, certificadoDe, grupoLiberado, trilhaDe } from "../shared/ajuda.js";
 import { buscaBase } from "./base-conhecimento.js";
 import { imprimir } from "./documentos.js";
+import { NOTA_MINIMA, corrigir, montarQuiz } from "../shared/quiz.js";
 
 const ICONES = { central: "ajuda", inicio: "home", usuarios: "users", saude: "monitor", conta: "user", notificacoes: "bell", ...MODULE_ICONS };
 
 export function renderAjuda(ctx, secao) {
   const { page, user } = ctx;
   if (secao === "certificado") return certificado(page, user);
+  if (secao === "quiz") return quiz(page, user);
   const naTrilha = secao === "trilha";
   const naBase = secao === "base-conhecimento";
   anexar(
@@ -91,10 +94,10 @@ async function trilha(page, user) {
   const feitos = new Set((await api("/api/account?view=help")).steps);
   const progresso = h("p", { class: "muted" });
   const barra = h("div", { class: "ajuda-progresso", role: "progressbar", "aria-label": "Progresso da trilha", "aria-valuemin": "0", "aria-valuemax": String(passos.length) }, h("span"));
-  const verCertificado = h("a", { class: "btn btn-primary", href: "#/ajuda/certificado", hidden: true, style: "justify-self:start" }, icon("check"), "Ver o certificado de conclusão");
+  const verCertificado = h("a", { class: "btn btn-primary", href: feitos.has("quiz") ? "#/ajuda/certificado" : "#/ajuda/quiz", hidden: true, style: "justify-self:start" }, icon("check"), feitos.has("quiz") ? "Ver o certificado de conclusão" : "Fazer o quiz e receber o certificado");
   const atualizar = () => {
     const n = passos.filter((p) => feitos.has(p.id)).length;
-    progresso.textContent = n === passos.length ? "Trilha concluída. Você já conhece o essencial!" : `${n} de ${passos.length} passos feitos.`;
+    progresso.textContent = n === passos.length ? (feitos.has("quiz") ? "Trilha concluída. Você já conhece o essencial!" : "Trilha concluída! Agora responda o quiz para receber o certificado.") : `${n} de ${passos.length} passos feitos.`;
     verCertificado.hidden = n !== passos.length;
     barra.setAttribute("aria-valuenow", String(n));
     barra.firstChild.style.width = `${(100 * n) / passos.length}%`;
@@ -136,12 +139,17 @@ async function trilha(page, user) {
 }
 
 async function certificado(page, user) {
-  const { completo, topicos } = certificadoDe(user, new Set((await api("/api/account?view=help")).steps));
+  const { completo, quiz: aprovado, topicos } = certificadoDe(user, new Set((await api("/api/account?view=help")).steps));
   const voltar = h("a", { class: "btn", href: "#/ajuda/trilha" }, "Voltar à trilha");
   if (!completo)
     return void anexar(
       page,
       h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "icon" }, icon("lock")), h("h2", {}, "Certificado ainda não liberado"), h("p", {}, "Conclua todos os passos da trilha para iniciantes para receber o certificado."), voltar)),
+    );
+  if (!aprovado)
+    return void anexar(
+      page,
+      h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "icon" }, icon("lock")), h("h2", {}, "Falta o quiz"), h("p", {}, "Responda o quiz da trilha e acerte pelo menos 80% para receber o certificado."), h("a", { class: "btn btn-primary", href: "#/ajuda/quiz" }, "Fazer o quiz"))),
     );
   const hoje = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: FUSO }).format(new Date());
   anexar(
@@ -166,6 +174,88 @@ async function certificado(page, user) {
         h("div", { class: "cert-assina" }, h("strong", {}, hoje), h("span", {}, "Data de emissão")),
         h("div", { class: "cert-selo", "aria-hidden": "true" }, icon("check"), h("span", {}, "Onboarding"), h("span", {}, "concluído")),
         h("div", { class: "cert-assina" }, h("strong", {}, "Fintria - Finanças Inteligentes Ltda"), h("span", {}, "Sistema administrativo")),
+      ),
+    ),
+  );
+}
+
+// shortcut: a correção é feita no navegador (o gabarito vai junto com a página). Serve para um onboarding
+// interno; se o certificado passar a valer como avaliação formal, corrigir no servidor.
+async function quiz(page, user) {
+  const feitos = new Set((await api("/api/account?view=help")).steps);
+  const { completo } = certificadoDe(user, feitos);
+  if (!completo)
+    return void anexar(
+      page,
+      h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "icon" }, icon("lock")), h("h2", {}, "Quiz ainda não liberado"), h("p", {}, "Conclua todos os passos da trilha para iniciantes para fazer o quiz."), h("a", { class: "btn", href: "#/ajuda/trilha" }, "Voltar à trilha"))),
+    );
+  const perguntas = montarQuiz(user);
+  const area = h("div", {});
+  const lista = perguntas.map((q, i) =>
+    h(
+      "fieldset",
+      { class: "quiz-pergunta" },
+      h("legend", {}, h("span", { class: "ajuda-num" }, String(i + 1)), q.pergunta),
+      h("p", { class: "muted small" }, `Tema: ${q.titulo}`),
+      q.alternativas.map((alt) => h("label", { class: "quiz-alt" }, h("input", { type: "radio", name: `q${i}`, value: alt, required: true }), h("span", {}, alt))),
+      h("p", { class: "quiz-retorno", hidden: true }),
+    ),
+  );
+  const form = h(
+    "form",
+    { class: "quiz" },
+    lista,
+    h("div", { class: "row" }, h("button", { class: "btn btn-primary", type: "submit" }, "Corrigir")),
+  );
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const dados = new FormData(form);
+    const respostas = perguntas.map((_, i) => dados.get(`q${i}`));
+    const r = corrigir(perguntas, respostas);
+    perguntas.forEach((q, i) => {
+      const certo = respostas[i] === q.certa;
+      const fs = lista[i];
+      fs.classList.toggle("certo", certo);
+      fs.classList.toggle("errado", !certo);
+      fs.disabled = true;
+      const ret = fs.querySelector(".quiz-retorno");
+      ret.hidden = false;
+      colocar(ret, certo ? "Certo!" : [`Resposta certa: ${q.certa} `, h("a", { href: `#/ajuda/${q.artigo}` }, "Saiba mais")]);
+    });
+    form.querySelector("button[type=submit]").remove();
+    const pct = Math.round((100 * r.acertos) / r.total);
+    let fim;
+    if (r.aprovado) {
+      try {
+        await api("/api/account", { action: "helpStep", step: "quiz", done: true });
+        fim = h("div", { class: "alert alert-ok" }, h("strong", {}, `Parabéns! Você acertou ${r.acertos} de ${r.total} (${pct}%).`), " ", h("a", { class: "btn btn-primary", href: "#/ajuda/certificado" }, icon("check"), "Ver o certificado"));
+      } catch (e) {
+        toast(e.message, "error");
+        fim = h("div", { class: "alert alert-warn" }, `Você passou (${pct}%), mas não foi possível guardar o resultado. Tente de novo.`);
+      }
+    } else {
+      const novo = h("button", { class: "btn btn-primary", type: "button" }, "Tentar de novo com outras perguntas");
+      novo.addEventListener("click", () => {
+        page.replaceChildren();
+        renderAjuda({ page, user }, "quiz");
+      });
+      fim = h("div", { class: "alert alert-warn" }, h("strong", {}, `Você acertou ${r.acertos} de ${r.total} (${pct}%). Para passar, são ${Math.round(NOTA_MINIMA * 100)}%.`), " Revise os temas que errou. ", novo);
+    }
+    colocar(area, fim);
+    area.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+  anexar(
+    page,
+    h(
+      "section",
+      { class: "card" },
+      h(
+        "div",
+        { class: "card-body" },
+        h("h2", {}, "Quiz da trilha"),
+        h("p", {}, `São ${perguntas.length} perguntas, uma de cada tema da sua trilha. Para receber o certificado, acerte pelo menos ${Math.round(NOTA_MINIMA * 100)}%. A cada tentativa, as perguntas mudam.`),
+        form,
+        area,
       ),
     ),
   );

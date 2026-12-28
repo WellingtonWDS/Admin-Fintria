@@ -86,3 +86,33 @@ test("ajuda: certificado só com a trilha toda feita, listando os tópicos da pe
   assert.deepEqual(c.topicos, trilhaDe(u).map((p) => p.titulo));
   assert.ok(!c.topicos.includes("Cadastre usuários e perfis"));
 });
+
+test("quiz: uma pergunta por tema da trilha, alternativas válidas e 80% para passar", async () => {
+  const { PERGUNTAS, montarQuiz, corrigir } = await import("../../assets/js/shared/quiz.js");
+  const { TRILHA } = await import("../../assets/js/shared/ajuda.js");
+  const ids = new Set(TRILHA.map((p) => p.id));
+  for (const q of PERGUNTAS) {
+    assert.ok(ids.has(q.tema), `tema sem passo na trilha: ${q.tema}`);
+    assert.equal(q.erradas.length, 3, q.p);
+    assert.equal(new Set([q.certa, ...q.erradas]).size, 4, `alternativas repetidas: ${q.p}`);
+  }
+  for (const p of TRILHA) assert.ok(PERGUNTAS.some((q) => q.tema === p.id), `passo sem pergunta: ${p.id}`);
+  const u = { id: "u1", isAdmin: false, modules: [{ key: "tarefas", access: "write" }] };
+  const quiz = montarQuiz(u);
+  assert.deepEqual(quiz.map((q) => q.tema), trilhaDe(u).map((p) => p.id));
+  for (const q of quiz) assert.ok(q.alternativas.includes(q.certa));
+  const certas = quiz.map((q) => q.certa);
+  assert.equal(corrigir(quiz, certas).aprovado, true);
+  const n = quiz.length;
+  const passaRaspando = Math.ceil(n * 0.8);
+  assert.equal(corrigir(quiz, certas.map((c, i) => (i < passaRaspando ? c : "x"))).aprovado, true);
+  assert.equal(corrigir(quiz, certas.map((c, i) => (i < passaRaspando - 1 ? c : "x"))).aprovado, false);
+});
+
+test("certificado: só com o quiz aprovado", async () => {
+  const { certificadoDe } = await import("../../assets/js/shared/ajuda.js");
+  const u = { id: "u1", isAdmin: false, modules: [] };
+  const ids = trilhaDe(u).map((p) => p.id);
+  assert.equal(certificadoDe(u, new Set(ids)).quiz, false);
+  assert.equal(certificadoDe(u, new Set([...ids, "quiz"])).quiz, true);
+});
