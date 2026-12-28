@@ -300,6 +300,7 @@ export const ARTIGOS = [
     passos: [
       "Abra Tarefas: a aba Hoje é a primeira, com um cartão por empresa.",
       "No filtro do topo, escolha Minhas tarefas, Toda a equipe, Sem responsável ou uma pessoa.",
+      "Quem vê todos os setores (administrador e quem não tem setor fixo) também pode filtrar por setor, na caixa ao lado: a lista e os números do topo mostram o que aquele setor vê.",
       "Marque cada tarefa ao concluir. Atrasadas da mesma tarefa aparecem numa linha só (ex.: \"14 atrasadas · desde 24/11\"): clique em \"ver os dias\" para ver cada dia, ou marque a caixa da linha para concluir todas de uma vez.",
       "As concluídas ficam recolhidas; clique em \"mostrar\" para vê-las.",
       "Clique em \"Abrir empresa\" para ver tudo daquela empresa.",
