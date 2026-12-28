@@ -259,6 +259,8 @@ details.alert ul { margin: 8px 0 0; padding-left: 20px; }
 .dash-item { display: grid; min-width: 0; }
 .dash-item strong { font-weight: 600; font-size: 0.9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dash-item span { font-size: 0.8125rem; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Linhas que não são link (ex.: Saúde do sistema): o texto quebra em vez de ser cortado no celular. */
+.dash-row .dash-item span { white-space: normal; }
 .dash-more { padding: 10px 20px; font-size: 0.8125rem; color: var(--ink-3); }
 .dash-cta { padding: 10px 20px; }
 .dash-invite { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 20px; background: var(--brand-50); }
