@@ -203,6 +203,7 @@ export async function renderConfig(ctx) {
           h("div", { class: "two" }, rotulo("Nome", nome), rotulo("Prioridade", campoSelect({ valor: m.prioridade, opcoes: PRIORIDADES_TAREFA, desabilitado: !pode, aoMudar: (v) => (m.prioridade = v) }))),
           rotulo("Serviço da precificação", campoServico(servicos(), m.servico, { desabilitado: !pode, aoMudar: (v) => (m.servico = v) }), DICA_SERVICO),
           rotulo("Setor", campoSelect({ valor: m.setor || "", opcoes: opcoesSetor(dados), desabilitado: !pode, aoMudar: (v) => (m.setor = v || null) }), "Rotinas criadas desta tarefa padrão, sem setor próprio, seguem este setor."),
+          rotulo("Procedimento (link da página no Notion)", campoTexto({ valor: m.procedimento || "", type: "url", maxlength: 1000, desabilitado: !pode, placeholder: "https://", aoMudar: (v) => (m.procedimento = v.trim()) }), "Aparece como \"Ver procedimento\" nas tarefas criadas deste modelo."),
           h("div", { class: "field" }, h("span", {}, "Repetição"), editorRepeticao(m.repeticao, { desabilitado: !pode, semUnica: true, aoMudar: (rec) => (m.repeticao = rec) })),
           rotulo("Subitens (checklist da tarefa)", sub),
           aviso,
@@ -285,6 +286,7 @@ export async function renderConfig(ctx) {
             { class: "checklist-row" },
             campoTexto({ valor: c.nome, desabilitado: !pode, placeholder: "Item", maxlength: 160, "aria-label": "Item", aoMudar: (v) => ((c.nome = v), mudou()) }),
             campoTexto({ valor: c.descricao, desabilitado: !pode, placeholder: "Descrição (opcional)", maxlength: 1000, "aria-label": "Descrição", aoMudar: (v) => ((c.descricao = v), mudou()) }),
+            campoTexto({ valor: c.procedimento || "", type: "url", desabilitado: !pode, placeholder: "Procedimento no Notion (link)", maxlength: 1000, "aria-label": "Procedimento no Notion", aoMudar: (v) => ((c.procedimento = v.trim()), mudou()) }),
             h("label", { class: "row nowrap small" }, prazo, "dias"),
             pode ? h("button", { class: "btn btn-sm btn-ghost", type: "button", "aria-label": "Remover", onclick: () => (doc.checklist.splice(n, 1), mudou(true)) }, icon("trash")) : null,
           );

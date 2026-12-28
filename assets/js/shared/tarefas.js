@@ -256,6 +256,7 @@ export function montarTarefas({ empresas, rotinasPorEmpresa, registros, cal, de,
           subitens: r.subitens || [],
           marcados: reg.checks || [],
           observacoes: r.observacoes || "",
+          procedimento: procedimentoDaRotina(r, config.modelos),
           avulsa: r.repeticao.tipo === "unica",
           repeticao: descreverRepeticao(r.repeticao),
           situacao,
@@ -335,6 +336,23 @@ export function setorDaRotina(r, modelos = []) {
   return r.setor || (r.modelo ? modelos.find((m) => m.id === r.modelo)?.setor : null) || null;
 }
 
+// Link opcional (http/https); vazio = "".
+function linkOpcional(v, rotulo) {
+  const link = typeof v === "string" ? v.trim() : "";
+  if (!link) return "";
+  let ok = false;
+  try {
+    ok = ["https:", "http:"].includes(new URL(link).protocol);
+  } catch {}
+  if (!ok || link.length > 1000) falha(`${rotulo}: informe um endereço começando com https://`);
+  return link;
+}
+
+// Procedimento (página da Base de Conhecimento no Notion) da tarefa: o da rotina ou o da tarefa padrão.
+export function procedimentoDaRotina(r, modelos = []) {
+  return r.procedimento || (r.modelo ? modelos.find((m) => m.id === r.modelo)?.procedimento : "") || "";
+}
+
 function subitens(v, rotulo) {
   if (v === null || v === undefined) return [];
   if (!Array.isArray(v) || v.length > 30) falha(`${rotulo}: até 30 subitens.`);
@@ -362,6 +380,8 @@ export function validarRotinas(doc) {
       // null = usa o serviço da tarefa padrão (se veio de uma).
       servico: servico(r.servico, nome),
       setor: setor(r.setor, nome),
+      // "" = usa o procedimento da tarefa padrão (se veio de uma).
+      procedimento: linkOpcional(r.procedimento, `${nome}: procedimento`),
       nome,
       prioridade: umDe(r.prioridade || "media", PRIORIDADES_TAREFA, `${nome}: prioridade`),
       responsavel,
@@ -402,6 +422,7 @@ export function validarConfig(doc) {
       nome,
       servico: servico(m.servico, nome),
       setor: setor(m.setor, nome),
+      procedimento: linkOpcional(m.procedimento, `${nome}: procedimento`),
       prioridade: umDe(m.prioridade || "media", PRIORIDADES_TAREFA, `${nome}: prioridade`),
       repeticao: validarRepeticao(m.repeticao, nome),
       subitens: subitens(m.subitens, nome),
@@ -417,7 +438,8 @@ export function validarConfig(doc) {
     idsC.add(cid);
     const prazo = c.prazoDias === null || c.prazoDias === undefined || c.prazoDias === "" ? null : Number(c.prazoDias);
     if (prazo !== null && (!Number.isInteger(prazo) || prazo < 0 || prazo > 365)) falha(`${rot}: prazo de 0 a 365 dias.`);
-    return { id: cid, nome: texto(c.nome, 160, `${rot}: nome`, true), descricao: texto(c.descricao, 1000, `${rot}: descrição`), prazoDias: prazo };
+    const nome = texto(c.nome, 160, `${rot}: nome`, true);
+    return { id: cid, nome, descricao: texto(c.descricao, 1000, `${rot}: descrição`), prazoDias: prazo, procedimento: linkOpcional(c.procedimento, `${nome}: procedimento`) };
   });
   if (checklist.length > 100) falha("No máximo 100 itens no checklist padrão.");
   return {
@@ -437,14 +459,7 @@ export function validarConfig(doc) {
 export function validarItemChecklist(c) {
   if (!c || typeof c !== "object") falha("Item inválido.");
   const prazo = c.prazo ? (isoValida(c.prazo) ? c.prazo : falha("Prazo inválido.")) : null;
-  const link = typeof c.link === "string" ? c.link.trim() : "";
-  if (link) {
-    let ok = false;
-    try {
-      ok = ["https:", "http:"].includes(new URL(link).protocol);
-    } catch {}
-    if (!ok || link.length > 1000) falha("Link: informe um endereço começando com https://");
-  }
+  const link = linkOpcional(c.link, "Link");
   return {
     nome: texto(c.nome, 160, "Nome do item", true),
     descricao: texto(c.descricao, 1000, "Descrição"),

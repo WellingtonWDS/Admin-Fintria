@@ -301,16 +301,16 @@ Objetivo: saber quem está sobrecarregado e quanto cabe de cliente novo.
   alerta de contratar a partir de 85% da capacidade prevista, simulação por plano da tabela ou
   por horas, cadastro de férias e ausências para quem edita a Rentabilidade).
 
-### ⏳ Fase 18 — Base de Conhecimento no Notion
-Objetivo: aproveitar dentro do sistema o material da empresa que já está no Notion, que
-continua sendo o lugar da Base de Conhecimento (o sistema não copia nem substitui o Notion).
-- Ligação com a área de trabalho do Notion da Fintria (integração do Notion com acesso só de
-  leitura às páginas escolhidas; a chave fica na Vercel).
-- Busca na Base de Conhecimento a partir do sistema, com link para abrir a página no Notion.
-- Páginas do Notion ligadas ao que se faz no sistema: procedimento (POP) de cada tarefa padrão
-  e serviço, guia de implantação no checklist, materiais de apoio no CRM e nas propostas.
-- A definir com o responsável: quais bancos de dados e páginas entram, se a equipe também cria
-  ou atualiza páginas a partir do sistema e se a busca fica no Início ou num módulo próprio.
+### ✅ Fase 18 — Base de Conhecimento no Notion (sem migração)
+A Base de Conhecimento continua no Notion (o sistema só lê, não copia nem edita).
+- **Busca no Início**: procura pelo título nas páginas da Base (página oficial
+  "🏛️ Fintria – Base de Conhecimento", com o conteúdo nas Categorias Principais) e abre no Notion.
+  A integração tem só leitura e acesso apenas a essa página (`NOTION_TOKEN` na Vercel).
+- **Procedimento** (link da página no Notion) na tarefa padrão, na rotina (vazio = o da tarefa
+  padrão) e no item do checklist padrão: aparece como "Ver procedimento" ao abrir a tarefa e no
+  checklist de implantação da empresa.
+- Fora: os antigos bancos Tarefas, Clientes e Reuniões do Notion (o sistema substitui) e mostrar o
+  conteúdo da página dentro do sistema.
 
 ### ✅ Fase 19 — Ficha de handoff e pasta do cliente (migração 038)
 Objetivo: trazer para o sistema a ficha de handoff Comercial → Operações (antes no Google

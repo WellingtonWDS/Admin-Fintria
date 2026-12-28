@@ -123,6 +123,7 @@ acesso de um admin que esqueceu a senha.
    | `INBOX_ADDRESS` | caixa de recebimento, ex.: `docs@fintria.com.br` |
    | `VAPID_PUBLIC_KEY` | chave pública dos avisos no navegador (gerada na VPS, ver "Lembretes de tempo" abaixo) |
    | `VAPID_PRIVATE_KEY` | chave privada gerada junto com a pública |
+   | `NOTION_TOKEN` | chave da integração do Notion, só leitura (opcional, ver "Base de Conhecimento" abaixo) |
    | `VAPID_SUBJECT` | contato do remetente dos avisos, ex.: `mailto:contato@fintria.com.br` |
 
 3. **Settings → Domains**: adicione `admin.fintria.com.br`. No DNS do domínio, crie o registro
@@ -240,6 +241,25 @@ não crie outros arquivos em `api/`.
 
 A função roda na região `arn1`, para ficar perto da VPS. Se a VPS
 estiver em outro lugar, ajuste `regions` no `vercel.json`.
+
+### Base de Conhecimento no Notion (`NOTION_TOKEN`) 🔐
+
+Opcional: sem a chave, a busca no Início não aparece. O link "Ver procedimento" das tarefas
+funciona com ou sem ela.
+
+1. Em <https://www.notion.so/profile/integrations>, crie uma integração **interna** chamada
+   "Fintria Admin", na área de trabalho da Fintria.
+2. Em **Capacidades**, deixe marcado só **Ler conteúdo**. Desmarque inserir e atualizar
+   conteúdo, comentários e informações de usuários.
+3. Copie a **chave secreta da integração** (começa com `ntn_`) para a Vercel, na variável
+   `NOTION_TOKEN` (Production), e refaça o deploy. Não cole a chave em chats nem no repositório.
+4. No Notion, abra **🏛️ Fintria – Base de Conhecimento** (a oficial) → **⋯** → **Conexões** →
+   adicione "Fintria Admin". A integração enxerga só essa página e o que está dentro dela.
+5. Confira: no sistema, no Início, o quadro **Base de Conhecimento** aparece. Busque por
+   "pró-labore".
+
+A busca é pelo título das páginas. Só aparecem páginas de conteúdo, não linhas de bancos de dados.
+Para tirar o acesso, remova a conexão no Notion ou apague a chave na Vercel.
 
 ### Aplicativo de tempo para Windows (Fintria Tempo)
 

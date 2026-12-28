@@ -305,6 +305,7 @@ export function itemChecklist(i, { podeEditar, team, hoje, aoMudar, empresa, edi
         i.responsavel ? h("span", {}, nomePessoa(team, i.responsavel)) : null,
         i.feitoEm ? h("span", {}, `Concluído${i.feitoPor ? ` por ${i.feitoPor}` : ""}`) : null,
         i.link ? h("a", { href: i.link, target: "_blank", rel: "noopener noreferrer" }, "Abrir link") : null,
+        i.procedimento ? h("a", { href: i.procedimento, target: "_blank", rel: "noopener noreferrer" }, "Ver procedimento") : null,
       ),
     ),
     h(

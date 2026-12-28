@@ -339,6 +339,7 @@ export async function abrirTarefa(item, { podeEditar, team, aoMudar }) {
           item.reaberturas ? [h("dt", {}, "Reaberturas"), h("dd", {}, String(item.reaberturas))] : null,
         ),
         item.observacoes ? h("div", { class: "formula pre" }, item.observacoes) : null,
+        item.procedimento ? h("a", { class: "btn btn-sm", href: item.procedimento, target: "_blank", rel: "noopener noreferrer" }, icon("external"), "Ver procedimento") : null,
         subitens ? h("div", { class: "stack-sm" }, h("strong", {}, "Subitens"), subitens) : null,
         secaoDocumentos(item, {
           podeEditar,

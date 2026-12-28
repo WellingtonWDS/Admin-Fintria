@@ -8,6 +8,7 @@ import { createCrmHandler } from "./crm-api.js";
 import { createDeviceHandler } from "./device-api.js";
 import { createGoogleHandler } from "./google-api.js";
 import { enviarAvisos } from "./n8n.js";
+import { createNotionHandler } from "./notion-api.js";
 import { createN8nHandler } from "./n8n-api.js";
 import { createPricingHandler } from "./pricing-api.js";
 import { createProfitHandler } from "./profit-api.js";
@@ -47,6 +48,7 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
     "/api/public": createPublicHandler(deps),
     "/api/device": createDeviceHandler(deps),
     "/api/crm": comAvisos(createCrmHandler(deps)),
+    "/api/notion": createNotionHandler(deps),
   };
   return async (request) => {
     const handler = routes[new URL(request.url).pathname];
@@ -54,4 +56,4 @@ export function createRoutes({ env, fetchImpl = fetch, now = Date.now }) {
   };
 }
 
-export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit", "/api/support", "/api/agenda", "/api/google", "/api/comms", "/api/n8n", "/api/proposals", "/api/contracts", "/api/public", "/api/device", "/api/crm"];
+export const API_PATHS = ["/api/auth", "/api/account", "/api/users", "/api/pricing", "/api/companies", "/api/tasks", "/api/time", "/api/profit", "/api/support", "/api/agenda", "/api/google", "/api/comms", "/api/n8n", "/api/proposals", "/api/contracts", "/api/public", "/api/device", "/api/crm", "/api/notion"];

@@ -152,6 +152,9 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
         ]);
         const cal = criarCalendario(d.config);
         const rotinasPorEmpresa = new Map(d.companies.map((c) => [c.id, c.routines]));
+        // Item do checklist herda o procedimento do item do checklist padrão de onde veio.
+        const procs = new Map((d.config?.checklist || []).filter((c) => c.procedimento).map((c) => [c.id, c.procedimento]));
+        if (Array.isArray(d.checklist)) d.checklist = d.checklist.map((i) => (procs.has(i.templateId) ? { ...i, procedimento: procs.get(i.templateId) } : i));
         return { ...d, pedidos, cal, rotinasPorEmpresa, registros: registrosMap(d.records) };
       }
       // Ocorrências do intervalo, já ligadas aos pedidos de documento.

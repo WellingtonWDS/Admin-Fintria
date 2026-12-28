@@ -188,6 +188,11 @@ export async function renderRotinas(ctx, id) {
           ),
         ),
         datas,
+        rotulo(
+          "Procedimento (link da página no Notion)",
+          campoTexto({ valor: r.procedimento || "", type: "url", maxlength: 1000, desabilitado: !pode, placeholder: (r.modelo && dados.templates.find((m) => m.id === r.modelo)?.procedimento) || "https://", aoMudar: (v) => alterar("procedimento", v.trim()) }),
+          r.modelo ? "Vazio = usa o procedimento da tarefa padrão." : "Aparece como \"Ver procedimento\" ao abrir a tarefa.",
+        ),
         rotulo("Subitens (checklist da tarefa)", subitens),
         rotulo("Observações / instruções", obs),
         proximas,
