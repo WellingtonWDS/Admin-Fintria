@@ -8,11 +8,14 @@ import { itemChecklist } from "./empresa.js";
 import { avisoImplantacoes } from "./implantacao.js";
 
 const CHAVE_PESSOA = "fintria.tarefas.pessoa";
+const CHAVE_SETOR = "fintria.tarefas.setor";
 
 export async function renderMinhas(ctx) {
   const { area } = ctx;
   let data = null;
   let pessoa = sessionStorage.getItem(CHAVE_PESSOA) || "mine";
+  // Setor escolhido: mostra o que aquele setor vê (as tarefas dele e as de todos os setores).
+  let setor = sessionStorage.getItem(CHAVE_SETOR) || "";
   let dados;
 
   const conteudo = h("div", { class: "stack" });
@@ -55,6 +58,21 @@ export async function renderMinhas(ctx) {
       sessionStorage.setItem(CHAVE_PESSOA, pessoa);
       carregar().catch((e) => toast(e.message, "error"));
     });
+    // Filtro de setor: só para quem vê todos os setores e quando há setores cadastrados.
+    const setores = dados.seesAllSectors !== false ? dados.sectors || [] : [];
+    if (!setores.some((s) => s.id === setor)) setor = "";
+    const filtroSetor = setores.length
+      ? h("select", { class: "input", style: "width:auto", "aria-label": "Setor" }, h("option", { value: "" }, "Todos os setores"), setores.map((s) => h("option", { value: s.id }, `Setor: ${s.name}`)))
+      : null;
+    if (filtroSetor) {
+      filtroSetor.value = setor;
+      filtroSetor.addEventListener("change", () => {
+        setor = filtroSetor.value;
+        sessionStorage.setItem(CHAVE_SETOR, setor);
+        desenhar();
+      });
+    }
+    const itens = setor ? dados.items.filter((i) => !i.setor || i.setor === setor) : dados.items;
     colocar(
       topo,
       h(
@@ -69,6 +87,7 @@ export async function renderMinhas(ctx) {
       h(
         "div",
         { class: "row" },
+        filtroSetor,
         filtro,
         dados.canEdit && dados.companies.length
           ? h(
@@ -87,10 +106,10 @@ export async function renderMinhas(ctx) {
       ),
     );
 
-    const atrasadas = dados.items.filter((i) => i.situacao === "atrasada");
-    const doDia = dados.items.filter((i) => i.situacao !== "feita" && i.situacao !== "atrasada");
-    const feitas = dados.items.filter((i) => i.situacao === "feita");
-    const total = dados.items.length;
+    const atrasadas = itens.filter((i) => i.situacao === "atrasada");
+    const doDia = itens.filter((i) => i.situacao !== "feita" && i.situacao !== "atrasada");
+    const feitas = itens.filter((i) => i.situacao === "feita");
+    const total = itens.length;
     const pct = total ? Math.round((feitas.length / total) * 100) : 0;
 
     if (!dados.companies.length) {
@@ -107,7 +126,7 @@ export async function renderMinhas(ctx) {
         h("div", { class: "kpi" }, h("span", {}, "Concluídas"), h("strong", {}, String(feitas.length)), h("div", { class: "progress" }, h("span", { style: `width:${pct}%` }))),
       ),
       total
-        ? porEmpresa(dados.items).map(([empresaId, nome, itens]) => cartaoEmpresa(empresaId, nome, itens, opcoes))
+        ? porEmpresa(itens).map(([empresaId, nome, itens]) => cartaoEmpresa(empresaId, nome, itens, opcoes))
         : h(
             "div",
             { class: "card" },

@@ -106,6 +106,14 @@ test("lista do dia: atrasadas, feitas, movidas e diárias que não atrasam", () 
   const dia7 = montarTarefas({ ...base, de: "2026-04-07", ate: "2026-04-07", comAtrasadas: false, config: configVazia() });
   const feita = dia7.find((i) => i.rotinaId === "d");
   assert.deepEqual([feita.situacao, feita.feitaPor], ["feita", "Ana"]);
+  // Setor da rotina, ou o da tarefa padrão de onde ela veio; sem nenhum, vale para todos (nulo).
+  const S = "11111111-1111-4111-8111-111111111111";
+  const comSetor = montarTarefas({
+    ...base,
+    rotinasPorEmpresa: new Map([["e1", [{ ...rotinas[1], setor: S }, { ...rotinas[0], modelo: "t1" }, rotinas[2]]]]),
+    config: { ...configVazia(), modelos: [{ id: "t1", setor: S }] },
+  });
+  assert.deepEqual([...new Set(comSetor.map((i) => `${i.rotinaId}:${i.setor}`))].sort(), [`a:null`, `d:${S}`, `m:${S}`]);
 });
 
 test("validações de rotinas, configuração e checklist", () => {
