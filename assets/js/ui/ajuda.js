@@ -8,7 +8,7 @@ import { MODULE_ICONS, anexar, colocar, h, icon, toast } from "../dom.js";
 import { ARTIGOS, GRUPOS, buscar, grupoLiberado, trilhaDe } from "../shared/ajuda.js";
 import { buscaBase } from "./base-conhecimento.js";
 
-const ICONES = { inicio: "home", usuarios: "users", conta: "user", notificacoes: "bell", ...MODULE_ICONS };
+const ICONES = { central: "ajuda", inicio: "home", usuarios: "users", conta: "user", notificacoes: "bell", ...MODULE_ICONS };
 
 export function renderAjuda(ctx, secao) {
   const { page, user } = ctx;
@@ -57,21 +57,20 @@ function artigos(page, user, aberto) {
       .map((g) => [g, achados.filter((a) => a.grupo === g.chave)])
       .filter(([, as]) => as.length)
       .map(([g, as]) =>
+        // Grupos fechados para a página não ficar longa; abertos na busca ou com o artigo pedido.
         h(
-          "section",
-          { class: `card ajuda-grupo${grupoLiberado(g, user) ? " liberado" : ""}` },
+          "details",
+          { class: `card ajuda-grupo${grupoLiberado(g, user) ? " liberado" : ""}`, open: !!busca.value.trim() || as.some((a) => a.id === aberto) },
           h(
-            "div",
-            { class: "card-body" },
-            h(
-              "h2",
-              { class: "ajuda-grupo-titulo" },
-              icon(ICONES[g.chave] || "box"),
-              g.nome,
-              grupoLiberado(g, user) ? h("span", { class: "badge badge-brand" }, "Liberado para você") : h("span", { class: "badge badge-off" }, g.admin ? "Só administrador" : "Não liberado"),
-            ),
-            as.map((a) => artigo(a, a.id === aberto || (!!busca.value.trim() && achados.length <= 3))),
+            "summary",
+            { class: "ajuda-grupo-titulo" },
+            icon(ICONES[g.chave] || "box"),
+            h("strong", {}, g.nome),
+            h("span", { class: "muted small" }, `${as.length} ${as.length === 1 ? "artigo" : "artigos"}`),
+            grupoLiberado(g, user) ? h("span", { class: "badge badge-brand" }, "Liberado para você") : h("span", { class: "badge badge-off" }, g.admin ? "Só administrador" : "Não liberado"),
+            icon("chevron"),
           ),
+          h("div", { class: "card-body ajuda-grupo-corpo" }, as.map((a) => artigo(a, a.id === aberto || (!!busca.value.trim() && achados.length <= 3)))),
         ),
       );
     colocar(lista, blocos.length ? blocos : h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "icon" }, icon("search")), h("h2", {}, "Nada encontrado"), h("p", {}, "Tente outra palavra."))));

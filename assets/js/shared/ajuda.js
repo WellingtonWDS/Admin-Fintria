@@ -6,6 +6,7 @@
 // Grupos na ordem da Central. `modulo`: chave do módulo (destaque quando liberado);
 // `admin`: só o administrador usa (mas todos podem ler).
 export const GRUPOS = [
+  { chave: "central", nome: "Central de Soluções" },
   { chave: "inicio", nome: "Início" },
   { chave: "empresas", nome: "Empresas", modulo: "empresas" },
   { chave: "precificacao", nome: "Precificação", modulo: "precificacao" },
@@ -66,8 +67,8 @@ export const ARTIGOS = [
   },
 
   {
-    id: "inicio-base-conhecimento",
-    grupo: "inicio",
+    id: "central-base-conhecimento",
+    grupo: "central",
     titulo: "Buscar na Base de Conhecimento (Notion)",
     caminho: "Central de Soluções › Base de Conhecimento",
     rota: "#/ajuda/base-conhecimento",
