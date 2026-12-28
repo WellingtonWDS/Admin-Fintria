@@ -5,6 +5,10 @@ import { migracoesFaltando, situacaoFluxos } from "../shared/saude.js";
 
 const RAW = "https://raw.githubusercontent.com/WellingtonWDS/admin-fintria/main/database/migrations";
 
+// avisos(0) = "nenhum aviso", avisos(1) = "1 aviso", avisos(3) = "3 avisos".
+const avisos = (n) => (n ? `${n} aviso${n > 1 ? "s" : ""}` : "nenhum aviso");
+const maiuscula = (t) => t[0].toUpperCase() + t.slice(1);
+
 const selo = (ok, textoOk, textoRuim) => h("span", { class: `badge ${ok ? "badge-ok" : "badge-warn"}` }, ok ? textoOk : textoRuim);
 
 function painel(titulo, iconeNome, situacao, corpo, lista = null) {
@@ -51,8 +55,8 @@ function fila(o) {
     "bell",
     selo(ok, "Andando", "Parada"),
     [
-      h("p", {}, `${o.pending} aviso(s) aguardando envio. ${o.failed7d} aviso(s) não enviados nos últimos 7 dias.`),
-      ok ? null : h("p", {}, `${o.stuck} aviso(s) parados desde ${formatDateTime(o.oldestStuck)}. Confira se o fluxo 4 (Reenviar avisos) está ativo no n8n.`),
+      h("p", {}, `${maiuscula(avisos(o.pending))} aguardando envio. ${maiuscula(avisos(o.failed7d))} sem envio nos últimos 7 dias.`),
+      ok ? null : h("p", {}, `${maiuscula(avisos(o.stuck))} parado${o.stuck > 1 ? "s" : ""} desde ${formatDateTime(o.oldestStuck)}. Confira se o fluxo 4 (Reenviar avisos) está ativo no n8n.`),
       o.lastError ? h("p", { class: "muted small" }, `Último erro de envio: ${o.lastError}`) : null,
     ],
   );
@@ -64,7 +68,7 @@ function fluxos(heartbeats, agora) {
   return painel(
     "Fluxos do n8n",
     "tool",
-    selo(!parados, "Rodando", `${parados} parado(s)`),
+    selo(!parados, "Rodando", `${parados} parado${parados > 1 ? "s" : ""}`),
     h("p", { class: "muted small" }, "Parado = não rodou no horário em que deveria. Abra o fluxo no n8n e confira se está ativo e as últimas execuções."),
     h(
       "ul",
