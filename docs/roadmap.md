@@ -383,10 +383,19 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
     pasta do cliente). Caixa de recebimento e formulário só mostram a última vez (sob demanda).
 - Fora por enquanto: aviso por e-mail ou no sino quando algo parar; checagem das chaves da Vercel.
 
+### ✅ Fase 24 — Mensalidades no Conta Azul (migração 049)
+- Contratos › Conta Azul (só administrador): conexão OAuth com a conta da Fintria (acesso cifrado,
+  renovado sozinho), configuração única (serviço, forma de pagamento, conta e categoria opcionais).
+- "Lançar no Conta Azul" no contrato mensal assinado: conferência antes; cliente pelo CNPJ/CPF
+  (ou cadastrado) e contrato recorrente com a mensalidade em vigor, o vencimento e a vigência.
+- Contas a receber copiadas a cada 3 horas (fluxo de lembretes) e na hora: por contrato, atrasadas,
+  próximo vencimento e último pago; aviso quando a mensalidade foi reajustada no sistema.
+- Fora por enquanto: atualizar valor no reajuste, cancelar e dar baixa pelo sistema; taxa de
+  implantação e parcelas de projeto; contas dos clientes do BPO.
+
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
-IA, WhatsApp. Ideias para depois: controle das mensalidades a receber da própria Fintria (Pix e
-boleto por API de banco), leitura de extratos (Open Finance) e IA para classificar os e-mails
+IA, WhatsApp. Ideias para depois: leitura de extratos (Open Finance) e IA para classificar os e-mails
 recebidos. Itens do PlayBPO como produto (planos, checkout, indicação, benefícios,
 tour, chat de suporte, NPS) não se aplicam.
 

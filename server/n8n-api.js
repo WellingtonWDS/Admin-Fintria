@@ -15,7 +15,8 @@
 //      {action:"reminders"}                    lembretes de tempo devidos agora: envia os avisos no navegador
 //                                              e devolve os e-mails de "fechar o dia" para o n8n enviar; em dia útil,
 //                                              a partir das 9h, manda os lembretes de documento ao cliente e, na
-//                                              primeira semana do mês, avisa os responsáveis dos relatórios ao cliente
+//                                              primeira semana do mês, avisa os responsáveis dos relatórios ao cliente;
+//                                              a cada 3 horas, atualiza as contas a receber do Conta Azul (se conectado)
 // Toda chamada assinada grava a hora da última execução da ação (tela Saúde do sistema).
 import { createDb } from "./db.js";
 import { HttpError, allow, errorResponse, json } from "./http.js";
@@ -28,6 +29,7 @@ import { vapidConfigurado } from "./webpush.js";
 import { mensagemDocumento } from "./tasks-api.js";
 import { LEMBRETES_MAX, proximoLembrete } from "../assets/js/shared/relatorio-cliente.js";
 import { partesBrasil } from "../assets/js/shared/tempo.js";
+import { createContaAzul, sincronizar } from "./contaazul.js";
 
 const LIMITE = 524288;
 
@@ -156,6 +158,7 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now, relog
           .map((i) => ({ to: i.emailTo, name: i.name, kind: i.kind, date: i.data.date, registered: i.data.registered, daily: i.data.daily, link: `${origem}/#/m/tarefas/fechar` }));
         // Fase 16: lembretes de documento (um por pedido a cada 2 dias úteis) e aviso do relatório mensal.
         let documentos = 0;
+        let contaAzul = null;
         const agora = partesBrasil(new Date(relogio()));
         if (cal.util(agora.data) && agora.hora >= "09:00") {
           const pedidos = await int("int_doc_reminders", { p_today: agora.data, p_max: LEMBRETES_MAX });
@@ -168,8 +171,12 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now, relog
           }
           if (Number(agora.data.slice(8, 10)) <= 7) await int("int_client_reports_round", { p_month: `${agora.data.slice(0, 7)}-01` });
           await enviarAvisos(deps, 20);
+          // Fase 24: contas a receber do Conta Azul, no máximo a cada 3 horas (falha não para os lembretes).
+          const ca = createContaAzul({ env, fetchImpl, now });
+          const k = ca.configurado ? await int("ca_token").catch(() => null) : null;
+          if (k?.cipher && !(now() - Date.parse(k.lastSyncAt || 0) < 3 * 3600 * 1000)) contaAzul = (await sincronizar(ca, int, agora.data)).ok;
         }
-        return json({ date: r.today, businessDay: util, pushReady: push, reminders: r.items.length, pushed: enviados, failed: resultados.filter((x) => !x.ok).length, emails, documents: documentos });
+        return json({ date: r.today, businessDay: util, pushReady: push, reminders: r.items.length, pushed: enviados, failed: resultados.filter((x) => !x.ok).length, emails, documents: documentos, contaAzul });
       }
       throw new HttpError("Ação inválida.", 400);
     } catch (error) {

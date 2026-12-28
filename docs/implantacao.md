@@ -124,6 +124,8 @@ acesso de um admin que esqueceu a senha.
    | `VAPID_PUBLIC_KEY` | chave pública dos avisos no navegador (gerada na VPS, ver "Lembretes de tempo" abaixo) |
    | `VAPID_PRIVATE_KEY` | chave privada gerada junto com a pública |
    | `NOTION_TOKEN` | chave da integração do Notion, só leitura (opcional, ver "Base de Conhecimento" abaixo) |
+   | `CONTAAZUL_CLIENT_ID` | identificador do aplicativo de produção no Conta Azul (opcional, ver "Conta Azul" abaixo) |
+   | `CONTAAZUL_CLIENT_SECRET` | chave secreta do mesmo aplicativo |
    | `VAPID_SUBJECT` | contato do remetente dos avisos, ex.: `mailto:contato@fintria.com.br` |
 
 3. **Settings → Domains**: adicione `admin.fintria.com.br`. No DNS do domínio, crie o registro
@@ -261,6 +263,32 @@ funciona com ou sem ela.
 A busca é pelo título das páginas. Só aparecem páginas de conteúdo, não linhas de bancos de dados.
 Para tirar o acesso, remova a conexão no Notion ou apague a chave na Vercel.
 
+### Conta Azul: mensalidades da Fintria (`CONTAAZUL_CLIENT_ID` e `CONTAAZUL_CLIENT_SECRET`) 🔐
+
+Opcional. Precisa da migração 049 e do cofre (`VAULT_KEY`). Só o administrador usa.
+
+1. No Portal do Desenvolvedor do Conta Azul (<https://developers-portal.contaazul.com>), crie um
+   aplicativo de **produção** com o endereço de redirecionamento exatamente
+   `https://admin.fintria.com.br/api/contaazul`. O aplicativo de desenvolvimento (com
+   `https://contaazul.com`) não serve para o sistema: ele só traz dados fictícios.
+2. Copie o **client_id** e o **client_secret** do aplicativo de produção para a Vercel
+   (`CONTAAZUL_CLIENT_ID` e `CONTAAZUL_CLIENT_SECRET`, Production) e refaça o deploy. Não cole o
+   client_secret em chats nem no repositório.
+3. No sistema: **Contratos › Conta Azul › Conectar ao Conta Azul** e entre com o usuário do
+   Conta Azul da Fintria (o do ERP, não o do Portal do Desenvolvedor).
+4. No Conta Azul, cadastre o serviço da mensalidade (ex.: "BPO Financeiro"), se ainda não
+   existir. Depois, na mesma aba do sistema, escolha o serviço, a forma de pagamento e, se quiser,
+   a conta bancária e a categoria, e salve.
+5. Num contrato mensal assinado, use **Lançar no Conta Azul**: confira o resumo e confirme. O
+   sistema procura o cliente pelo CNPJ/CPF (ou cadastra) e cria o contrato recorrente com a
+   mensalidade em vigor, o dia de vencimento e a vigência do contrato.
+
+As contas a receber são atualizadas a cada 3 horas, em dia útil, pelo fluxo 5 (Lembretes de tempo),
+sem reimportar nada; e na hora pelo botão **Atualizar agora**. O acesso ao Conta Azul fica cifrado
+no banco e é renovado sozinho; se for revogado, a aba mostra o erro e pede para conectar de novo.
+Reajuste, cancelamento e baixa de pagamento continuam sendo feitos no próprio Conta Azul (a aba
+avisa quando a mensalidade do sistema ficou diferente da lançada).
+
 ### Aplicativo de tempo para Windows (Fintria Tempo)
 
 Não precisa de nada na VPS nem na Vercel além da migração 024. O instalador é gerado pelo GitHub
@@ -327,6 +355,7 @@ são opcionais (segredos no GitHub). O passo a passo está em
 | `046_anexo_projeto_pessoa_fisica.sql` | Anexo do projeto pessoa física | O modelo "Projeto — Pessoa física (consumidor)" passa a usar o anexo de Precificação, no lugar do anexo de organização financeira pessoal. Só se o modelo nunca foi editado na tela (senão, aviso NOTICE). Só dados; pode ser aplicada a qualquer momento |
 | `047_saude_do_sistema.sql` | Saúde do sistema | Administração › Saúde do sistema (só administrador): migrações que faltam aplicar na VPS, com os comandos prontos; fila de avisos parada; e quando cada fluxo do n8n rodou pela última vez, com alerta se parou no horário em que deveria rodar. Os fluxos passam a registrar cada execução sozinhos (não precisa reimportar). **Aplicar junto com o deploy da Vercel.** Nada a configurar. A partir daqui, toda migração nova também entra em `server/migracoes.js` (o teste confere). |
 | `048_trilha_fintria.sql` | Trilha da Fintria | Central de Soluções › Trilha da Fintria (só administrador): cadastro do que todo funcionário deve fazer fora do sistema (manual, PLR, políticas), por perfil de acesso e com perguntas opcionais para o quiz. Os itens entram na trilha, no quiz e no certificado. **Aplicar junto com o deploy da Vercel.** Depois, cadastre os itens na tela (a lista começa vazia). |
+| `049_conta_azul.sql` | Mensalidades no Conta Azul | Contratos › Conta Azul (só administrador): conectar a conta do Conta Azul da Fintria, escolher serviço e forma de pagamento, lançar a mensalidade de cada contrato mensal assinado ("Lançar no Conta Azul", com conferência antes) e ver quem está em dia ou atrasado. **Aplicar junto com o deploy da Vercel.** Configuração na seção "Conta Azul" acima. |
 
 **Remetente do pedido de documento (sem migração):** o pedido de documento e os lembretes saem de `Fintria Documentos <docs@fintria.com.br>` (campo novo `remetenteDocumentos` no nó Configuração); o relatório mensal ao cliente continua em `bpo@` (`remetenteRotinas`). **Reimportar o fluxo 1** e cadastrar `docs@` em "Enviar e-mail como" na conta do SMTP.
 

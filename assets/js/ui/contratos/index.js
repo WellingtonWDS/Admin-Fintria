@@ -37,6 +37,7 @@ import { barraSalvar, clonar, erroBox, infoAtualizacao } from "../comum.js";
 import { dataBr, dataHoraBr, documentoContrato, imprimir, trilhaDoAceite } from "../documentos.js";
 import { badgeSituacao, camposCliente, copiar, empresasVisiveis, linkCliente } from "../vendas.js";
 import { cartaoHandoff } from "../tarefas/handoff.js";
+import { blocoContaAzul, renderContaAzul } from "./contaazul.js";
 
 const ABAS = [
   ["", "Contratos"],
@@ -52,13 +53,13 @@ export async function renderContratos(ctx) {
   const c = { ...ctx, area };
   if (id === "novo") return editor(c, null);
   if (id && sub === "editar") return editor(c, id);
-  if (id && id !== "modelos" && id !== "contratada" && id !== "reajustes") return detalhe(c, id);
+  if (id && id !== "modelos" && id !== "contratada" && id !== "reajustes" && id !== "contaazul") return detalhe(c, id);
   colocar(
     area,
     h(
       "nav",
       { class: "tabs no-print", "aria-label": "Seções" },
-      ABAS.map(([k, t]) => h("a", { class: `tab${(id || "") === k ? " active" : ""}`, href: `#/m/contratos${k ? `/${k}` : ""}`, "aria-current": (id || "") === k ? "page" : null }, t)),
+      [...ABAS, ...(ctx.user.isAdmin ? [["contaazul", "Conta Azul"]] : [])].map(([k, t]) => h("a", { class: `tab${(id || "") === k ? " active" : ""}`, href: `#/m/contratos${k ? `/${k}` : ""}`, "aria-current": (id || "") === k ? "page" : null }, t)),
     ),
   );
   const corpo = h("div", { class: "stack" });
@@ -67,6 +68,7 @@ export async function renderContratos(ctx) {
   if (id === "modelos") return modelos(c2);
   if (id === "contratada") return contratada(c2);
   if (id === "reajustes") return reajustes(c2);
+  if (id === "contaazul" && ctx.user.isAdmin) return renderContaAzul(c2, sub);
   return lista(c2);
 }
 
@@ -513,7 +515,7 @@ async function editor({ area }, id) {
 }
 
 // ------------------------------------------------------------------------- detalhe ---
-async function detalhe({ area }, id) {
+async function detalhe({ area, user }, id) {
   let r;
   let trilha = null;
   let parcelas = null;
@@ -679,6 +681,7 @@ async function detalhe({ area }, id) {
       ),
       c.status === "assinado" && !projeto(c.terms) && c.companyId ? blocoHandoff : null,
       c.status === "assinado" && !projeto(c.terms) && !c.valuesHidden ? blocoReajustes : null,
+      c.status === "assinado" && !projeto(c.terms) && user.isAdmin ? blocoCa : null,
       c.status === "enviado" && trilha?.events?.length ? h("div", { class: "no-print" }, trilhaDoAceite(null, trilha.events)) : null,
       c.valuesHidden
         ? h("p", { class: "alert alert-info" }, "Os valores e o texto do contrato ficam visíveis só para quem edita Contratos.")
@@ -689,10 +692,12 @@ async function detalhe({ area }, id) {
     if (c.status === "assinado" && !projeto(c.terms) && c.companyId) cartaoHandoff(c.companyId, carregar).then((el) => colocar(blocoHandoff, el));
     if (c.status === "assinado" && !projeto(c.terms) && !c.valuesHidden) desenharReajustes(c);
     if (projeto(c.terms) && !c.valuesHidden) desenharParcelas(c);
+    if (c.status === "assinado" && !projeto(c.terms) && user.isAdmin) blocoContaAzul(c.id).then((el) => colocar(blocoCa, el));
   }
 
   // Ficha de handoff Comercial → Operações: preenchida aqui, depois da assinatura.
   const blocoHandoff = h("div", { class: "no-print" });
+  const blocoCa = h("div", { class: "no-print" });
   // Histórico de reajustes do contrato (aditivos), com o aviso ao cliente.
   const blocoReajustes = h("section", { class: "card no-print" });
   async function desenharReajustes(c) {
