@@ -65,6 +65,25 @@ export const ARTIGOS = [
     ],
   },
 
+  {
+    id: "inicio-base-conhecimento",
+    grupo: "inicio",
+    titulo: "Buscar na Base de Conhecimento (Notion)",
+    caminho: "Início › Base de Conhecimento",
+    rota: "#/inicio",
+    resumo: "Encontre as páginas da Base de Conhecimento da Fintria no Notion sem sair do sistema.",
+    passos: [
+      "No Início, vá até o quadro Base de Conhecimento.",
+      "Digite uma palavra e clique em Buscar. A busca procura pelo título das páginas.",
+      "Clique na página para abri-la no Notion.",
+    ],
+    duvidas: [
+      ["Não vejo o quadro.", "Ele só aparece quando a ligação com o Notion está configurada. Fale com o administrador."],
+      ["Posso editar a página pelo sistema?", "Não. O sistema só lê o Notion; edite direto no Notion."],
+      ["Onde vejo o procedimento de uma tarefa?", "Ao abrir a tarefa, use o botão \"Ver procedimento\" (quando a tarefa tem um)."],
+    ],
+  },
+
   // ----------------------------------------------------------------------- Empresas ---
   {
     id: "empresas-cadastro",
@@ -288,6 +307,7 @@ export const ARTIGOS = [
     duvidas: [
       ["Não vejo uma tarefa que um colega vê.", "Cada pessoa vê as tarefas do seu setor, as de \"Todos os setores\" e as que tem como responsável. Gestores veem todas."],
       ["Reabri uma tarefa por engano.", "Basta concluir de novo. A reabertura pede um motivo, que fica no histórico."],
+      ["Como sei fazer a tarefa?", "Ao abrir a tarefa, clique em \"Ver procedimento\": abre a página do passo a passo no Notion. No checklist de implantação, o item também mostra \"Ver procedimento\" quando tem um."],
       ["Uma rotina está sem responsável. Com quem ela fica?", "Com o responsável principal da empresa."],
       ["Posso adiar uma tarefa?", "Sim: antecipe ou postergue a data na própria tarefa."],
     ],
@@ -410,6 +430,7 @@ export const ARTIGOS = [
       "Abra Tarefas › Configurações.",
       "Em tarefas padrão, cadastre a tarefa com prioridade, subitens, setor e o serviço da precificação.",
       "No checklist padrão, cadastre os itens que toda empresa nova recebe.",
+      "Em tarefas padrão e no checklist padrão, cole em \"Procedimento (link da página no Notion)\" o endereço do passo a passo. Na rotina da empresa, deixar vazio usa o da tarefa padrão.",
       "Em feriados, inclua os estaduais, municipais e o recesso (os nacionais já vêm prontos).",
       "Clique em \"Salvar\", no rodapé: um botão só grava todas as seções.",
     ],
