@@ -373,7 +373,7 @@ export const ARTIGOS = [
       "Na aba Rotinas, use \"Adicionar do padrão\" para trazer as tarefas padrão ou \"Nova rotina\" para criar uma só desta empresa.",
       "Em cada rotina, defina responsável, prioridade, setor, repetição, início e fim e o serviço. Clique em \"Aplicar\" na janela e depois em \"Salvar\" na barra de baixo.",
       "Para algo de uma vez só, use \"Tarefa avulsa\".",
-      "Na aba Checklist, acompanhe os itens da implantação com responsável, prazo e setor (em \"Novo item\" ou \"Editar\", campo Setor). Quem não é administrador nem gestor vê só os itens do seu setor, os de \"Todos os setores\" e os que estão com ele.",
+      "Na aba Checklist, acompanhe os itens da implantação com responsável, prazo e setor (em \"Novo item\" ou \"Editar\", campo Setor). Quem não é administrador nem gestor vê só os itens do seu setor, os de \"Todos os setores\" e os que estão com ele. Quem é responsável por um item de outro setor pode editá-lo mantendo o setor dele.",
       "Na aba Calendário, veja o mês inteiro das tarefas da empresa.",
     ],
     duvidas: [
@@ -594,7 +594,7 @@ export const ARTIGOS = [
       "Em Migrações do banco, veja se falta aplicar alguma atualização na VPS. Cada uma traz os 3 comandos prontos para copiar.",
       "Em Fila de avisos, confira quantos avisos estão aguardando, os parados há mais de 30 minutos, os não enviados em 7 dias e o último erro.",
       "Em Fluxos do n8n, veja quando cada fluxo rodou pela última vez: \"Em dia\" ou \"Parado\" para Reenviar avisos, Lembretes, Resumo diário e Pasta do cliente. Caixa de recebimento e Formulário aparecem como \"Sob demanda\".",
-      "Se um fluxo parar ou a fila de avisos travar, chega no sino a notificação \"Fluxo do n8n parado: …\", que abre esta tela. Quando se resolve, chega \"Normalizado: …\". O aviso sai uma vez por problema, e fluxo que nunca foi ligado não gera aviso.",
+      "Se um fluxo parar ou a fila de avisos travar, chega no sino a notificação \"Fluxo do n8n parado: …\", que abre esta tela. Quando se resolve, chega \"Normalizado: …\" (só quando dá para conferir: fora do horário do fluxo, como à noite ou no fim de semana, o alerta segue aberto até ele rodar de novo no horário certo). O aviso sai uma vez por problema, e fluxo que nunca foi ligado não gera aviso.",
     ],
     duvidas: [
       ["Há avisos parados há mais de 30 minutos.", "Confira no n8n o fluxo 4 (Reenviar avisos): ele é quem manda os avisos que ficaram na fila."],
