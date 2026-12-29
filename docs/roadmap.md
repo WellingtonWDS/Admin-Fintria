@@ -354,7 +354,9 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
   setores" e as tarefas em que são responsáveis. O banco filtra e recusa gravar em outro setor;
   salvar as rotinas não apaga as de outros setores.
 - Tarefas internas: a própria Fintria cadastrada como empresa.
-- Fora por enquanto: setor no checklist de implantação e nos pedidos de documento.
+- Migração 051: setor no checklist de implantação (o padrão define, o item herda) e nos pedidos de
+  documento (seguem a tarefa). Tarefas › Hoje abre em "Este mês" e "Toda a equipe" (o dia continua
+  em "Dia").
 
 ### ✅ Central de Soluções (migração 045)
 - Botão "Central de Soluções" na barra lateral, acima do nome do usuário (`#/ajuda`).
@@ -381,7 +383,9 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
   - Fluxos do n8n: cada chamada do n8n grava a hora da última execução; a tela avisa "Parado"
     quando o fluxo não rodou no horário esperado (reenviar avisos, lembretes, resumo diário,
     pasta do cliente). Caixa de recebimento e formulário só mostram a última vez (sob demanda).
-- Fora por enquanto: aviso por e-mail ou no sino quando algo parar; checagem das chaves da Vercel.
+- Migração 051: fluxo parado (só os que já rodaram alguma vez) ou fila travada viram aviso no sino
+  dos administradores, uma vez por problema, e outro quando volta ao normal.
+- Fora por enquanto: aviso por e-mail quando algo parar; checagem das chaves da Vercel.
 
 ### ✅ Fase 24 — Mensalidades no Conta Azul (migração 049)
 - Contratos › Conta Azul (só administrador): conexão OAuth com a conta da Fintria (acesso cifrado,

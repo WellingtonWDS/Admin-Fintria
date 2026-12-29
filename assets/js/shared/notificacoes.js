@@ -11,6 +11,7 @@ export function rotaDoAviso(type, d = {}) {
   if (type.startsWith("contrato.")) return `#/m/contratos/${d.contractId}`;
   if (type.startsWith("crm.")) return `#/m/crm/${d.leadId}`;
   if (type === "relatorio.mensal") return "#/m/tarefas/relatorio-cliente";
+  if (type.startsWith("sistema.")) return "#/saude";
   const aba = { "comunicacao.recebida": "/comunicacoes", "implantacao.pendente": "/implantacao", "checklist.atribuido": "/checklist", "handoff.enviada": "/implantacao" }[type] || "";
   return d.companyId ? `#/m/tarefas/empresa/${d.companyId}${aba}` : "#/m/tarefas/comunicacoes";
 }
@@ -19,6 +20,10 @@ export function rotaDoAviso(type, d = {}) {
 export function textoDoAviso(type, d = {}) {
   const por = d.by ? ` por ${d.by}` : "";
   switch (type) {
+    case "sistema.alerta":
+      return { titulo: d.title || "Alerta do sistema", texto: "Confira em Saúde do sistema. Quando voltar ao normal, chega outro aviso." };
+    case "sistema.normalizado":
+      return { titulo: `Normalizado: ${d.title || ""}`, texto: "O problema não aparece mais na Saúde do sistema." };
     case "tarefa.atribuida":
       return { titulo: `Nova tarefa: ${d.task || ""}${de(d)}`, texto: `Passada para você${por}. Data: ${dataBr(d.date)}.` };
     case "tarefa.reaberta":

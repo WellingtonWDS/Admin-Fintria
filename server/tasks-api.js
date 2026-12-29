@@ -233,14 +233,18 @@ export function createTasksHandler({ env, fetchImpl = fetch, now = Date.now }) {
 
         if (view === "day") {
           const dia = p.get("date") ? data(p.get("date")) : hoje;
-          const d = await carregar(company, dia, dia);
-          const todas = tarefas(d, dia, dia, true);
+          // to: até qual dia (lista do mês, no máximo 31 dias); sem to, só o dia.
+          const ate = p.get("to") ? data(p.get("to")) : dia;
+          if (ate < dia || ate > somarDias(dia, 30)) throw new HttpError("Período inválido.", 400);
+          const d = await carregar(company, dia, ate);
+          const todas = tarefas(d, dia, ate, true);
           const user = pessoa(p.get("user"));
           let checklist = d.checklist;
-          if (!company) checklist = checklist.filter((c) => !c.feitoEm && c.prazo && c.prazo <= dia && (user === "all" || c.responsavel === (user === "mine" ? d.me : user)));
+          if (!company) checklist = checklist.filter((c) => !c.feitoEm && c.prazo && c.prazo <= ate && (user === "all" || c.responsavel === (user === "mine" ? d.me : user)));
           return json({
             ...contexto(d),
             date: dia,
+            to: ate,
             holiday: d.cal.feriado(dia),
             businessDay: d.cal.util(dia),
             items: filtrarPorPessoa(todas, user, d.me),

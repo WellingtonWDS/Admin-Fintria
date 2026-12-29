@@ -51,4 +51,5 @@ export const MIGRACOES = [
   "048_trilha_fintria",
   "049_conta_azul",
   "050_conta_azul_reserva",
+  "051_setor_checklist_e_alertas",
 ];

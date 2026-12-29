@@ -88,3 +88,60 @@ test("setor das tarefas", async () => {
   assert.equal((await quick("t-com")).status, 201);
   assert.equal((await com.request("/api/time", { action: "timer", op: "start", company: cId, routine: "t-op", key: hoje })).status, 404);
 });
+
+test("setor no checklist de implantação, nos pedidos de documento e a lista do mês", async () => {
+  const { profiles } = (await admin.request("/api/users")).data;
+  const setor = (n) => profiles.find((p) => p.name === n).id;
+  const [OP, COM] = [setor("Operação"), setor("Comercial")];
+  const { c: op } = await usuario("op2@teste.local", OP, "operador");
+  const { c: com } = await usuario("com2@teste.local", COM, "operador");
+  const r = await admin.request("/api/companies", { action: "save", id: null, revision: null, company: { ...empresaVazia(), document: "45.723.174/0001-10", legalName: "Mercado Modelo Ltda", status: "ativa" } });
+  const cId = r.data.company.id;
+
+  // Checklist padrão com setor: o item copiado para a empresa herda o setor.
+  const cfg = (await admin.request("/api/tasks?view=config")).data;
+  const doc = { ...cfg.doc, checklist: [{ id: "c-banco", nome: "Acesso ao banco", descricao: "", prazoDias: 3, setor: OP }, { id: "c-geral", nome: "Reunião de início", descricao: "", prazoDias: 3 }] };
+  assert.equal((await admin.request("/api/tasks", { action: "saveConfig", revision: cfg.revision, doc })).status, 200);
+  assert.equal((await admin.request("/api/tasks", { action: "checklistApply", company: cId })).status, 200);
+  // Só os itens deste teste (a empresa nova já recebe o checklist padrão de antes).
+  const meus = ["Acesso ao banco", "Reunião de início", "Proposta assinada"];
+  const lista = async (c) => (await c.request(`/api/tasks?view=day&company=${cId}&date=${hoje}`)).data.checklist.filter((i) => meus.includes(i.nome));
+  const todos = await lista(admin);
+  assert.equal(todos.find((i) => i.nome === "Acesso ao banco").setor, OP);
+  assert.deepEqual((await lista(com)).map((i) => i.nome), ["Reunião de início"]);
+  assert.deepEqual((await lista(op)).map((i) => i.nome).sort(), ["Acesso ao banco", "Reunião de início"]);
+
+  // Item de outro setor: não encontrado para concluir, editar ou excluir; não cadastra em outro setor.
+  const banco = todos.find((i) => i.nome === "Acesso ao banco").id;
+  assert.equal((await com.request("/api/tasks", { action: "checklistToggle", company: cId, id: banco, done: true })).status, 404);
+  assert.equal((await com.request("/api/tasks", { action: "checklistDelete", company: cId, id: banco })).status, 404);
+  assert.equal((await com.request("/api/tasks", { action: "checklistSave", company: cId, id: null, item: { nome: "X", setor: OP } })).status, 403);
+  const novo = await com.request("/api/tasks", { action: "checklistSave", company: cId, id: null, item: { nome: "Proposta assinada", setor: COM } });
+  assert.equal(novo.status, 201, novo.text);
+  assert.equal(novo.data.item.setor, COM);
+  assert.ok(!(await lista(op)).some((i) => i.nome === "Proposta assinada"));
+  assert.equal((await op.request("/api/tasks", { action: "checklistToggle", company: cId, id: banco, done: true })).status, 200);
+
+  // Empresa cadastrada depois: o checklist já nasce com o setor do padrão.
+  const outra = await admin.request("/api/companies", { action: "save", id: null, revision: null, company: { ...empresaVazia(), document: "11.444.777/0001-61", legalName: "Oficina Exemplo Ltda", status: "ativa" } });
+  const itensOutra = (await admin.request(`/api/tasks?view=day&company=${outra.data.company.id}&date=${hoje}`)).data.checklist;
+  assert.equal(itensOutra.find((i) => i.nome === "Acesso ao banco").setor, OP);
+
+  // Pedido de documento segue o setor da tarefa.
+  const rot = { versao: 1, rotinas: [{ id: "t-extrato", nome: "Conciliar banco", inicio: hoje, repeticao: { tipo: "unica" }, setor: OP }] };
+  assert.equal((await admin.request("/api/tasks", { action: "saveRoutines", company: cId, revision: null, doc: rot })).status, 200);
+  const pedido = db.psql(`INSERT INTO adm_private.doc_requests (company_id, routine_id, due_key, item, recipient) VALUES ('${cId}', 't-extrato', '${hoje}', 'Extrato', 'cliente@exemplo.test') RETURNING id;`).trim();
+  assert.equal((await com.request("/api/tasks", { action: "docClose", id: pedido, received: true })).status, 404);
+  assert.equal((await op.request("/api/tasks", { action: "docClose", id: pedido, received: true })).status, 200);
+
+  // Lista do mês (Hoje › Este mês): do dia 1º ao último; mais de 31 dias é recusado.
+  const m = hoje.slice(0, 7);
+  const fim = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).toISOString().slice(0, 10);
+  const mes = await op.request(`/api/tasks?view=day&date=${m}-01&to=${fim}&user=all`);
+  assert.equal(mes.status, 200, mes.text);
+  assert.equal(mes.data.to, fim);
+  assert.ok(mes.data.items.some((i) => i.nome === "Conciliar banco" && i.data === hoje));
+  assert.equal((await op.request(`/api/tasks?view=day&date=${m}-01&to=${m}-01&user=all`)).status, 200);
+  const longe = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 5)).toISOString().slice(0, 10);
+  assert.equal((await op.request(`/api/tasks?view=day&date=${m}-01&to=${longe}&user=all`)).status, 400);
+});

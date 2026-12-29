@@ -27,3 +27,13 @@ test("saúde: fluxo atrasado só no horário em que deveria rodar", () => {
   // Fluxos que dependem de e-mail ou formulário nunca aparecem como atrasados.
   assert.equal(situacaoFluxos({}, seg10).find((f) => f.acao === "lead").atrasado, false);
 });
+
+test("alertas do sistema: só fluxo que já rodou e fila travada", async () => {
+  const { alertasDoSistema } = await import("../../assets/js/shared/saude.js");
+  const agora = new Date("2026-12-29T15:00:00Z"); // terça, 12h em Brasília
+  const velho = new Date(agora - 3 * 3600_000).toISOString();
+  assert.deepEqual(alertasDoSistema({ heartbeats: {}, outbox: { stuck: 0 } }, agora), []);
+  const a = alertasDoSistema({ heartbeats: { flush: velho, reminders: velho, communication: velho }, outbox: { stuck: 2 } }, agora);
+  assert.deepEqual(a.map((x) => x.key), ["fluxo:flush", "fluxo:reminders", "fila:avisos"]);
+  assert.ok(a.every((x) => /^[a-z]+:[A-Za-z]{1,40}$/.test(x.key)), "chave aceita pelo banco");
+});

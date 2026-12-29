@@ -288,6 +288,7 @@ export async function renderConfig(ctx) {
             campoTexto({ valor: c.descricao, desabilitado: !pode, placeholder: "Descrição (opcional)", maxlength: 1000, "aria-label": "Descrição", aoMudar: (v) => ((c.descricao = v), mudou()) }),
             campoTexto({ valor: c.procedimento || "", type: "url", desabilitado: !pode, placeholder: "Procedimento no Notion (link)", maxlength: 1000, "aria-label": "Procedimento no Notion", aoMudar: (v) => ((c.procedimento = v.trim()), mudou()) }),
             h("label", { class: "row nowrap small" }, prazo, "dias"),
+            (dados.sectors || []).length ? campoSelect({ valor: c.setor || "", opcoes: opcoesSetor(dados), desabilitado: !pode, aoMudar: (v) => ((c.setor = v || null), mudou()) }) : null,
             pode ? h("button", { class: "btn btn-sm btn-ghost", type: "button", "aria-label": "Remover", onclick: () => (doc.checklist.splice(n, 1), mudou(true)) }, icon("trash")) : null,
           );
         }),

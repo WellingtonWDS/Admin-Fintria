@@ -49,3 +49,29 @@ test("saúde: só administrador, com migrações e última execução dos fluxos
   assert.equal((await ana.login("ana@teste.local", "SenhaAna12345")).status, 200);
   assert.equal((await ana.request("/api/health")).status, 403);
 });
+
+test("saúde: fluxo parado e fila travada viram aviso no sino dos administradores, uma vez", async () => {
+  const sino = async (c = admin) => (await c.request("/api/account?view=unread&alerts=1")).data.unread;
+  const tipos = () => db.psql("SELECT coalesce(string_agg(kind || ':' || (payload->>'key'), ',' ORDER BY id), '') FROM adm_private.user_notifications WHERE kind LIKE 'sistema.%';");
+  db.psql("DELETE FROM adm_private.integration_heartbeats; DELETE FROM adm_private.user_notifications;");
+  assert.equal(await sino(), 0, "fluxo que nunca rodou não é alerta");
+
+  db.psql("INSERT INTO adm_private.integration_heartbeats (action, last_at) VALUES ('flush', now() - interval '2 hours');");
+  assert.equal(await sino(), 1);
+  assert.equal(await sino(), 1, "o mesmo problema não avisa de novo");
+  assert.equal(tipos(), "sistema.alerta:fluxo:flush");
+  const n = (await admin.request("/api/account?view=notifications")).data.items[0];
+  assert.match(n.data.title, /Reenviar avisos/);
+
+  // Voltou a rodar: fecha o alerta e avisa.
+  db.psql("UPDATE adm_private.integration_heartbeats SET last_at = now() WHERE action = 'flush';");
+  assert.equal(await sino(), 2);
+  assert.equal(tipos(), "sistema.alerta:fluxo:flush,sistema.normalizado:fluxo:flush");
+
+  // Quem não é administrador: o pedido de alertas é ignorado.
+  const r = await admin.request("/api/users", { action: "create", name: "Ana", email: "ana-sino@teste.local", password: "Provisoria123", modules: [] });
+  assert.equal(r.status, 201, r.text);
+  const ana = client(base);
+  assert.equal((await ana.login("ana-sino@teste.local", "Provisoria123")).status, 200);
+  assert.equal(await sino(ana), 0);
+});

@@ -440,7 +440,7 @@ export function validarConfig(doc) {
     const prazo = c.prazoDias === null || c.prazoDias === undefined || c.prazoDias === "" ? null : Number(c.prazoDias);
     if (prazo !== null && (!Number.isInteger(prazo) || prazo < 0 || prazo > 365)) falha(`${rot}: prazo de 0 a 365 dias.`);
     const nome = texto(c.nome, 160, `${rot}: nome`, true);
-    return { id: cid, nome, descricao: texto(c.descricao, 1000, `${rot}: descrição`), prazoDias: prazo, procedimento: linkOpcional(c.procedimento, `${nome}: procedimento`) };
+    return { id: cid, nome, descricao: texto(c.descricao, 1000, `${rot}: descrição`), prazoDias: prazo, procedimento: linkOpcional(c.procedimento, `${nome}: procedimento`), setor: setor(c.setor, nome) };
   });
   if (checklist.length > 100) falha("No máximo 100 itens no checklist padrão.");
   return {
@@ -467,6 +467,7 @@ export function validarItemChecklist(c) {
     responsavel: c.responsavel ? (typeof c.responsavel === "string" && UUID.test(c.responsavel) ? c.responsavel.toLowerCase() : falha("Responsável inválido.")) : null,
     prazo,
     link,
+    setor: setor(c.setor, "Item"),
   };
 }
 

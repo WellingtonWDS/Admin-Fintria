@@ -177,7 +177,7 @@ async function refreshUser() {
   document.title = "Fintria Admin";
   layout();
   if (!travado(state.user)) {
-    iniciarSino();
+    iniciarSino(state.user.isAdmin);
     if (iniciarCronometro(state.user)) ligarAtalho();
   }
   await render();

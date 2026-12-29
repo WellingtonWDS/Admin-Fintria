@@ -7,7 +7,7 @@ import { campoData } from "../datas.js";
 import { DIAS_SEMANA, formatarDataCurta, formatarDataLonga, somarDias } from "../../shared/tarefas.js";
 import { iniciarAoEntrar } from "../cronometro.js";
 import { painelComunicacoes } from "./comunicacoes.js";
-import { abrirTarefa, blocosTarefas, navegadorData, nomePessoa, novaAvulsa, vazio } from "./comum.js";
+import { abrirTarefa, blocosTarefas, navegadorData, nomePessoa, nomeSetor, novaAvulsa, opcoesSetor, vazio } from "./comum.js";
 import { renderImplantacao } from "./implantacao.js";
 import { renderRotinas } from "./rotinas.js";
 
@@ -255,7 +255,7 @@ export async function renderAmbiente(ctx, id, abaInicial) {
                     class: "btn btn-primary btn-sm",
                     type: "button",
                     onclick: async () => {
-                      if (await editarItem(id, null, dados.team)) await carregar();
+                      if (await editarItem(id, null, dados.team, dados)) await carregar();
                     },
                   },
                   icon("plus"),
@@ -265,7 +265,7 @@ export async function renderAmbiente(ctx, id, abaInicial) {
             : null,
         ),
         itens.length
-          ? h("ul", { class: "task-list checklist" }, itens.map((i) => itemChecklist(i, { podeEditar: dados.canEdit, team: dados.team, hoje: dados.today, aoMudar: carregar, editar: true })))
+          ? h("ul", { class: "task-list checklist" }, itens.map((i) => itemChecklist(i, { podeEditar: dados.canEdit, team: dados.team, hoje: dados.today, aoMudar: carregar, editar: true, setores: dados })))
           : vazio("Checklist vazio", "Use “Aplicar padrão” para incluir os itens do checklist padrão."),
       ),
     );
@@ -277,7 +277,7 @@ export async function renderAmbiente(ctx, id, abaInicial) {
 }
 
 // Um item de checklist (usado também na aba Hoje).
-export function itemChecklist(i, { podeEditar, team, hoje, aoMudar, empresa, editar = false }) {
+export function itemChecklist(i, { podeEditar, team, hoje, aoMudar, empresa, editar = false, setores = null }) {
   const cb = h("input", { type: "checkbox", checked: !!i.feitoEm, disabled: !podeEditar, "aria-label": "Concluído" });
   cb.addEventListener("change", async () => {
     try {
@@ -303,6 +303,7 @@ export function itemChecklist(i, { podeEditar, team, hoje, aoMudar, empresa, edi
         empresa ? h("span", {}, empresa) : null,
         i.descricao ? h("span", {}, i.descricao) : null,
         i.responsavel ? h("span", {}, nomePessoa(team, i.responsavel)) : null,
+        i.setor && setores ? h("span", {}, `Setor: ${nomeSetor(setores, i.setor)}`) : null,
         i.feitoEm ? h("span", {}, `Concluído${i.feitoPor ? ` por ${i.feitoPor}` : ""}`) : null,
         i.link ? h("a", { href: i.link, target: "_blank", rel: "noopener noreferrer" }, "Abrir link") : null,
         i.procedimento ? h("a", { href: i.procedimento, target: "_blank", rel: "noopener noreferrer" }, "Ver procedimento") : null,
@@ -319,7 +320,7 @@ export function itemChecklist(i, { podeEditar, team, hoje, aoMudar, empresa, edi
               class: "btn btn-sm btn-ghost",
               type: "button",
               onclick: async () => {
-                if (await editarItem(i.companyId, i, team)) await aoMudar();
+                if (await editarItem(i.companyId, i, team, setores)) await aoMudar();
               },
             },
             "Editar",
@@ -329,7 +330,7 @@ export function itemChecklist(i, { podeEditar, team, hoje, aoMudar, empresa, edi
   );
 }
 
-function editarItem(company, item, team) {
+function editarItem(company, item, team, setores) {
   return openDialog((close) => {
     const erro = h("div", { class: "alert alert-error", hidden: true });
     const nome = h("input", { class: "input", required: true, maxlength: 160, value: item?.nome || "" });
@@ -337,6 +338,10 @@ function editarItem(company, item, team) {
     const responsavel = h("select", { class: "input" }, h("option", { value: "" }, "Ninguém"), team.map((t) => h("option", { value: t.id, selected: t.id === item?.responsavel }, t.name)));
     const prazo = h("input", { class: "input", type: "date", value: item?.prazo || "" });
     const link = h("input", { class: "input", type: "url", maxlength: 1000, placeholder: "https://", value: item?.link || "" });
+    // Setor: novo item começa no setor de quem cria (quem vê todos escolhe qualquer um).
+    const opSetor = opcoesSetor(setores || {});
+    const setor = h("select", { class: "input" }, opSetor.map(([v, t]) => h("option", { value: v }, t)));
+    setor.value = item ? item.setor || "" : setores?.seesAllSectors === false ? setores.mySector || "" : "";
     const enviar = async (fn) => {
       try {
         await fn();
@@ -358,6 +363,7 @@ function editarItem(company, item, team) {
         h("label", { class: "field" }, h("span", {}, "Descrição"), descricao),
         h("div", { class: "two" }, h("label", { class: "field" }, h("span", {}, "Responsável"), responsavel), h("label", { class: "field" }, h("span", {}, "Prazo"), campoData(prazo, { sentido: "futuro", ponta: "fim" }))),
         h("label", { class: "field" }, h("span", {}, "Link (pasta, documento…)"), link),
+        opSetor.length > 1 ? h("label", { class: "field" }, h("span", {}, "Setor"), setor, h("small", { class: "hint" }, "Só quem é do setor vê o item (administradores e gestores veem todos).")) : null,
       ),
       h(
         "div",
@@ -385,7 +391,7 @@ function editarItem(company, item, team) {
           action: "checklistSave",
           company,
           id: item?.id || null,
-          item: { nome: nome.value, descricao: descricao.value, responsavel: responsavel.value || null, prazo: prazo.value || null, link: link.value },
+          item: { nome: nome.value, descricao: descricao.value, responsavel: responsavel.value || null, prazo: prazo.value || null, link: link.value, setor: setor.value || null },
         }),
       );
     });

@@ -35,7 +35,7 @@ export const nomePessoa = (team, id) => (id ? team.find((t) => t.id === id)?.nam
 export const acao = (item, op, value = {}) => api("/api/tasks", { action: "task", company: item.empresaId, routine: item.rotinaId, key: item.chave, op, value });
 
 // Uma tarefa na lista: marcar como feita, abrir detalhes.
-export function linhaTarefa(item, { podeEditar, team, mostrarEmpresa = true, aoMudar }) {
+export function linhaTarefa(item, { podeEditar, team, mostrarEmpresa = true, mostrarData = false, aoMudar }) {
   const feita = item.situacao === "feita";
   const cb = h("input", { type: "checkbox", checked: feita, disabled: !podeEditar, "aria-label": feita ? "Reabrir tarefa" : "Concluir tarefa" });
   cb.addEventListener("change", async () => {
@@ -80,7 +80,7 @@ export function linhaTarefa(item, { podeEditar, team, mostrarEmpresa = true, aoM
     h(
       "span",
       { class: "chips task-tags" },
-      item.situacao === "atrasada" ? h("span", { class: "badge badge-danger" }, `Atrasada · ${formatarDataCurta(item.data)}`) : null,
+      item.situacao === "atrasada" ? h("span", { class: "badge badge-danger" }, `Atrasada · ${formatarDataCurta(item.data)}`) : mostrarData ? h("span", { class: "badge" }, formatarDataCurta(item.data)) : null,
       item.movida ? h("span", { class: "badge badge-warn", title: `Data prevista: ${formatarDataCurta(item.chave)}` }, "Data alterada") : null,
       item.anexoChegou
         ? h("span", { class: "badge badge-warn", title: "Chegou e-mail com anexo do cliente: confira se é o documento pedido" }, "Conferir anexo")

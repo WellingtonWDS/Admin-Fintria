@@ -27,3 +27,13 @@ export function situacaoFluxos(heartbeats, agora) {
 }
 
 export const migracoesFaltando = (esperadas, aplicadas) => esperadas.filter((m) => !aplicadas.includes(m));
+
+// Alertas do sino: fluxo agendado parado (só os que já rodaram alguma vez: fluxo nunca ligado não é
+// "parado") e fila de avisos travada. [{key, title}]
+export function alertasDoSistema(saude, agora) {
+  const alertas = situacaoFluxos(saude?.heartbeats, agora)
+    .filter((f) => f.atrasado && f.ultima)
+    .map((f) => ({ key: `fluxo:${f.acao}`, title: `Fluxo do n8n parado: ${f.nome}` }));
+  if (saude?.outbox?.stuck > 0) alertas.push({ key: "fila:avisos", title: `Fila de avisos travada (${saude.outbox.stuck} esperando há mais de 30 minutos)` });
+  return alertas;
+}

@@ -20,11 +20,19 @@ import { HttpError, allow, errorResponse, json, readWrite } from "./http.js";
 import { validarOnboarding } from "../assets/js/shared/onboarding.js";
 import { enviarParaAparelhos } from "./lembretes.js";
 import { readSession } from "./session.js";
+import { alertasDoSistema } from "../assets/js/shared/saude.js";
 import { conferirCodigo, enderecoOtp, hashRecuperacao, matrizQr, novoSegredo, novosCodigosRecuperacao } from "./totp.js";
 import { createVault } from "./vault.js";
 import { vapidConfigurado } from "./webpush.js";
 
 const B64 = /^[A-Za-z0-9_-]+$/;
+
+// Problemas de agora → alertas no sino dos administradores (o banco abre e fecha cada um uma vez).
+// shortcut: confere a cada atualização do sino de um administrador (1 por minuto); basta com poucos administradores.
+async function sincronizarAlertas(rpc, agora) {
+  const saude = await rpc("system_health");
+  await rpc("system_alerts_sync", { p_open: alertasDoSistema(saude, agora) });
+}
 
 export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now }) {
   // Segredo cifrado com a chave do cofre; o id da pessoa entra como dado associado.
@@ -72,7 +80,11 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
         if (view === "devices") return json({ devices: await rpc("device_list") });
         if (view === "help") return json({ steps: await rpc("help_steps") });
         if (view === "onboarding") return json(await rpc("onboarding_config_get"));
-        if (view === "unread") return json({ unread: await rpc("notifications_unread") });
+        if (view === "unread") {
+          // Administrador: confere a saúde do sistema e abre/fecha os alertas antes de contar.
+          if (new URL(request.url).searchParams.get("alerts") === "1") await sincronizarAlertas(rpc, now()).catch(() => {});
+          return json({ unread: await rpc("notifications_unread") });
+        }
         if (view === "notifications") {
           const q = new URL(request.url).searchParams;
           const before = q.get("before");

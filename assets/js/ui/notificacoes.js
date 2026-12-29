@@ -6,6 +6,7 @@ import { rotaDoAviso, textoDoAviso } from "../shared/notificacoes.js";
 
 let naoLidas = 0;
 let timer;
+let admin = false; // administrador: a conferência do sino também abre os alertas do sistema
 
 function pintar(sinos = document.querySelectorAll(".sino")) {
   for (const s of sinos) {
@@ -24,7 +25,7 @@ function definir(n) {
 
 export async function atualizarSino() {
   try {
-    definir((await api("/api/account?view=unread")).unread);
+    definir((await api(`/api/account?view=unread${admin ? "&alerts=1" : ""}`)).unread);
   } catch {}
 }
 
@@ -35,7 +36,8 @@ export function sino(extra = "") {
 }
 
 // Confere o contador a cada minuto e quando a pessoa volta para a aba.
-export function iniciarSino() {
+export function iniciarSino(eAdmin = false) {
+  admin = !!eAdmin;
   if (timer) return;
   atualizarSino();
   timer = setInterval(() => document.visibilityState === "visible" && atualizarSino(), 60000);
