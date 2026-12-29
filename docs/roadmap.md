@@ -393,6 +393,12 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
 - Fora por enquanto: atualizar valor no reajuste, cancelar e dar baixa pelo sistema; taxa de
   implantação e parcelas de projeto; contas dos clientes do BPO.
 
+### ⏳ Para conferir depois
+- **Conta Azul (Fase 24), ainda não testado com o Conta Azul real.** Falta: aplicar a migração 049
+  na VPS; criar o aplicativo de produção no Portal do Desenvolvedor (redirecionamento
+  `https://admin.fintria.com.br/api/contaazul`); pôr `CONTAAZUL_CLIENT_ID`/`SECRET` na Vercel;
+  conectar, configurar e fazer o primeiro lançamento junto, conferindo o contrato criado lá.
+
 ### 💤 Fora do escopo por enquanto
 Integração com ERP, portal/app do cliente, vendas e lançamentos (dependem dos dois),
 IA, WhatsApp. Ideias para depois: leitura de extratos (Open Finance) e IA para classificar os e-mails
