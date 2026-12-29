@@ -340,6 +340,8 @@ function editarItem(company, item, team, setores) {
     const link = h("input", { class: "input", type: "url", maxlength: 1000, placeholder: "https://", value: item?.link || "" });
     // Setor: novo item começa no setor de quem cria (quem vê todos escolhe qualquer um).
     const opSetor = opcoesSetor(setores || {});
+    // Item de outro setor (a pessoa é a responsável): mantém o setor dele como opção.
+    if (item?.setor && !opSetor.some(([v]) => v === item.setor)) opSetor.push([item.setor, nomeSetor(setores || {}, item.setor)]);
     const setor = h("select", { class: "input" }, opSetor.map(([v, t]) => h("option", { value: v }, t)));
     setor.value = item ? item.setor || "" : setores?.seesAllSectors === false ? setores.mySector || "" : "";
     const enviar = async (fn) => {

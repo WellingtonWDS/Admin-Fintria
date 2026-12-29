@@ -68,6 +68,16 @@ test("saúde: fluxo parado e fila travada viram aviso no sino dos administradore
   assert.equal(await sino(), 2);
   assert.equal(tipos(), "sistema.alerta:fluxo:flush,sistema.normalizado:fluxo:flush");
 
+  // Fluxo com horário (5 · Lembretes): fora da janela não dá como normalizado; dentro, sim.
+  const agoraBr = new Date().toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const dia = new Date(`${agoraBr.slice(0, 10)}T12:00:00Z`).getUTCDay();
+  const naJanela = dia >= 1 && dia <= 5 && Number(agoraBr.slice(11, 13)) >= 8 && Number(agoraBr.slice(11, 13)) <= 21;
+  db.psql("INSERT INTO adm_private.system_alerts (key, title) VALUES ('fluxo:reminders', 'Fluxo do n8n parado: 5 · Lembretes de tempo');");
+  db.psql("INSERT INTO adm_private.integration_heartbeats (action, last_at) VALUES ('reminders', now());");
+  await sino();
+  const aberto = db.psql("SELECT count(*) FROM adm_private.system_alerts WHERE key = 'fluxo:reminders';");
+  assert.equal(aberto, naJanela ? "0" : "1", naJanela ? "na janela: normaliza" : "fora da janela: fica aberto");
+
   // Quem não é administrador: o pedido de alertas é ignorado.
   const r = await admin.request("/api/users", { action: "create", name: "Ana", email: "ana-sino@teste.local", password: "Provisoria123", modules: [] });
   assert.equal(r.status, 201, r.text);

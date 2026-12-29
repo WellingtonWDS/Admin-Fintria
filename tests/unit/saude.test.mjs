@@ -28,12 +28,19 @@ test("saúde: fluxo atrasado só no horário em que deveria rodar", () => {
   assert.equal(situacaoFluxos({}, seg10).find((f) => f.acao === "lead").atrasado, false);
 });
 
-test("alertas do sistema: só fluxo que já rodou e fila travada", async () => {
+test("alertas do sistema: só fluxo que já rodou e fila travada; fora do horário não dá como normalizado", async () => {
   const { alertasDoSistema } = await import("../../assets/js/shared/saude.js");
   const agora = new Date("2026-12-29T15:00:00Z"); // terça, 12h em Brasília
   const velho = new Date(agora - 3 * 3600_000).toISOString();
-  assert.deepEqual(alertasDoSistema({ heartbeats: {}, outbox: { stuck: 0 } }, agora), []);
+  assert.deepEqual(alertasDoSistema({ heartbeats: {}, outbox: { stuck: 0 } }, agora).abertos, []);
   const a = alertasDoSistema({ heartbeats: { flush: velho, reminders: velho, communication: velho }, outbox: { stuck: 2 } }, agora);
-  assert.deepEqual(a.map((x) => x.key), ["fluxo:flush", "fluxo:reminders", "fila:avisos"]);
-  assert.ok(a.every((x) => /^[a-z]+:[A-Za-z]{1,40}$/.test(x.key)), "chave aceita pelo banco");
+  assert.deepEqual(a.abertos.map((x) => x.key), ["fluxo:flush", "fluxo:reminders", "fila:avisos"]);
+  assert.ok(a.abertos.every((x) => /^[a-z]+:[A-Za-z]{1,40}$/.test(x.key)), "chave aceita pelo banco");
+  assert.ok(a.conferidos.includes("fluxo:reminders"));
+  // Terça, 23h em Brasília: o fluxo 5 não roda nesse horário; o alerta dele não é conferido (fica aberto).
+  const noite = new Date("2026-12-30T02:00:00Z");
+  const n = alertasDoSistema({ heartbeats: { flush: new Date(noite).toISOString(), reminders: velho }, outbox: { stuck: 0 } }, noite);
+  assert.deepEqual(n.abertos, []);
+  assert.ok(!n.conferidos.includes("fluxo:reminders"));
+  assert.ok(n.conferidos.includes("fluxo:flush") && n.conferidos.includes("fila:avisos"));
 });

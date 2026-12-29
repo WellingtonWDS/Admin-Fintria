@@ -122,6 +122,17 @@ test("setor no checklist de implantação, nos pedidos de documento e a lista do
   assert.ok(!(await lista(op)).some((i) => i.nome === "Proposta assinada"));
   assert.equal((await op.request("/api/tasks", { action: "checklistToggle", company: cId, id: banco, done: true })).status, 200);
 
+  // Responsável por item de outro setor: edita mantendo o setor do item, mas não passa para outro.
+  const comId = db.psql("SELECT id FROM adm_private.users WHERE email = 'com2@teste.local';").trim();
+  const meu = await admin.request("/api/tasks", { action: "checklistSave", company: cId, id: banco, item: { nome: "Acesso ao banco", responsavel: comId, setor: OP } });
+  assert.equal(meu.status, 200, meu.text);
+  assert.ok((await lista(com)).some((i) => i.id === banco), "o responsável vê o item");
+  const ed = await com.request("/api/tasks", { action: "checklistSave", company: cId, id: banco, item: { nome: "Acesso ao banco (token)", responsavel: comId, setor: OP } });
+  assert.equal(ed.status, 200, ed.text);
+  assert.equal(ed.data.item.setor, OP);
+  const fin = profiles.find((p) => p.id !== OP && p.id !== COM)?.id;
+  if (fin) assert.equal((await com.request("/api/tasks", { action: "checklistSave", company: cId, id: banco, item: { nome: "X", responsavel: comId, setor: fin } })).status, 403);
+
   // Empresa cadastrada depois: o checklist já nasce com o setor do padrão.
   const outra = await admin.request("/api/companies", { action: "save", id: null, revision: null, company: { ...empresaVazia(), document: "11.444.777/0001-61", legalName: "Oficina Exemplo Ltda", status: "ativa" } });
   const itensOutra = (await admin.request(`/api/tasks?view=day&company=${outra.data.company.id}&date=${hoje}`)).data.checklist;

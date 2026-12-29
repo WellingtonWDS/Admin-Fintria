@@ -31,7 +31,8 @@ const B64 = /^[A-Za-z0-9_-]+$/;
 // shortcut: confere a cada atualização do sino de um administrador (1 por minuto); basta com poucos administradores.
 async function sincronizarAlertas(rpc, agora) {
   const saude = await rpc("system_health");
-  await rpc("system_alerts_sync", { p_open: alertasDoSistema(saude, agora) });
+  const { abertos, conferidos } = alertasDoSistema(saude, agora);
+  await rpc("system_alerts_sync", { p_open: abertos, p_checked: conferidos });
 }
 
 export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now }) {

@@ -52,4 +52,5 @@ export const MIGRACOES = [
   "049_conta_azul",
   "050_conta_azul_reserva",
   "051_setor_checklist_e_alertas",
+  "052_ajustes_alertas_checklist",
 ];
