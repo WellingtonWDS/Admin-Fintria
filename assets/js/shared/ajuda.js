@@ -292,6 +292,28 @@ export const ARTIGOS = [
     ],
   },
   {
+    id: "contratos-conta-azul",
+    grupo: "contratos",
+    titulo: "Mensalidades no Conta Azul",
+    caminho: "Contratos › Conta Azul",
+    rota: "#/m/contratos/contaazul",
+    resumo: "Só o administrador. Liga o sistema ao Conta Azul da Fintria para lançar a mensalidade do contrato assinado e acompanhar se o cliente está em dia.",
+    passos: [
+      "Abra Contratos › Conta Azul e clique em \"Conectar ao Conta Azul\", entrando com o usuário do ERP da Fintria.",
+      "Em Configuração do lançamento, escolha o serviço da mensalidade (precisa existir no Conta Azul) e a forma de pagamento. Conta bancária e categoria são opcionais.",
+      "No contrato mensal assinado, clique em \"Lançar no Conta Azul\" no bloco Conta Azul.",
+      "Na janela \"Conferir antes de lançar\", confira cliente, CNPJ, valor, vencimento, vigência, serviço e forma, e confirme. O bloco passa a mostrar \"Lançado\".",
+      "Em Mensalidades lançadas, acompanhe cada cliente: mensalidade, situação (em dia ou atrasadas), próximo vencimento e último pago.",
+    ],
+    duvidas: [
+      ["Reajustei o contrato. O Conta Azul muda sozinho?", "Não. Reajuste, cancelamento e baixa são feitos no próprio Conta Azul. A aba avisa \"Reajustada para R$ X: atualize no Conta Azul\"."],
+      ["De quanto em quanto tempo a situação se atualiza?", "Sozinha a cada 3 horas, em dia útil. Para ver na hora, use \"Atualizar agora\"."],
+      ["Contrato de projeto também é lançado?", "Não. Só contrato mensal."],
+      ["Apareceu aviso de que o primeiro vencimento já passou.", "A data do primeiro vencimento ficou no passado. Confira antes de lançar."],
+      ["A conexão caiu.", "A aba mostra o erro. Clique em \"Conectar ao Conta Azul\" de novo."],
+    ],
+  },
+  {
     id: "contratos-reajustes",
     grupo: "contratos",
     titulo: "Reajuste anual e fim de projetos",
