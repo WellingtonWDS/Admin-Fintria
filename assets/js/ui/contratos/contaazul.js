@@ -152,7 +152,9 @@ export async function renderContaAzul({ area }, situacao) {
                     h(
                       "td",
                       {},
-                      c.overdue > 0
+                      c.pending
+                        ? h("span", { class: "badge badge-warn" }, "Lançamento interrompido: confira")
+                        : c.overdue > 0
                         ? h("span", { class: "badge badge-warn" }, `${c.overdueCount} atrasada${c.overdueCount > 1 ? "s" : ""} · ${formatarMoeda(c.overdue)}`)
                         : h("span", { class: "badge badge-ok" }, "Em dia"),
                     ),
@@ -202,6 +204,30 @@ export async function blocoContaAzul(id) {
       r = await api(`/api/contaazul?preview=${id}`);
     } catch (e) {
       return colocar(corpo, h("h3", {}, "Conta Azul"), h("p", { class: "muted small" }, e.message));
+    }
+    if (r.link?.pending) {
+      const liberar = h("button", { class: "btn btn-sm", type: "button" }, "Não foi criado: liberar para lançar");
+      liberar.addEventListener("click", async () => {
+        if (!confirm("Confirma que o contrato deste cliente NÃO existe no Conta Azul? Se existir, lançar de novo cria uma cobrança em dobro.")) return;
+        liberar.disabled = true;
+        try {
+          await api("/api/contaazul", { action: "release", id });
+          await desenhar();
+        } catch (e) {
+          toast(e.message, "error");
+          liberar.disabled = false;
+        }
+      });
+      return colocar(
+        corpo,
+        h("h3", {}, "Conta Azul"),
+        h(
+          "p",
+          { class: "alert alert-warn" },
+          `Um lançamento começou em ${formatDateTime(r.link.createdAt)}${r.link.createdBy ? ` (${r.link.createdBy})` : ""} e não terminou. Confira no Conta Azul se o contrato recorrente deste cliente foi criado. Se foi, não lance de novo.`,
+        ),
+        h("div", { class: "row" }, liberar),
+      );
     }
     if (r.link)
       return colocar(

@@ -6,6 +6,7 @@
 //      ?preview=<contrato>           resumo do que será lançado (sem chamar o Conta Azul)
 // POST {action:"settings", settings} configuração única (serviço, forma de pagamento, conta, categoria)
 //      {action:"launch", id}         lança o contrato: cliente (procura pelo CNPJ/CPF ou cria) e contrato recorrente
+//      {action:"release", id}        libera um lançamento interrompido que não criou o contrato no Conta Azul
 //      {action:"sync"}               atualiza a cópia das contas a receber
 //      {action:"disconnect"}         esquece a conexão (o vínculo dos contratos lançados fica)
 // O resultado da conexão volta como #/m/contratos/contaazul/<situação>.
@@ -98,6 +99,10 @@ export function createContaAzulHandler({ env, fetchImpl = fetch, now = Date.now 
         await rpc("ca_settings_save", { p_settings: cfg });
         return json({ ok: true });
       }
+      if (body.action === "release") {
+        await rpc("ca_link_release", { p_contract: uuid(body.id, "Contrato inválido.") });
+        return json({ ok: true });
+      }
       if (body.action === "disconnect") {
         await rpc("ca_disconnect");
         return json({ ok: true });
@@ -112,7 +117,10 @@ export function createContaAzulHandler({ env, fetchImpl = fetch, now = Date.now 
         const [info, ov] = await Promise.all([rpc("ca_contract", { p_contract: id }), rpc("ca_overview")]);
         const r = resumoDoLancamento(info, ov.settings);
         if (r.problemas.length) throw new HttpError(r.problemas[0], 409);
+        // Reserva antes de chamar o Conta Azul: um segundo clique (outra aba, outro administrador) para aqui.
+        await rpc("ca_link_reserve", { p_contract: id, p_amount: r.valor });
         let pessoaId, caContrato;
+        let enviado = false;
         try {
           const acesso = await ca.acesso(rpc);
           // Cliente: procura pelo CNPJ/CPF (só números e formatado); se não achar, cadastra.
@@ -127,9 +135,14 @@ export function createContaAzulHandler({ env, fetchImpl = fetch, now = Date.now 
           const prox = await ca.api(acesso, "GET", "/v1/contratos/proximo-numero");
           const numero = Number(typeof prox === "object" && prox ? (prox.numero ?? prox.proximo_numero ?? prox.proximoNumero) : prox);
           if (!Number.isInteger(numero) || numero < 1) throw new ContaAzulError("O Conta Azul não informou o número do próximo contrato.");
+          enviado = true;
           caContrato = (await ca.api(acesso, "POST", "/v1/contratos", { body: contratoParaContaAzul(r, pessoaId, numero) }))?.id;
           if (!caContrato) throw new ContaAzulError("O Conta Azul não devolveu o contrato criado.");
         } catch (e) {
+          // Só libera quando é certo que o contrato não foi criado: antes do envio, ou o Conta Azul recusou (4xx).
+          const recusado = e instanceof ContaAzulError && e.status >= 400 && e.status < 500;
+          if (!enviado || recusado) await rpc("ca_link_release", { p_contract: id }).catch(() => {});
+          else if (e instanceof ContaAzulError) e.message += " Confira no Conta Azul se o contrato foi criado antes de tentar de novo.";
           throw erroCa(e);
         }
         await rpc("ca_link_save", { p_contract: id, p_person: String(pessoaId), p_ca_contract: String(caContrato), p_amount: r.valor });

@@ -174,7 +174,7 @@ export function createN8nHandler({ env, fetchImpl = fetch, now = Date.now, relog
           // Fase 24: contas a receber do Conta Azul, no máximo a cada 3 horas (falha não para os lembretes).
           const ca = createContaAzul({ env, fetchImpl, now });
           const k = ca.configurado ? await int("ca_token").catch(() => null) : null;
-          if (k?.cipher && !(now() - Date.parse(k.lastSyncAt || 0) < 3 * 3600 * 1000)) contaAzul = (await sincronizar(ca, int, agora.data)).ok;
+          if (k?.cipher && !(now() - Date.parse(k.lastAttemptAt || k.lastSyncAt || 0) < 3 * 3600 * 1000)) contaAzul = (await sincronizar(ca, int, agora.data)).ok;
         }
         return json({ date: r.today, businessDay: util, pushReady: push, reminders: r.items.length, pushed: enviados, failed: resultados.filter((x) => !x.ok).length, emails, documents: documentos, contaAzul });
       }

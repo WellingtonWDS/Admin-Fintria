@@ -50,4 +50,5 @@ export const MIGRACOES = [
   "047_saude_do_sistema",
   "048_trilha_fintria",
   "049_conta_azul",
+  "050_conta_azul_reserva",
 ];

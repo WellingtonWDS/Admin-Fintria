@@ -54,7 +54,7 @@ export function resumoDoLancamento(info, config) {
   const cliente = doc.client || {};
   const t = doc.terms || {};
   const problemas = [];
-  if (info?.link) problemas.push("Este contrato já foi lançado no Conta Azul.");
+  if (info?.link) problemas.push(info.link.pending ? "Há um lançamento deste contrato interrompido: confira no Conta Azul." : "Este contrato já foi lançado no Conta Azul.");
   if (info?.status !== "assinado") problemas.push("Só contrato assinado pode ser lançado.");
   if (t.billing === "projeto") problemas.push("Contrato de projeto não tem mensalidade: lance as parcelas no Conta Azul.");
   const documento = digitos(cliente.document);

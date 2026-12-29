@@ -11,6 +11,8 @@ let db, server, base, admin, env;
 const chamadas = [];
 let refreshAtual = "r1";
 let pessoas = [];
+let respostaContrato = 201; // 201 cria; outro número simula o Conta Azul recusando (4xx) ou falhando (5xx)
+let falharReceber = false;
 
 const resposta = (corpo, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
 const fetchFalso = async (url, init = {}) => {
@@ -34,9 +36,12 @@ const fetchFalso = async (url, init = {}) => {
     return resposta({ id: "pessoa-1" }, 201);
   }
   if (u.pathname === "/v1/contratos/proximo-numero") return resposta(42);
-  if (u.pathname === "/v1/contratos") return resposta({ id: "ca-contrato-1", id_venda: "venda-1" }, 201);
+  if (u.pathname === "/v1/contratos") {
+    await new Promise((ok) => setTimeout(ok, 50)); // deixa dois cliques ao mesmo tempo se cruzarem
+    return respostaContrato === 201 ? resposta({ id: "ca-contrato-1", id_venda: "venda-1" }, 201) : resposta({ error: "falhou" }, respostaContrato);
+  }
   if (u.pathname === "/v1/financeiro/contas-a-receber")
-    return resposta({ itens: [
+    return falharReceber ? resposta({ error: "fora do ar" }, 503) : resposta({ itens: [
       { id: "p1", cliente: { id: "pessoa-1", nome: "Padaria Exemplo" }, data_vencimento: "2020-01-10", total: 1500, pago: 0, nao_pago: 1500, status_traduzido: "ATRASADO" },
       { id: "p2", cliente: { id: "pessoa-1", nome: "Padaria Exemplo" }, data_vencimento: "2099-01-10", total: 1500, pago: 0, nao_pago: 1500, status_traduzido: "EM_ABERTO" },
       { id: "p3", cliente: { id: "outra", nome: "Outro cliente" }, data_vencimento: "2020-01-10", total: 99, pago: 99, nao_pago: 0, status_traduzido: "RECEBIDO" },
@@ -152,4 +157,57 @@ test("conta azul: só administrador, e o n8n atualiza pelo fluxo de lembretes", 
     assert.equal(corpo.contaAzul, true);
     assert.equal(db.psql("SELECT last_error FROM adm_private.contaazul_connection;"), "");
   }
+});
+
+test("conta azul: sem lançamento duplicado e sem nova tentativa a cada 15 minutos", async () => {
+  assert.match(db.psql("SELECT string_agg(version, ',') FROM adm_private.schema_migrations;"), /050_conta_azul_reserva/);
+  const posts = () => chamadas.filter((c) => c.caminho === "/v1/contratos" && c.metodo === "POST").length;
+
+  // Dois cliques ao mesmo tempo (duas abas): um lança, o outro para antes de chamar o Conta Azul.
+  const id = contrato();
+  const antes = posts();
+  const [a, b] = await Promise.all([admin.request("/api/contaazul", { action: "launch", id }), admin.request("/api/contaazul", { action: "launch", id })]);
+  assert.deepEqual([a.status, b.status].sort(), [201, 409]);
+  assert.equal(posts(), antes + 1);
+
+  // O Conta Azul recusou (4xx): nada foi criado, a reserva sai e dá para lançar de novo.
+  const recusado = contrato();
+  respostaContrato = 400;
+  assert.equal((await admin.request("/api/contaazul", { action: "launch", id: recusado })).status, 502);
+  assert.equal((await admin.request(`/api/contaazul?preview=${recusado}`)).data.link, null);
+
+  // Falha sem resposta clara (5xx): pode ter criado, então fica "interrompido" e não lança de novo sozinho.
+  const incerto = contrato();
+  respostaContrato = 503;
+  const f = await admin.request("/api/contaazul", { action: "launch", id: incerto });
+  assert.match(f.data.error, /Confira no Conta Azul/);
+  assert.equal((await admin.request(`/api/contaazul?preview=${incerto}`)).data.link.pending, true);
+  respostaContrato = 201;
+  const de_novo = await admin.request("/api/contaazul", { action: "launch", id: incerto });
+  assert.equal(de_novo.status, 409);
+  assert.match(de_novo.data.error, /interrompido: confira no Conta Azul/);
+  assert.equal((await admin.request("/api/contaazul?view=overview")).data.contracts.find((c) => c.contractId === incerto).pending, true);
+  // Conferiu que não existe lá: libera e lança. Lançamento concluído não é liberado.
+  assert.equal((await admin.request("/api/contaazul", { action: "release", id: incerto })).status, 200);
+  assert.equal((await admin.request("/api/contaazul", { action: "launch", id: incerto })).status, 201);
+  assert.equal((await admin.request("/api/contaazul", { action: "release", id: incerto })).status, 200);
+  assert.equal((await admin.request(`/api/contaazul?preview=${incerto}`)).data.link.pending, false);
+
+  // Sincronização falhando: o n8n tenta uma vez e espera 3 horas, mesmo sem nenhum sucesso.
+  falharReceber = true;
+  db.psql("UPDATE adm_private.contaazul_connection SET last_sync_at = now() - interval '1 day', last_attempt_at = NULL;");
+  const lembretes = async () => {
+    const texto = JSON.stringify({ action: "reminders" });
+    const r = await fetch(`${base}/api/n8n`, { method: "POST", headers: { "Content-Type": "application/json", "X-Fintria-Signature": assinar(env.N8N_SECRET, texto, Math.floor(Date.now() / 1000)) }, body: texto });
+    return (await r.json()).contaAzul;
+  };
+  const primeira = await lembretes();
+  if (primeira !== null) {
+    assert.equal(primeira, false);
+    assert.match(db.psql("SELECT last_error FROM adm_private.contaazul_connection;"), /Conta Azul/);
+    const leituras = chamadas.filter((c) => c.caminho === "/v1/financeiro/contas-a-receber").length;
+    assert.equal(await lembretes(), null, "espera 3 horas depois da tentativa");
+    assert.equal(chamadas.filter((c) => c.caminho === "/v1/financeiro/contas-a-receber").length, leituras);
+  }
+  falharReceber = false;
 });

@@ -392,9 +392,12 @@ Formulários) e o fluxo de onboarding do n8n (antes com Notion).
   próximo vencimento e último pago; aviso quando a mensalidade foi reajustada no sistema.
 - Fora por enquanto: atualizar valor no reajuste, cancelar e dar baixa pelo sistema; taxa de
   implantação e parcelas de projeto; contas dos clientes do BPO.
+- Migração 050 (revisão do Auditor): o lançamento é reservado antes de chamar o Conta Azul (sem
+  contrato em dobro por dois cliques); lançamento interrompido fica para conferir e liberar; a
+  atualização que falha espera 3 horas.
 
 ### ⏳ Para conferir depois
-- **Conta Azul (Fase 24), ainda não testado com o Conta Azul real.** Falta: aplicar a migração 049
+- **Conta Azul (Fase 24), ainda não testado com o Conta Azul real.** Falta: aplicar as migrações 049 e 050
   na VPS; criar o aplicativo de produção no Portal do Desenvolvedor (redirecionamento
   `https://admin.fintria.com.br/api/contaazul`); pôr `CONTAAZUL_CLIENT_ID`/`SECRET` na Vercel;
   conectar, configurar e fazer o primeiro lançamento junto, conferindo o contrato criado lá.
