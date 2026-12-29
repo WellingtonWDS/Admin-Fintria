@@ -342,9 +342,10 @@ export const ARTIGOS = [
     titulo: "Tarefas do dia",
     caminho: "Tarefas › Hoje",
     rota: "#/m/tarefas",
-    resumo: "A aba Hoje mostra as suas tarefas do dia e as atrasadas, separadas por empresa.",
+    resumo: "A aba Hoje abre com o mês inteiro da equipe: as atrasadas e todas as tarefas do mês, com a data de cada uma, separadas por empresa.",
     passos: [
-      "Abra Tarefas: a aba Hoje é a primeira, com um cartão por empresa.",
+      "Abra Tarefas: a aba Hoje é a primeira, com um cartão por empresa. Ela abre em \"Este mês\" e \"Toda a equipe\".",
+      "Use < > para trocar de mês, ou o seletor \"Este mês | Dia\" para ver a lista de um dia só.",
       "No filtro do topo, escolha Minhas tarefas, Toda a equipe, Sem responsável ou uma pessoa.",
       "Quem vê todos os setores (administrador e quem não tem setor fixo) também pode filtrar por setor, na caixa ao lado: a lista e os números do topo mostram o que aquele setor vê.",
       "Marque cada tarefa ao concluir. Atrasadas da mesma tarefa aparecem numa linha só (ex.: \"14 atrasadas · desde 24/11\"): clique em \"ver os dias\" para ver cada dia, ou marque a caixa da linha para concluir todas de uma vez.",
@@ -372,7 +373,7 @@ export const ARTIGOS = [
       "Na aba Rotinas, use \"Adicionar do padrão\" para trazer as tarefas padrão ou \"Nova rotina\" para criar uma só desta empresa.",
       "Em cada rotina, defina responsável, prioridade, setor, repetição, início e fim e o serviço. Clique em \"Aplicar\" na janela e depois em \"Salvar\" na barra de baixo.",
       "Para algo de uma vez só, use \"Tarefa avulsa\".",
-      "Na aba Checklist, acompanhe os itens da implantação com responsável e prazo.",
+      "Na aba Checklist, acompanhe os itens da implantação com responsável, prazo e setor (em \"Novo item\" ou \"Editar\", campo Setor). Quem não é administrador nem gestor vê só os itens do seu setor, os de \"Todos os setores\" e os que estão com ele.",
       "Na aba Calendário, veja o mês inteiro das tarefas da empresa.",
     ],
     duvidas: [
@@ -410,6 +411,7 @@ export const ARTIGOS = [
       "A tarefa fica \"Aguardando cliente\" e o sistema manda lembretes a cada 2 dias úteis, até 4.",
       "Quando chega e-mail com anexo, você recebe o aviso para conferir. Confirme com \"Já recebi\".",
       "Em E-mails recebidos, marque cada e-mail como tratado. Remetentes indesejados podem ser bloqueados.",
+      "O pedido de documento segue o setor da tarefa a que pertence: quem vê a tarefa vê o pedido.",
     ],
     duvidas: [
       ["O atraso por falta de documento conta contra a equipe?", "Não. Nos relatórios de prazo, o atraso do cliente aparece separado."],
@@ -477,7 +479,7 @@ export const ARTIGOS = [
     passos: [
       "Abra Tarefas › Configurações.",
       "Em tarefas padrão, cadastre a tarefa com prioridade, subitens, setor e o serviço da precificação.",
-      "No checklist padrão, cadastre os itens que toda empresa nova recebe.",
+      "No checklist padrão, cadastre os itens que toda empresa nova recebe, com o setor de cada um: os itens copiados para a empresa herdam esse setor.",
       "Em tarefas padrão e no checklist padrão, cole em \"Procedimento (link da página no Notion)\" o endereço do passo a passo. Na rotina da empresa, deixar vazio usa o da tarefa padrão.",
       "Em feriados, inclua os estaduais, municipais e o recesso (os nacionais já vêm prontos).",
       "Clique em \"Salvar\", no rodapé: um botão só grava todas as seções.",
@@ -592,6 +594,7 @@ export const ARTIGOS = [
       "Em Migrações do banco, veja se falta aplicar alguma atualização na VPS. Cada uma traz os 3 comandos prontos para copiar.",
       "Em Fila de avisos, confira quantos avisos estão aguardando, os parados há mais de 30 minutos, os não enviados em 7 dias e o último erro.",
       "Em Fluxos do n8n, veja quando cada fluxo rodou pela última vez: \"Em dia\" ou \"Parado\" para Reenviar avisos, Lembretes, Resumo diário e Pasta do cliente. Caixa de recebimento e Formulário aparecem como \"Sob demanda\".",
+      "Se um fluxo parar ou a fila de avisos travar, chega no sino a notificação \"Fluxo do n8n parado: …\", que abre esta tela. Quando se resolve, chega \"Normalizado: …\". O aviso sai uma vez por problema, e fluxo que nunca foi ligado não gera aviso.",
     ],
     duvidas: [
       ["Há avisos parados há mais de 30 minutos.", "Confira no n8n o fluxo 4 (Reenviar avisos): ele é quem manda os avisos que ficaram na fila."],
@@ -678,7 +681,7 @@ export const TRILHA = [
   { id: "inicio", titulo: "Conheça o Início", texto: "Veja os números e quadros do seu dia.", rota: "#/inicio", artigo: "inicio-painel" },
   { id: "sino", titulo: "Confira o sino de notificações", texto: "Todos os avisos para você chegam aqui.", rota: "#/notificacoes", artigo: "notificacoes-sino" },
   { id: "avisos", titulo: "Escolha seus avisos e lembretes", texto: "Avisos por e-mail, lembretes de tempo e aparência.", rota: "#/conta", artigo: "conta-avisos" },
-  { id: "tarefas-hoje", titulo: "Veja as tarefas do dia", texto: "Conclua as tarefas de hoje e as atrasadas.", rota: "#/m/tarefas", artigo: "tarefas-hoje", modulo: "tarefas" },
+  { id: "tarefas-hoje", titulo: "Veja as tarefas do dia", texto: "Veja o mês da equipe e conclua as de hoje e as atrasadas.", rota: "#/m/tarefas", artigo: "tarefas-hoje", modulo: "tarefas" },
   { id: "tempo", titulo: "Registre o seu tempo", texto: "Ligue o cronômetro na barra do topo ao começar um trabalho (tecla T).", rota: "#/m/tarefas", artigo: "inicio-barra-tempo", modulo: "tarefas" },
   { id: "fechar-dia", titulo: "Feche o dia", texto: "No fim do expediente, lance o tempo que faltou.", rota: "#/m/tarefas/fechar", artigo: "tarefas-fechar-dia", modulo: "tarefas" },
   { id: "empresa-tarefas", titulo: "Abra uma empresa em Tarefas", texto: "Conheça as abas Rotinas, Checklist, E-mails e Calendário.", rota: "#/m/tarefas/empresas", artigo: "tarefas-empresa", modulo: "tarefas" },

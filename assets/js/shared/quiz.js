@@ -22,6 +22,7 @@ export const PERGUNTAS = [
   // Tarefas e tempo
   { tema: "tarefas-hoje", p: "Por que você não vê uma tarefa que um colega vê?", certa: "Cada pessoa vê as tarefas do seu setor, as de \"Todos os setores\" e as que tem como responsável.", erradas: ["Porque a tarefa foi apagada.", "Porque só o primeiro que abre a tarefa vê.", "Porque tarefas de outras empresas nunca aparecem."] },
   { tema: "tarefas-hoje", p: "Como você sabe o passo a passo de uma tarefa?", certa: "Abrindo a tarefa e clicando em \"Ver procedimento\", que abre a página no Notion.", erradas: ["Perguntando no sino de notificações.", "Na aba Calendário da empresa.", "Não há passo a passo no sistema."] },
+  { tema: "tarefas-hoje", p: "A aba Hoje abre com o mês inteiro. Como ver a lista de um dia só?", certa: "No seletor \"Este mês | Dia\".", erradas: ["Não dá: só existe a visão do mês.", "Em Tarefas › Configurações.", "Pelo sino de notificações."] },
   { tema: "tarefas-hoje", p: "Uma rotina está sem responsável. Com quem ela fica?", certa: "Com o responsável principal da empresa.", erradas: ["Com o administrador.", "Com ninguém: ela não aparece.", "Com quem abrir primeiro."] },
   { tema: "tempo", p: "Você fechou a aba do navegador sem parar o cronômetro. O tempo se perdeu?", certa: "Não: o cronômetro continua no servidor e aparece quando você volta.", erradas: ["Sim, todo o tempo daquela sessão.", "Sim, a não ser que o gestor recupere.", "Só se passou de uma hora."] },
   { tema: "tempo", p: "Qual tecla liga o cronômetro de qualquer tela?", certa: "T", erradas: ["C", "Espaço", "F5"] },
