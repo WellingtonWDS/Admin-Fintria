@@ -245,7 +245,7 @@ export async function blocoContaAzul(id) {
           p.problemas.length ? h("div", { class: "alert alert-error" }, h("strong", {}, "Antes de lançar, resolva:"), h("ul", {}, p.problemas.map((x) => h("li", {}, x)))) : null,
           h(
             "dl",
-            { class: "ajuda-corpo" },
+            { class: "kv" },
             linha("Cliente", `${p.cliente || "—"}${p.documento ? ` (${p.pessoaFisica ? "CPF" : "CNPJ"} ${p.documento})` : ""}`),
             linha("Mensalidade", formatarMoeda(p.valor)),
             linha("Vencimento", p.dia ? `Todo dia ${p.dia}; o primeiro em ${p.primeiro ? dataBr(p.primeiro) : "—"}` : "—"),
