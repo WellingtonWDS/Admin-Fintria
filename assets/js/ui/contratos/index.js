@@ -679,9 +679,10 @@ async function detalhe({ area, user }, id) {
           c.status === "rascunho" && !c.settings?.legalName ? h("p", { class: "alert alert-warn" }, "Preencha os dados da contratada antes de enviar. ", h("a", { href: "#/m/contratos/contratada" }, "Abrir")) : null,
         ),
       ),
+      // Conta Azul antes da ficha de handoff: a ficha pendente é longa e escondia o botão de lançar.
+      c.status === "assinado" && !projeto(c.terms) && user.isAdmin ? blocoCa : null,
       c.status === "assinado" && !projeto(c.terms) && c.companyId ? blocoHandoff : null,
       c.status === "assinado" && !projeto(c.terms) && !c.valuesHidden ? blocoReajustes : null,
-      c.status === "assinado" && !projeto(c.terms) && user.isAdmin ? blocoCa : null,
       c.status === "enviado" && trilha?.events?.length ? h("div", { class: "no-print" }, trilhaDoAceite(null, trilha.events)) : null,
       c.valuesHidden
         ? h("p", { class: "alert alert-info" }, "Os valores e o texto do contrato ficam visíveis só para quem edita Contratos.")

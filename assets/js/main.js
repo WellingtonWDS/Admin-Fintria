@@ -142,6 +142,11 @@ async function render() {
   registrarPendencias(null);
   page.replaceChildren();
   window.scrollTo(0, 0);
+  await desenharPagina(ctx, pagina, param, u);
+  mostrarAbaAtiva(page);
+}
+
+function desenharPagina(ctx, pagina, param, u) {
   if (pagina === "usuarios" && u.isAdmin) return renderUsuarios(ctx);
   if (pagina === "saude" && u.isAdmin) return renderSaude(ctx);
   if (pagina === "conta") return renderConta(ctx);
@@ -153,6 +158,16 @@ async function render() {
   }
   if (location.hash && location.hash !== "#/inicio") history.replaceState(null, "", "#/inicio");
   return renderInicio(ctx);
+}
+
+// No celular as abas rolam para o lado: centraliza a aba atual para a pessoa ver onde está.
+function mostrarAbaAtiva(page) {
+  for (const el of page.querySelectorAll(".tabs [aria-current=page], .subnav [aria-current=page]")) {
+    const barra = el.parentElement;
+    if (barra.scrollWidth <= barra.clientWidth) continue;
+    const a = el.getBoundingClientRect(), b = barra.getBoundingClientRect();
+    barra.scrollLeft += a.left - b.left - (barra.clientWidth - a.width) / 2;
+  }
 }
 
 async function refreshUser() {
