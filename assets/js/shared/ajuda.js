@@ -311,6 +311,9 @@ export const ARTIGOS = [
       ["Contrato de projeto também é lançado?", "Não. Só contrato mensal."],
       ["Apareceu aviso de que o primeiro vencimento já passou.", "A data do primeiro vencimento ficou no passado. Confira antes de lançar."],
       ["A conexão caiu.", "A aba mostra o erro. Clique em \"Conectar ao Conta Azul\" de novo."],
+      ["Apareceu \"Um lançamento começou em … e não terminou\".", "O Conta Azul não respondeu bem na hora de criar o contrato. Confira no Conta Azul se o contrato recorrente do cliente foi criado. Na aba Conta Azul, ele aparece como \"Lançamento interrompido: confira\"."],
+      ["O contrato não foi criado no Conta Azul. Como lanço de novo?", "No bloco do contrato, clique em \"Não foi criado: liberar para lançar\" e confirme. Só use se tiver conferido: lançar de novo um contrato que já existe cria cobrança em dobro."],
+      ["Cliquei duas vezes em \"Lançar\". Duplicou?", "Não. Clicar duas vezes, ou lançar em duas abas, não cria um segundo contrato."],
     ],
   },
   {
